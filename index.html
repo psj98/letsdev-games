@@ -25,6 +25,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="브라우저에서 바로 하는 작은 웹 게임들을 모아 둔 개인 게임 사이트예요. 게임 카드를 골라 누르면 바로 플레이할 수 있고, 장르별로 걸러 보거나 최근에 한 게임을 다시 열 수 있어요. 밝은 흰 바탕에 굵은 테두리의 게임 카트리지 같은 카드들이 놓인 장난감 오락실 느낌이에요. 미니게임 포털, 게임 모음집, 아케이드 사이트.">
+<link rel="canonical" href="https://letsdev-games.vercel.app/">
 <meta name="description" content="브라우저에서 바로 하는 작은 게임들">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,6 +76,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .chips button{font:700 15px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .search{margin-left:auto;position:relative}
+.chips[hidden],.search[hidden]{display:none}
 .search input{font:16px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px}
 .card{display:flex;flex-direction:column;border:3px solid var(--line);border-radius:18px;background:var(--card);box-shadow:6px 6px 0 var(--line);text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
@@ -124,7 +126,7 @@ footer p{margin:0}
       <div class="bar">
         <h2>모든 게임</h2>
         <div class="chips" id="chips" role="group" aria-label="장르"></div>
-        <label class="search"><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
+        <label class="search" id="searchBox"><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
       </div>
       <div class="grid" id="grid"></div>
     </div>
@@ -171,6 +173,11 @@ footer p{margin:0}
   let genre = '전체', q = '';
   const chips = document.getElementById('chips');
   chips.innerHTML = genres.map(x => `<button type="button" aria-pressed="${x === genre}" data-g="${esc(x)}">${esc(x)}</button>`).join('');
+  // 게임이 적을 때는 장르 버튼과 검색창을 숨겨요. 플레이 가능한 게임이 이 수 이상이면 보여요.
+  const FILTER_MIN = 4;
+  const fewGames = live.length < FILTER_MIN;
+  chips.hidden = fewGames;
+  document.getElementById('searchBox').hidden = fewGames;
   chips.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     genre = b.dataset.g;
@@ -217,5 +224,7 @@ footer p{margin:0}
   }
 }
 </script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

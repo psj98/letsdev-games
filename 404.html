@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>페이지를 찾을 수 없어요 · letsdev.games</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18160f" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf8f4,#18160f);--ink:light-dark(#1c1a17,#fff6da);--card:light-dark(#ffffff,#262219);--line:light-dark(#1c1a17,#fff6da);--mute:light-dark(#5e5a52,#c9bd99);--coral:#ff4f3b;--blue:light-dark(#1f4fd6,#8fb0ff)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;display:grid;place-items:center;padding:24px max(16px,5vw)}
+main{width:min(460px,100%);text-align:center;background:var(--card);border:3px solid var(--line);border-radius:24px;box-shadow:8px 8px 0 var(--line);padding:36px 24px 30px}
+.slime{width:120px;height:120px;display:block;margin:0 auto 6px;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.code{font:22px Jua,sans-serif;color:var(--coral);margin:0}
+h1{font:400 32px/1.15 Jua,sans-serif;margin:4px 0 10px;text-wrap:balance}
+p{margin:0 0 22px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;font:22px Jua,sans-serif;color:#fff;background:var(--coral);border:3px solid #1c1a17;border-radius:16px;box-shadow:0 5px 0 #1c1a17;text-decoration:none}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #1c1a17}
+.btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.slime{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <svg class="slime" viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><rect x="4" y="4" width="40" height="40" rx="11" fill="#1f4fd6" shape-rendering="geometricPrecision"/><g fill="#7ee07a"><rect x="22" y="9" width="4" height="4"/><rect x="26" y="7" width="4" height="4"/></g><g fill="#fff"><rect x="18" y="13" width="12" height="4"/><rect x="14" y="17" width="20" height="4"/><rect x="10" y="21" width="28" height="12"/><rect x="12" y="33" width="24" height="3"/></g><rect x="16" y="26" width="4" height="2" fill="#1c1a17"/><rect x="28" y="26" width="4" height="2" fill="#1c1a17"/><rect x="21" y="30" width="6" height="2" fill="#ff4f3b"/></svg>
+  <p class="code">404</p>
+  <h1>앗, 길을 잃었어요</h1>
+  <p>찾는 페이지가 없거나 주소가 바뀌었어요.<br>게임 목록에서 다시 골라 주세요.</p>
+  <a class="btn" href="/#games">게임 목록으로</a>
+</main>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

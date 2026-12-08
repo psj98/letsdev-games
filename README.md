@@ -27,6 +27,8 @@
 ```
 ├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임
 ├── play.html         # 플레이 화면: play.html#게임id 로 열면 게임을 화면 가득 실행
+├── 404.html          # 없는 주소로 들어왔을 때 보이는 안내 페이지
+├── robots.txt · sitemap.xml # 검색엔진용 (sitemap 에 홈 주소)
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
 ├── icons/            # 사이트 아이콘(탭, 홈 화면), 링크 공유 미리보기 이미지(og.jpg)
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
@@ -82,3 +84,9 @@
 python3 -m http.server 8000          # http://localhost:8000
 ./scripts/update-snow-tree-town.sh   # 스노우 트리 타운을 빌드해서 games/ 에 반영 (미리 볼 때)
 ```
+
+## 방문 통계
+
+Vercel Web Analytics 스크립트가 홈·플레이·404 페이지에 들어 있어요. Vercel 대시보드의 프로젝트 → **Analytics** 에서 켜면 집계가 시작돼요. 플레이 화면은 게임별로 `/play/<게임id>` 로 집계돼요.
+
+홈의 장르 버튼과 검색창은 플레이 가능한 게임이 4개 이상일 때만 보여요 (`index.html` 의 `FILTER_MIN`).
