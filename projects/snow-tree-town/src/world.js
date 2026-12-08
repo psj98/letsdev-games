@@ -923,7 +923,7 @@ export class World {
   // each apartment block dressed its own way, dealt from a shuffled deck like the houses
   aptDeco(M, w, d, h, floors) {
     const r = this.decoRand || (this.decoRand = mulberry32(4242)), P = this.P;
-    const STYLES = ['roofline', 'balcony', 'curtain', 'wreaths', 'rooftree', 'frames'];
+    const STYLES = ['roofline', 'balcony', 'curtain', 'rooftree', 'frames']; // (no decorations hung in the windows)
     if (!this.aptDeck || !this.aptDeck.length) { this.aptDeck = STYLES.slice(); for (let i = this.aptDeck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [this.aptDeck[i], this.aptDeck[j]] = [this.aptDeck[j], this.aptDeck[i]]; } }
     const style = this.aptDeck.pop();
     const D = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.deco.push(p); };
@@ -944,46 +944,6 @@ export class World {
           for (let i = 0; i <= n; i++) { const xx = -w / 2 + w * i / n, L = 2.2 + ((i * 5) % 7) * 0.45;
             for (let k = 0; k * 0.42 < L; k++) D(sph(0.07, 5, 4), k % 3 ? 0xeaf8ff : 0x8fd8ff, T(xx, h - 0.1 - k * 0.42, zz)); } }
         top([0xffffff, 0x8fd8ff], 0.12); break;
-      case 'wreaths': { // something different hung in each front and back window (never the same twice in a row), and a garland over the door
-        const wr = mulberry32(9137 + floors * 31 + Math.round(h * 7)), K = ['wreath', 'star', 'flake', 'cane', 'sock', 'bells', 'wreath2', 'none'];
-        const star = (ro, ri) => { const sh = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? ri : ro; i ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
-          const g = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }); g.translate(0, 0, -0.04); return g; };
-        const starG = star(0.5, 0.22);
-        let last = '';
-        for (const s of [1, -1]) for (let f = 0; f < floors; f++) for (let c = 0; c < 6; c++) { if (isDoor(f, s, c)) continue;
-          let k; do k = K[Math.floor(wr() * K.length)]; while (k === last); last = k;
-          const xx = cols[c], yy = 1.7 + f * 3 + 0.05, zz = s * (d / 2 + 0.14), ry = s > 0 ? 0 : Math.PI;
-          const W = (g, col, m, glow) => { const q = part(g, col, new THREE.Matrix4().multiplyMatrices(T(xx, yy, zz, 0, ry, 0), m)); q.applyMatrix4(M); (glow ? P.deco : P.solid).push(q); };
-          if (k === 'wreath' || k === 'wreath2') { // a pine wreath: red berries, or little gold bells and coloured lights
-            W(new THREE.TorusGeometry(0.42, 0.11, 6, 12), 0x2f7d4a, T(0, 0, 0));
-            if (k === 'wreath') for (let i = 0; i < 3; i++) W(sph(0.07, 6, 4), 0xd8202a, T(-0.08 + i * 0.08, -0.4 + (i % 2) * 0.06, 0.1), true);
-            else for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; W(sph(0.055, 5, 4), [0xffd25a, 0xff3b3b, 0x4aa8ff, 0x3bd46a][i % 4], T(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0.11), true); }
-          } else if (k === 'star') { W(starG, 0xffd84a, T(0, 0.05, 0.04), true); }
-          else if (k === 'flake') { // a white snowflake: three crossed spokes with little side-branches
-            for (let i = 0; i < 3; i++) { const rz = i * Math.PI / 3; W(box(0.07, 0.95, 0.04), 0xf4fbff, T(0, 0, 0.04, 0, 0, rz), true);
-              for (const e of [1, -1]) for (const sd of [1, -1]) { const ex = -Math.sin(rz) * e * 0.3, ey = Math.cos(rz) * e * 0.3; W(box(0.05, 0.22, 0.03), 0xf4fbff, T(ex, ey, 0.05, 0, 0, rz + sd * 0.8 + (e < 0 ? Math.PI : 0)), true); } }
-            W(sph(0.08, 6, 4), 0xbfe8ff, T(0, 0, 0.06), true);
-          } else if (k === 'cane') { // two crossed candy canes with a sprig of holly
-            for (const sd of [-1, 1]) { const rz = sd * 0.35, C = (m) => new THREE.Matrix4().multiplyMatrices(T(sd * 0.12, -0.05, 0.05, 0, 0, rz), m);
-              const q = part(cyl(0.05, 0.05, 0.75, 6), 0xd8202a, C(T(0, -0.1, 0))); q.applyMatrix4(new THREE.Matrix4().multiplyMatrices(M, T(xx, yy, zz, 0, ry, 0))); P.solid.push(q);
-              const hk = new THREE.TorusGeometry(0.14, 0.05, 5, 8, Math.PI); const q2 = part(hk, 0xd8202a, C(T(-sd * 0.14, 0.27, 0, 0, sd < 0 ? Math.PI : 0, 0))); q2.applyMatrix4(new THREE.Matrix4().multiplyMatrices(M, T(xx, yy, zz, 0, ry, 0))); P.solid.push(q2);
-              for (let i = 0; i < 4; i++) { const q3 = part(cyl(0.055, 0.055, 0.05, 6), 0xffffff, C(T(0, -0.4 + i * 0.17, 0, 0, 0, 0.3))); q3.applyMatrix4(new THREE.Matrix4().multiplyMatrices(M, T(xx, yy, zz, 0, ry, 0))); P.solid.push(q3); } }
-            for (const sd of [-1, 1]) W(sph(0.1, 6, 4), 0x1f6b3e, T(sd * 0.09, -0.12, 0.1, 0, 0, sd * 0.6, 1.4, 0.6, 0.4));
-            for (let i = 0; i < 3; i++) W(sph(0.045, 5, 4), 0xd8202a, T(-0.04 + i * 0.04, -0.06 + (i % 2) * 0.04, 0.13), true);
-          } else if (k === 'sock') { // a red stocking with a white cuff, hung from a little gold hook
-            const tw = s > 0 ? 1 : -1;
-            W(box(0.32, 0.5, 0.08), 0xc8262b, T(0, -0.02, 0.05)); W(box(0.34, 0.2, 0.09), 0xc8262b, T(0.1 * tw, -0.32, 0.05)); W(box(0.4, 0.14, 0.11), 0xf7f9fc, T(0, 0.27, 0.06));
-            W(sph(0.05, 5, 4), 0xffd25a, T(0, 0.42, 0.06), true); for (let i = 0; i < 3; i++) W(sph(0.035, 5, 4), [0x3bd46a, 0xffd25a, 0x4aa8ff][i], T(-0.08 + i * 0.08, 0.02 + (i % 2) * 0.12, 0.1), true);
-          } else if (k === 'bells') { // a pair of gold bells under a holly sprig
-            for (const sd of [-1, 1]) { W(cone(0.17, 0.3, 8), 0xe8b030, T(sd * 0.13, -0.12, 0.06, 0, 0, sd * -0.25), true); W(sph(0.09, 6, 4), 0xe8b030, T(sd * 0.1, 0.02, 0.06), true); W(sph(0.04, 5, 4), 0x8a6a20, T(sd * 0.16, -0.29, 0.06)); }
-            for (const sd of [-1, 1]) W(sph(0.1, 6, 4), 0x1f6b3e, T(sd * 0.1, 0.15, 0.08, 0, 0, sd * 0.5, 1.4, 0.6, 0.4));
-            for (let i = 0; i < 3; i++) W(sph(0.045, 5, 4), 0xd8202a, T(-0.04 + i * 0.04, 0.17 + (i % 2) * 0.04, 0.12), true);
-          }
-        }
-        { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector3(-1.6 + 3.2 * t, 2.9 - Math.sin(t * Math.PI) * 0.4, d / 2 + 0.2)); }
-          const cv = new THREE.CatmullRomCurve3(pts); S(new THREE.TubeGeometry(cv, 16, 0.13, 6), 0x1f5a3a, null);
-          for (let i = 0; i < 14; i++) { const q = cv.getPoint((i + 0.5) / 14); D(sph(0.06, 5, 4), [0xff3b3b, 0xffc93b][i % 2], T(q.x, q.y, q.z + 0.1)); } }
-        top([0xff3b3b, 0x3bd46a], 0.13); break; }
       case 'rooftree': { // a lit tree up on the roof with a star, and gold lights round the top
         const tx = -4, tz = 1; S(cyl(0.25, 0.3, 0.8, 6), 0x6b4428, T(tx, h + 0.9, tz));
         for (const [tr, th, tyy] of [[2.2, 2.4, 2.2], [1.7, 2.1, 3.5], [1.1, 1.8, 4.7]]) S(cone(tr, th, 10), 0x1f6b3e, T(tx, h + tyy, tz));
