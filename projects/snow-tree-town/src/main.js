@@ -828,14 +828,14 @@ class Game {
     this.musicChoice = store('stt-music') || 'all'; if (this.musicChoice === 'silent') this.musicChoice = 'joy';
     const paint = () => { list.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === this.musicChoice)); btn.classList.toggle('on', this.musicChoice !== 'off'); if (this.musicChoice === 'off') np.textContent = '배경음 꺼짐'; };
     list.innerHTML = '';
-    for (const [id, name] of opts) { const b = document.createElement('button'); b.dataset.id = id; b.textContent = name; b.onclick = () => { this.musicChoice = id; store('stt-music', id); unlockAudio(); this.playChoice(); paint(); }; list.appendChild(b); }
+    for (const [id, name] of opts) { const b = document.createElement('button'); b.dataset.id = id; b.textContent = name; b.onclick = () => { this.musicChoice = id; store('stt-music', id); unlockAudio(); music.reset(); this.playChoice(); paint(); }; list.appendChild(b); }
     music.onSong = (s) => { np.textContent = `♪ ${s.name}`; };
     btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); };
     menu.onclick = (e) => e.stopPropagation();
     addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
     paint();
     // phones pause audio in the background; restart it when the page comes back
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { music.stop(); engine.stop(); pauseSilent(); this.needFresh = true; } else this.wakeAudio(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); engine.stop(); pauseSilent(); this.needFresh = true; } else this.wakeAudio(true); });
     addEventListener('pageshow', () => this.wakeAudio(true));
     addEventListener('focus', () => this.wakeAudio(true));
     // phones often only let sound back on from a tap: rebuild the audio inside the tap itself
@@ -991,7 +991,7 @@ if (!IS_MOBILE) {
 
 function boot() {
 const game = new Game();
-window.__game = game;
+window.__game = game; game.music = music;
 game.init((m) => ($('#load').textContent = m)).then(() => {
   $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
   const go = $('#go'); go.disabled = false; go.textContent = '모험 시작';

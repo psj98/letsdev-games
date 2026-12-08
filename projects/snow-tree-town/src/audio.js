@@ -256,15 +256,37 @@ function jingle(at) {
 }
 
 export const music = {
-  choice: 'all', song: null, idx: 0, start: 0, nextNote: 0, nextBass: 0, nextBeat: 0, timer: null,
+  choice: 'all', song: null, idx: 0, start: 0, nextNote: 0, nextBass: 0, nextBeat: 0, timer: null, saved: null, wall0: 0,
+  // (re)start the music. When it was playing (or was paused on leaving the page) the same song
+  // carries on from where it was, instead of starting over or jumping to another song
   set(choice) {
+    const from = this.saved || this.where(); this.saved = null;
     this.choice = choice; this.stop();
     if (choice === 'off' || !ctx) return;
-    this.idx = choice === 'all' ? Math.floor(Math.random() * SONGS.length) : Math.max(0, SONGS.findIndex(s => s.id === choice));
-    this.begin(ctx.currentTime + 0.3);
+    if (from && from.choice === choice) { this.idx = from.idx; this.begin(ctx.currentTime + 0.3, from.pos); }
+    else {
+      this.idx = choice === 'all' ? Math.floor(Math.random() * SONGS.length) : Math.max(0, SONGS.findIndex(s => s.id === choice));
+      this.begin(ctx.currentTime + 0.3);
+    }
     this.timer = setInterval(() => this.tick(), 60);
   },
-  begin(at) { this.song = SONGS[this.idx]; this.start = at; this.nextNote = 0; this.nextBass = 0; this.nextBeat = 0; this.onSong?.(this.song); },
+  // start the current song at beat `pos` (0: from the top), sounding at audio time `at`
+  begin(at, pos = 0) {
+    const s = this.song = SONGS[this.idx], spb = 60 / s.bpm;
+    this.start = at - pos * spb;
+    this.nextNote = pos > 0 ? s.notes.findIndex(n => n.t >= pos) : 0; if (this.nextNote < 0) this.nextNote = s.notes.length;
+    this.nextBass = pos > 0 ? s.bass.findIndex(b => b.t >= pos) : 0; if (this.nextBass < 0) this.nextBass = s.bass.length;
+    this.nextBeat = Math.ceil(pos);
+    // the song's beat 0 on the wall clock: the position survives the audio being rebuilt
+    this.wall0 = performance.now() / 1000 + (at - ctx.currentTime) - pos * spb;
+    this.onSong?.(s);
+  },
+  // the song playing and how far into it (in beats), or null
+  where() { if (!this.song || !this.timer) return null; return { choice: this.choice, idx: this.idx, pos: Math.max(0, (performance.now() / 1000 - this.wall0) * this.song.bpm / 60) }; },
+  // leaving the page: remember where we are, then go quiet
+  pause() { const w = this.where(); if (w) this.saved = w; this.stop(); },
+  // a fresh start (a song picked from the menu): forget any saved place
+  reset() { this.saved = null; this.stop(); },
   stop() { clearInterval(this.timer); this.timer = null; this.song = null; },
   tick() {
     if (!ctx || !this.song) return;
