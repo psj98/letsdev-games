@@ -1055,19 +1055,44 @@ export class World {
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = (i + 1) / 6 * Math.PI * 2;
         // both swags kept well above head height, even mid-jump (a character stands about 2.1 m and jumps 1.5 m)
         swag(a, b, WALK_Y + 5.0, 0.5, true); swag(a, b, WALK_Y + 4.4, 0.35, false);
-        // on each lamp post a collar of pine with gold fairy lights, and a pair of gold jingle bells
-        // hung on the plaza side under a sprig of holly
+        // on each lamp post a collar of pine with gold fairy lights, and hung on the plaza side
+        // something different on every lamp: jingle bells, baubles, candy canes, a star, pine cones, a little wreath
         const lx = bx + Math.cos(a) * R, lz = bz + Math.sin(a) * R, ry = Math.PI / 2 - a + Math.PI, by = WALK_Y + 2.6, B = (m) => new THREE.Matrix4().multiplyMatrices(T(lx, by, lz, 0, ry, 0, 1.3), m);
-        P.solid.push(part(new THREE.TorusGeometry(0.2, 0.11, 6, 12), 0x1f5a3a, B(T(0, 0.2, 0, Math.PI / 2))));
-        for (let q = 0; q < 6; q++) { const t = q / 6 * Math.PI * 2; P.solid.push(part(sph(0.09, 5, 4), 0x2a6b45, B(T(Math.cos(t) * 0.24, 0.2 + (q % 2) * 0.05, Math.sin(t) * 0.24, 0, -t, 0, 1.6, 0.5, 0.7)))); }
-        for (let q = 0; q < 10; q++) { const t = (q + 0.5) / 10 * Math.PI * 2; G.push(part(sph(0.045, 5, 4), gold[q % 2], B(T(Math.cos(t) * 0.31, 0.24, Math.sin(t) * 0.31)))); }
-        for (const sd of [-1, 1]) { // the bells, tipped apart a little, each with its clapper
-          P.solid.push(part(cyl(0.008, 0.008, 0.22, 3), 0xd8c08a, B(T(sd * 0.09, 0.03, 0.3))));
-          G.push(part(cone(0.16, 0.26, 10), 0xe8b030, B(T(sd * 0.11, -0.17, 0.3, 0, 0, -sd * 0.22))), part(sph(0.08, 8, 6), 0xe8b030, B(T(sd * 0.085, -0.05, 0.3))),
-            part(cyl(0.165, 0.165, 0.03, 10), 0xffd25a, B(T(sd * 0.13, -0.29, 0.3, 0, 0, -sd * 0.22))));
-          P.solid.push(part(sph(0.04, 5, 4), 0x6a4a18, B(T(sd * 0.14, -0.33, 0.3))));
-          P.solid.push(part(sph(0.1, 6, 4), 0x1f6b3e, B(T(sd * 0.11, 0.1, 0.36, 0, 0, sd * 0.5, 1.5, 0.55, 0.35)))); }
-        for (let q = 0; q < 3; q++) G.push(part(sph(0.045, 6, 4), 0xd8202a, B(T(-0.045 + q * 0.045, 0.12 + (q % 2) * 0.04, 0.4))));
+        const S = (g, c, m) => P.solid.push(part(g, c, B(m))), L = (g, c, m) => G.push(part(g, c, B(m)));
+        const holly = (y, z) => { for (const sd of [-1, 1]) S(sph(0.1, 6, 4), 0x1f6b3e, T(sd * 0.11, y, z, 0, 0, sd * 0.5, 1.5, 0.55, 0.35));
+          for (let q = 0; q < 3; q++) L(sph(0.045, 6, 4), 0xd8202a, T(-0.045 + q * 0.045, y + 0.02 + (q % 2) * 0.04, z + 0.04)); };
+        const string = (x, y0, y1, z) => S(cyl(0.008, 0.008, y0 - y1, 3), 0xd8c08a, T(x, (y0 + y1) / 2, z));
+        S(new THREE.TorusGeometry(0.2, 0.11, 6, 12), 0x1f5a3a, T(0, 0.2, 0, Math.PI / 2));
+        for (let q = 0; q < 6; q++) { const t = q / 6 * Math.PI * 2; S(sph(0.09, 5, 4), 0x2a6b45, T(Math.cos(t) * 0.24, 0.2 + (q % 2) * 0.05, Math.sin(t) * 0.24, 0, -t, 0, 1.6, 0.5, 0.7)); }
+        for (let q = 0; q < 10; q++) { const t = (q + 0.5) / 10 * Math.PI * 2; L(sph(0.045, 5, 4), gold[q % 2], T(Math.cos(t) * 0.31, 0.24, Math.sin(t) * 0.31)); }
+        switch (i) {
+          case 0: // a pair of gold jingle bells, tipped apart a little, each with its clapper
+            for (const sd of [-1, 1]) { string(sd * 0.09, 0.14, -0.08, 0.3);
+              L(cone(0.16, 0.26, 10), 0xe8b030, T(sd * 0.11, -0.17, 0.3, 0, 0, -sd * 0.22)); L(sph(0.08, 8, 6), 0xe8b030, T(sd * 0.085, -0.05, 0.3));
+              L(cyl(0.165, 0.165, 0.03, 10), 0xffd25a, T(sd * 0.13, -0.29, 0.3, 0, 0, -sd * 0.22)); S(sph(0.04, 5, 4), 0x6a4a18, T(sd * 0.14, -0.33, 0.3)); }
+            holly(0.1, 0.36); break;
+          case 1: // three glass baubles on strings of different lengths
+            [[-0.14, -0.2, 0xd8202a], [0.02, -0.42, 0xffc93b], [0.16, -0.26, 0x2f9a5a]].forEach(([x, y, c]) => { string(x, 0.14, y + 0.12, 0.3);
+              L(sph(0.11, 10, 8), c, T(x, y, 0.3)); L(cyl(0.035, 0.035, 0.05, 6), 0xffd25a, T(x, y + 0.12, 0.3)); });
+            holly(0.12, 0.36); break;
+          case 2: // two candy canes hanging side by side, hooks turned outward, red with white stripes
+            for (const sd of [-1, 1]) { const x = sd * 0.1, yt = -0.04;
+              S(cyl(0.045, 0.045, 0.5, 6), 0xd8202a, T(x, yt - 0.25, 0.3)); S(new THREE.TorusGeometry(0.09, 0.045, 5, 8, Math.PI), 0xd8202a, T(x + sd * 0.09, yt, 0.3, 0, sd > 0 ? Math.PI : 0, 0));
+              for (let q = 0; q < 4; q++) S(cyl(0.05, 0.05, 0.035, 6), 0xffffff, T(x, yt - 0.42 + q * 0.12, 0.3, 0, 0, 0.3));
+              string(x + sd * 0.18, 0.14, yt, 0.3); }
+            holly(0.12, 0.36); break;
+          case 3: // a big gold star
+            string(0, 0.14, -0.06, 0.3); L(starG, 0xffd84a, T(0, -0.32, 0.3, 0, 0, 0, 0.75)); L(sph(0.05, 6, 4), 0xfff1c2, T(0, -0.32, 0.36));
+            holly(0.12, 0.36); break;
+          case 4: // three pine cones under the holly
+            [[-0.12, -0.18], [0.0, -0.3], [0.12, -0.18]].forEach(([x, y]) => { string(x, 0.12, y + 0.1, 0.3);
+              S(cone(0.08, 0.24, 7), 0x7a4a26, T(x, y, 0.3, Math.PI)); for (let q = 0; q < 3; q++) S(cyl(0.085 - q * 0.02, 0.085 - q * 0.02, 0.025, 7), 0x5e3618, T(x, y + 0.06 - q * 0.06, 0.3)); });
+            holly(0.12, 0.36); break;
+          case 5: // a little wreath of its own, studded with red berries and coloured lights, a gold bell in the middle
+            S(new THREE.TorusGeometry(0.22, 0.07, 6, 14), 0x1f6b3e, T(0, -0.2, 0.3));
+            for (let q = 0; q < 10; q++) { const t = q / 10 * Math.PI * 2; L(sph(q % 2 ? 0.04 : 0.035, 5, 4), q % 2 ? 0xd8202a : [0xffd25a, 0x4aa8ff, 0xff7aa8][(q / 2) % 3 | 0], T(Math.cos(t) * 0.22, -0.2 + Math.sin(t) * 0.22, 0.37)); }
+            string(0, 0.12, 0.02, 0.3); L(cone(0.08, 0.13, 8), 0xe8b030, T(0, -0.22, 0.32)); L(sph(0.045, 6, 4), 0xe8b030, T(0, -0.15, 0.32)); L(cyl(0.085, 0.085, 0.02, 8), 0xffd25a, T(0, -0.285, 0.32)); break;
+        }
       }
       this.plazaDecoMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.15 });
       this.plazaDecoMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
