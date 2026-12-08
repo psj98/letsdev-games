@@ -962,8 +962,10 @@ class Game {
   }
 }
 
-// snowflakes on the start screen
-for (let i = 0; i < 26; i++) { const f = document.createElement('div'); f.className = 'flake'; f.textContent = '❄'; Object.assign(f.style, { left: Math.random() * 100 + '%', top: -10 - Math.random() * 100 + 'vh', fontSize: 8 + Math.random() * 14 + 'px', animationDuration: 6 + Math.random() * 8 + 's' }); $('#start').appendChild(f); }
+// snowflakes on the start screen, in a layer of their own that clips them: falling past the bottom
+// edge they no longer make the screen scrollable (a scrollbar that came and went on computers)
+const flakes = document.createElement('div'); flakes.id = 'flakes'; $('#start').prepend(flakes);
+for (let i = 0; i < 26; i++) { const f = document.createElement('div'); f.className = 'flake'; f.textContent = '❄'; Object.assign(f.style, { left: Math.random() * 100 + '%', top: -10 - Math.random() * 100 + 'vh', fontSize: 8 + Math.random() * 14 + 'px', animationDuration: 6 + Math.random() * 8 + 's' }); flakes.appendChild(f); }
 
 // Mobile-only: phones and tablets (touch as the main pointer). Computers get a notice instead of the game.
 const UA = navigator.userAgent;
@@ -974,7 +976,7 @@ boot();
 if (!IS_MOBILE) {
   document.body.classList.add('pc');
   const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['E', '타기·상호작용'], ['F', '눈덩이'], ['Q', '손 흔들기'], ['C', '사진']];
-  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 조작</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
   // the key for each on-screen button, shown on its corner
   for (const [id, k] of [['bSnow', 'F'], ['bWave', 'Q'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
   // F / Q / C press the snowball, wave and camera buttons (C takes the picture once in photo mode)

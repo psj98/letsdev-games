@@ -272,9 +272,14 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 #start .card0{max-width:560px;width:100%;text-align:center}
 #pcOnly{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(130% 100% at 50% 0%,#2c4687 0%,#14204a 55%,#0b1330 100%);color:#fff;text-align:center}
 #pcOnly[hidden]{display:none}
-.pcHint{margin:24px auto 0;max-width:520px;font-size:14px;line-height:1.5;text-align:center;clear:both}
-.pcHint b{display:block;font-weight:400;font-size:16px;color:var(--gold);margin-bottom:8px}
-.pcHint .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;opacity:.92}
+.pcHint{margin:26px 0 0;font-size:14px;line-height:1.5;display:flex;justify-content:center;align-items:center;gap:10px;white-space:nowrap}
+.pcHint b{font-weight:400;font-size:15px;color:var(--gold);flex:none}
+.pcHint .keys{display:flex;flex-wrap:nowrap;justify-content:center;gap:12px;opacity:.92}
+.pcHint .keys span{flex:none}
+#start .card0:has(.pcHint){max-width:900px}
+#start .card0:has(.pcHint)>:not(.pcHint){max-width:560px;margin-left:auto;margin-right:auto}
+#start p,#start .rules{word-break:keep-all}
+@media (max-width:860px){.pcHint{font-size:12px;gap:6px}.pcHint .keys{gap:7px}.pcHint kbd{font-size:11px;padding:0 5px;margin-right:4px}}
 .pcHint kbd{font:inherit;font-size:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:6px;padding:1px 7px;margin-right:6px}
 #pad .round{position:relative}
 .kb{position:absolute;right:-3px;bottom:-3px;font:700 11px/1 system-ui,sans-serif;background:#1d2a33;color:#fff;border-radius:6px;padding:3px 5px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
@@ -313,6 +318,8 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 #go:disabled{opacity:.6}
 #load{margin-top:12px;font-size:14px;opacity:.75;min-height:20px}
 #start svg.logo{width:120px;height:120px}
+#flakes{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#start .card0{position:relative}
 .flake{position:absolute;color:#fff;opacity:.6;pointer-events:none;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh)}}
 @media (prefers-reduced-motion:reduce){.flake{display:none}.sheet{animation:none}}
