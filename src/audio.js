@@ -142,6 +142,29 @@ function crunchBuf() {
 }
 
 // Vehicle sound: engine hum for cars/truck/moto; the sleigh only makes a soft swish of runners over snow
+// a snowball rolling over snow: a steady low packing crunch, deeper and louder the bigger the ball
+export const roll = {
+  n: null, g: -1,
+  stop() { const n = this.n; this.n = null; if (!n) return; try { n.out.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => { try { n.s.stop(); } catch {} n.out.disconnect(); }, 400); } catch {} },
+  update(on, speed, r) {
+    if (!ctx || ctx.state !== 'running' || muted || (!on && !this.n)) { if (this.n) this.stop(); return; }
+    if (!this.n || this.g !== gen) {
+      const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+      let br = 0;
+      for (let i = 0; i < len; i++) { br = (br + 0.06 * (Math.random() * 2 - 1)) * 0.985; d[i] = br * 3 + (Math.random() < 0.006 ? (Math.random() * 2 - 1) * 0.8 : 0); }
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+      const out = ctx.createGain(); out.gain.value = 0;
+      s.connect(f); f.connect(out); out.connect(sfxBus); s.start();
+      this.n = { s, f, out }; this.g = gen;
+    }
+    const n = this.n, t = ctx.currentTime, k = on ? Math.min(1, speed / 4) : 0, rk = Math.max(0, Math.min(1, (r - 0.22) / 0.83));
+    n.out.gain.setTargetAtTime(k * (0.35 + 0.45 * rk), t, 0.08);
+    n.f.frequency.setTargetAtTime(1300 - 800 * rk + speed * 50, t, 0.1);
+    n.s.playbackRate.setTargetAtTime(0.75 + 0.35 * k - 0.25 * rk, t, 0.1);
+  },
+};
+
 export const engine = {
   nodes: null, kind: null, g: -1, bellT: 0,
   stop() {

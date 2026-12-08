@@ -30,7 +30,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #status{position:relative;padding:10px 12px 12px}
 #status[hidden]{display:none}
 #status .st{display:block;font-weight:400;font-size:15px;color:var(--pine);margin-bottom:2px}
-.tlrow{display:flex;gap:8px;align-items:center}
+.tlrow{display:flex;gap:8px;align-items:center;position:relative}
+#invPop{position:absolute;top:calc(100% + 12px);z-index:7;padding:8px 12px 9px;min-width:150px;pointer-events:none;opacity:0;transform:translateY(-4px) scale(.96);transform-origin:22px 0;transition:opacity .18s,transform .18s}
+#invPop.show{opacity:1;transform:none}
+#invPop::before{content:'';position:absolute;top:-8px;left:var(--ax,22px);margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom-color:#fff}
+#invPop .got{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;margin-bottom:5px}
+#invPop .got img{width:24px;height:24px}
+#invPop .pr{display:grid;grid-template-columns:32px 1fr 40px;align-items:center;gap:6px;font-size:13px;font-weight:700}
+#invPop .pr i{display:block;height:7px;border-radius:4px;background:#e3e9ef;overflow:hidden}
+#invPop .pr i b{display:block;height:100%;background:var(--pine);border-radius:4px}
+#invPop .pr.full span{color:var(--pine)}
+#invPop .ok{margin-top:5px;font-size:13px;font-weight:800;color:var(--red)}
+#saveOut,#saveIn{width:100%;box-sizing:border-box;font:13px/1.35 ui-monospace,monospace;padding:8px 10px;border-radius:12px;border:2px solid #d7e0e8;resize:vertical;word-break:break-all}
+.saveRow{display:flex;gap:10px;justify-content:flex-end;margin:8px 0 14px}
 #bStatus{position:relative}
 #bStatus.on{box-shadow:0 0 0 3px var(--pine),0 6px 18px rgba(10,20,40,.18)}
 #bStatus .dot{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--red);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);animation:dotPop 1.6s ease-in-out infinite}
@@ -339,11 +351,12 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 <div class="tlrow">
   <div id="coins" class="tag" aria-label="코인"><i></i><span id="coinN">0</span></div>
   <button id="bStatus" data-pd class="tag ib" aria-label="모은 재료 현황" aria-expanded="false" aria-controls="status">📦<span class="dot" hidden></span></button>
+  <div id="invPop" class="tag" aria-hidden="true"></div>
 </div>
 <div id="status" class="tag" aria-live="polite" hidden>
   <b class="st">모은 재료</b>
   <div class="req" data-cat="branch"><b>가지</b><div class="bar"><i></i></div><span>0/10</span></div>
-  <div class="req" data-cat="deco"><b>장식</b><div class="bar"><i></i></div><span>0/6</span></div>
+  <div class="req" data-cat="deco"><b>장식</b><div class="bar"><i></i></div><span>0/10</span></div>
   <div class="hint" id="hint">버블을 찾아 재료를 모아요</div>
   <button style="margin-top:10px;width:100%" class="mbtn primary locked" id="bBuild" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M12 2l5 8h-3l4 7H6l4-7H7z" fill="#fff"/><rect x="10.5" y="17" width="3" height="4" fill="#fff"/></svg>트리 만들기</button>
 </div>
@@ -356,6 +369,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
     <button id="bShop" class="tag ib" aria-label="상점" title="상점">🎄</button>
     <button id="bWardrobe" class="tag ib" aria-label="옷장 · 캐릭터 꾸미기" title="옷장">👕</button>
     <button id="bGallery" class="tag ib" aria-label="트리 갤러리" title="트리 갤러리">🖼️</button>
+    <button id="bSave" class="tag ib" aria-label="저장 옮기기 (다른 기기에서 이어 하기)" title="저장 옮기기">💾</button>
   </div>
   <div class="trow">
     <button id="music" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
@@ -488,6 +502,23 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
       <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
         <button class="mbtn primary" data-close>좋아요!</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- move the save to another device -->
+<div class="modal" id="mSave" role="dialog" aria-modal="true" aria-labelledby="tSave">
+  <div class="sheet" style="width:min(520px,100%)">
+    <header><h2 id="tSave">저장 옮기기</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <p class="note" style="margin:0 0 12px">저장은 기기마다 따로 돼요. 이 기기의 코인·재료·트리·옷·눈사람을 코드로 만들어 다른 기기에 붙여 넣으면 이어서 할 수 있어요.</p>
+      <b>이 기기의 저장 코드</b>
+      <textarea id="saveOut" rows="4" readonly aria-label="이 기기의 저장 코드"></textarea>
+      <div class="saveRow"><button class="mbtn primary" id="bSaveCopy">코드 복사</button></div>
+      <b>다른 기기의 코드 불러오기</b>
+      <textarea id="saveIn" rows="4" placeholder="여기에 저장 코드를 붙여 넣어요" aria-label="불러올 저장 코드"></textarea>
+      <p class="note" id="saveMsg" aria-live="polite"></p>
+      <div class="saveRow"><button class="mbtn" id="bSaveLoad">불러오기</button></div>
     </div>
   </div>
 </div>

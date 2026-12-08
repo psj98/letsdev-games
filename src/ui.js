@@ -7,6 +7,21 @@ import { OUTFITS, buildCharacter, animateCharacter } from './player.js';
 import { buildAnimal, disposeAnimal } from './pets.js';
 
 const $ = (s) => document.querySelector(s);
+// save codes: "STT" + Z (deflate) or A (plain) + base64url of the JSON
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+async function packSave(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (window.CompressionStream) { try { return 'STTZ' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch {} }
+  return 'STTA' + b64(raw);
+}
+async function unpackSave(code) {
+  if (!code.startsWith('STT')) throw new Error('code');
+  let u = unb64(code.slice(4));
+  if (code[3] === 'Z') u = await pipe(u, new DecompressionStream('deflate-raw'));
+  return JSON.parse(new TextDecoder().decode(u));
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- studio renderer (icons, previews, photos) ----------
@@ -164,6 +179,10 @@ export class UI {
     $('#bBuild').onclick = () => this.tryBuild();
     $('#bShop').onclick = () => this.openShop();
     $('#bGallery').onclick = () => this.openGallery();
+    $('#bSave').onclick = () => this.openSave();
+    $('#bSaveCopy').onclick = () => this.copySave();
+    $('#bSaveLoad').onclick = () => this.loadSave();
+    $('#saveIn').oninput = () => { this.saveArm = false; $('#saveMsg').textContent = ''; };
     $('#bWardrobe').onclick = () => this.openWardrobe();
     this.wardSlot = 'face'; this.outIcons = {};
     $('#doBuild').onclick = () => this.build();
@@ -185,6 +204,20 @@ export class UI {
   }
   makeIcons() { this.icons = this.studio.icons(); }
   icon(id) { return this.icons[id] || ''; }
+
+  // picked something up: a little bubble from the 📦 button with what it was and how far along the
+  // tree is, gone again a second later (not while the full list is already open)
+  invPop(id) {
+    if (!$('#status').hidden) return;
+    const inv = this.g.state.inv, pop = $('#invPop'), b = $('#bStatus');
+    const rows = Object.entries(CATS).map(([c, d]) => { const n = catCount(inv, c), f = Math.min(1, n / d.need);
+      return `<div class="pr${n >= d.need ? ' full' : ''}"><b>${d.name}</b><i><b style="width:${(f * 100).toFixed(0)}%"></b></i><span>${Math.min(n, 99)}/${d.need}</span></div>`; }).join('');
+    const img = this.icon(id);
+    pop.innerHTML = `<div class="got">${img ? `<img src="${img}" alt="">` : ''}${esc(MATERIALS[id].name)} +1</div>${rows}${canBuild(inv) ? '<div class="ok">🎄 트리를 만들 수 있어요!</div>' : ''}`;
+    pop.style.left = '0px'; pop.style.setProperty('--ax', (b.offsetLeft + b.offsetWidth / 2) + 'px');
+    pop.classList.add('show');
+    clearTimeout(this._popT); this._popT = setTimeout(() => pop.classList.remove('show'), 1000);
+  }
 
   show(id) { this.close(); $('#' + id).classList.add('open'); this.open = id; this.g.input.enabled = false; }
   close() { if (this.open) $('#' + this.open).classList.remove('open'); this.open = null; this.g.input.enabled = !this.g.photo; this.g.canvas.focus(); }
@@ -409,6 +442,33 @@ export class UI {
       this.galDocs = snap.docs.map(d => d.data()); this.galState = 'ok'; if (this.open === 'mGallery') this.renderGallery();
     }, () => { clearTimeout(timer); this.galState = 'err'; if (this.open === 'mGallery') this.renderGallery(); });
   }
+  // ---- moving the save to another device: the whole save as one short code ----
+  async openSave() {
+    this.g.save(); this.saveArm = false;
+    $('#saveIn').value = ''; $('#saveMsg').textContent = ''; $('#saveOut').value = '만드는 중…';
+    this.show('mSave');
+    try { $('#saveOut').value = await packSave({ v: 1, save: store('stt-save-v2'), nick: store('stt-nick') }); }
+    catch { $('#saveOut').value = ''; $('#saveMsg').textContent = '저장 코드를 만들지 못했어요'; }
+  }
+  async copySave() {
+    const t = $('#saveOut'), code = t.value; if (!code.startsWith('STT')) return;
+    let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; } catch { t.select(); try { ok = document.execCommand('copy'); } catch {} }
+    $('#saveMsg').textContent = ok ? '복사했어요! 다른 기기에서 💾 저장 옮기기 → 불러오기에 붙여 넣어요' : '코드를 길게 눌러 직접 복사해 주세요';
+  }
+  async loadSave() {
+    const msg = $('#saveMsg'), code = $('#saveIn').value.replace(/\s+/g, '');
+    if (!code) { msg.textContent = '저장 코드를 붙여 넣어 주세요'; return; }
+    let o = null; try { o = await unpackSave(code); } catch {}
+    const s = o && o.save;
+    if (!s || typeof s !== 'object' || typeof s.coins !== 'number' || !s.inv) { sfx.no(); msg.textContent = '올바른 저장 코드가 아니에요. 처음부터 끝까지 다 복사했는지 확인해 주세요'; this.saveArm = false; return; }
+    if (!this.saveArm) { this.saveArm = true; msg.textContent = `코인 ${s.coins}개${s.tree ? ' · 트리 있음' : ''}인 저장이에요. 지금 이 기기의 저장은 덮어써져요. 한 번 더 누르면 불러와요`; return; }
+    this.g.noSave = true;
+    store('stt-save-v2', s); if (o.nick) store('stt-nick', o.nick);
+    msg.textContent = '불러왔어요! 다시 시작할게요…';
+    setTimeout(() => location.reload(), 600);
+  }
+
   openGallery() { this.show('mGallery'); this.renderGallery(); }
   renderGallery() {
     const grid = $('#galGrid'), note = $('#galNote');

@@ -25,6 +25,7 @@ export class SnowField {
     this.piles = [];    // { x, z, y, balls: [{ r, mesh, y }], col, done, deco }
     this.made = 0;
     this.bits = [];     // chunks of a broken snowball, flying apart: { m, v, s, life }
+    this.melting = [];  // piles making room for a new one: { p, t }
   }
 
   // snowy ground: not a road, the plaza, the ice, or under a house
@@ -66,15 +67,26 @@ export class SnowField {
     if (r < 0.4) return { msg: '조금 더 굴려서 크게 만들어 보세요', no: true };
     if (!this.world.isSnow(s.x, s.z)) return { msg: '눈 위에만 내려놓을 수 있어요', no: true };
     if (this.world.blocked(s.x, s.z, r * 0.9)) return { msg: '여기엔 내려놓을 수 없어요', no: true };
+    // only so many at once: make room by melting the oldest (a lone ball or unfinished pile before a finished snowman)
+    let gone = null;
+    if (this.piles.length >= MAX_PILES) {
+      const old = this.piles.find(p => !p.done) || this.piles[0];
+      gone = old.done ? '눈사람이' : '눈덩이가';
+      this.piles.splice(this.piles.indexOf(old), 1); this.melt(old);
+    }
     const m = this.held.mesh; m.position.set(s.x, s.y, s.z);
     const col = this.world.addCircle(s.x, s.z, r * 0.9);
     this.piles.push({ x: s.x, z: s.z, balls: [{ r, mesh: m, y: s.y }], col, done: false });
     this.held = null;
-    while (this.piles.length > MAX_PILES) this.remove(this.piles.shift());
-    return { msg: '더 작은 눈덩이를 만들어 위에 올려 보세요' };
+    if (gone) return { msg: `눈덩이·눈사람은 ${MAX_PILES}개까지 둘 수 있어서 가장 오래된 ${gone} 녹았어요` };
+    const n = this.piles.length;
+    return { msg: '더 작은 눈덩이를 만들어 위에 올려 보세요' + (n >= MAX_PILES - 3 ? ` (${n}/${MAX_PILES}${n >= MAX_PILES ? ', 다음엔 가장 오래된 게 녹아요' : ''})` : '') };
   }
 
-  remove(p) { for (const b of p.balls) this.scene.remove(b.mesh); if (p.deco) this.scene.remove(p.deco); this.world.removeCollider(p.col); }
+  remove(p) { for (const b of p.balls) this.scene.remove(b.mesh); if (p.sm) this.scene.remove(p.sm.holder); this.unlist(p); this.world.removeCollider(p.col); }
+  unlist(p) { if (!p.sm) return; const L = this.world.snowmen, i = L.indexOf(p.sm); if (i >= 0) L.splice(i, 1); }
+  // sink and shrink away over a second and a half, then gone
+  melt(p) { this.world.removeCollider(p.col); this.unlist(p); this.melting.push({ p, t: 1.5 }); }
 
   // dropped without being set down (left the field, got into a vehicle, ...)
   breakHeld() { if (!this.held) return false; this.scene.remove(this.held.mesh); this.held = null; return true; }
@@ -98,8 +110,14 @@ export class SnowField {
     return { x: p.x, y: p.y, z: p.z, r };
   }
 
-  // the chunks fly, fall, skid to a stop on the snow and melt away
+  // the chunks fly, fall, skid to a stop on the snow and melt away; old piles melt to make room
   tick(dt) {
+    for (let i = this.melting.length - 1; i >= 0; i--) {
+      const o = this.melting[i], p = o.p; o.t -= dt; const k = Math.max(0, o.t / 1.5);
+      for (const b of p.balls) { b.mesh.scale.set(b.r * (1 + (1 - k) * 0.3), b.r * k, b.r * (1 + (1 - k) * 0.3)); b.mesh.position.y = b.y * k + (this.world.groundAt(p.x, p.z)) * (1 - k); }
+      if (p.sm) { p.sm.holder.scale.set(1, k, 1); p.sm.holder.position.y = this.world.groundAt(p.x, p.z) * (1 - k); }
+      if (o.t <= 0) { for (const b of p.balls) this.scene.remove(b.mesh); if (p.sm) this.scene.remove(p.sm.holder); this.melting.splice(i, 1); }
+    }
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i], m = b.m;
       b.v.y -= 14 * dt; m.position.addScaledVector(b.v, dt);
@@ -125,17 +143,25 @@ export class SnowField {
     const ny = hy - hr * SINK * 0.95;
     P.push(part(cyl(hr * 0.95, hr * 0.95, hr * 0.3, 14), scarf, T(0, ny, 0)));
     P.push(part(box(hr * 0.35, hr * 1.1, hr * 0.12), scarf, T(hr * 0.45, ny - hr * 0.5, hr * 0.85, 0.2, 0, 0.1)));
-    for (const sx of [-1, 1]) { // twig arms out of the middle ball
-      P.push(part(cyl(0.03, 0.035, 1.1, 5), 0x6e4a2a, T(sx * (mr + 0.4), my + mr * 0.25, 0, 0, 0, sx * -1.05)));
-      P.push(part(cyl(0.018, 0.02, 0.26, 4), 0x6e4a2a, T(sx * (mr + 0.85), my + mr * 0.55, 0, 0, 0, sx * -0.4)));
-    }
+    // twig arms out of the middle ball: the left one fixed, the right one on a shoulder pivot so it can wave
+    P.push(part(cyl(0.03, 0.035, 1.1, 5), 0x6e4a2a, T(-(mr + 0.4), my + mr * 0.25, 0, 0, 0, 1.05)));
+    P.push(part(cyl(0.018, 0.02, 0.26, 4), 0x6e4a2a, T(-(mr + 0.85), my + mr * 0.55, 0, 0, 0, 0.4)));
+    const arm = new THREE.Mesh(merge([
+      part(cyl(0.03, 0.035, 1.1, 5), 0x6e4a2a, T(0.55, 0, 0, 0, 0, -Math.PI / 2)),
+      part(cyl(0.018, 0.02, 0.26, 4), 0x6e4a2a, T(0.98, 0.1, 0, 0, 0, -0.6)),
+      part(cyl(0.016, 0.018, 0.22, 4), 0x6e4a2a, T(0.98, -0.07, 0, 0, 0, -2.4)),
+    ]), this.decoMat); arm.castShadow = true;
+    const pivot = new THREE.Group(); pivot.position.set(mr - 0.08, my + mr * 0.25 - 0.275, 0); pivot.rotation.z = 0.52; pivot.add(arm);
     const hat = k % 3, top = hy + hr * 0.85;
     if (hat === 0) { P.push(part(cyl(hr * 0.8, hr * 0.8, 0.06, 14), 0x222a33, T(0, top, 0)), part(cyl(hr * 0.52, hr * 0.56, hr * 0.9, 14), 0x222a33, T(0, top + hr * 0.45, 0)), part(cyl(hr * 0.57, hr * 0.57, hr * 0.16, 14), 0xd8322f, T(0, top + hr * 0.12, 0))); }
     else if (hat === 1) { P.push(part(cone(hr * 0.8, hr * 1.5, 14), 0xd8322f, T(0, top + hr * 0.6, 0, -0.2, 0, 0.12)), part(cyl(hr * 0.85, hr * 0.85, hr * 0.25, 14), 0xffffff, T(0, top, 0)), part(sph(hr * 0.2, 8, 6), 0xffffff, T(hr * 0.2, top + hr * 1.3, -hr * 0.3))); }
     else { P.push(part(new THREE.SphereGeometry(hr * 0.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, top - hr * 0.3, 0)), part(cyl(hr * 1.0, hr * 1.0, hr * 0.22, 14), 0xffffff, T(0, top - hr * 0.28, 0)), part(sph(hr * 0.26, 8, 6), 0xffffff, T(0, top + hr * 0.62, 0))); }
     const deco = new THREE.Mesh(merge(P), this.decoMat); deco.castShadow = true;
-    deco.position.set(pile.x, 0, pile.z); deco.rotation.y = rot;
-    this.scene.add(deco); pile.deco = deco;
+    const holder = new THREE.Group(); holder.position.set(pile.x, 0, pile.z); holder.rotation.y = rot; holder.add(deco, pivot);
+    this.scene.add(holder);
+    const gy = this.world.groundAt(pile.x, pile.z);
+    pile.sm = { x: pile.x, z: pile.z, y: gy, rot, face: rot, holder, pivot, wave: 0, rest: 0.52, h: hy + hr - gy, own: true };
+    this.world.snowmen.push(pile.sm);
   }
 
   // keep the held ball in front of the character, rolling and growing with every metre walked

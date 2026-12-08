@@ -6,7 +6,7 @@ import { Villagers, Skaters, setSkaterNight } from './npcs.js';
 import { PlayerPet, WildAnimals, Hearts } from './pets.js';
 import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
 import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
-import { Decals, footTex, tyreTex } from './decals.js';
+import { Decals, footTex, tyreTex, rollTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
 import { Gifts } from './gifts.js';
@@ -16,7 +16,7 @@ import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
 import { store } from './platform.js';
-import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent } from './audio.js';
+import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent, roll } from './audio.js';
 import { clamp, lerp } from './noise.js';
 
 const $ = (s) => document.querySelector(s);
@@ -127,6 +127,7 @@ class Game {
       this.pet = new PlayerPet(this.scene, W); this.pet.setKind(this.state.look.pet, this.player);
       this.feet = new Decals(this.scene, footTex(), this.q.low ? 260 : 420, 20);
       this.tyres = new Decals(this.scene, tyreTex(), this.q.low ? 700 : 1400, 20);
+      this.rolls = new Decals(this.scene, rollTex(), this.q.low ? 300 : 600, 30);
       this.stepAcc = 0; this.stepSide = 1; this.trackLast = new Map();
       this.headlight = new THREE.SpotLight(0xfff1cc, 0, 40, 0.55, 0.5, 1.2); this.scene.add(this.headlight, this.headlight.target);
       this.puffs = this.makePuffs();
@@ -224,7 +225,7 @@ class Game {
     this.ui.toast(r.msg);
   }
   save() {
-    if (!this.player) return;
+    if (!this.player || this.noSave) return;
     const p = this.player.pos, s = this.state;
     store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
   }
@@ -705,7 +706,7 @@ class Game {
         l.x = p.x; l.z = p.z;
       });
     }
-    this.feet.update(t); this.tyres.update(t);
+    this.feet.update(t); this.tyres.update(t); this.rolls.update(t);
     // snowmen wave back after a short beat
     for (const s of W.snowmen) if (s.delay > 0) { s.delay -= dt; if (s.delay <= 0) { s.delay = 0; s.wave = 2.6; } }
 
@@ -720,7 +721,7 @@ class Game {
     const rad = pl.vehicle ? pl.vehicle.def.r + 1.3 : 1.9;
     this.items.update(dt, t, col, rad, (m) => {
       this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
-      this.ui.toast(`${MATERIALS[m.id].name} +1`, this.ui.icon(m.id)); this.ui.updateHud();
+      this.ui.updateHud(); this.ui.invPop(m.id);
     }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
 
     // snowman making: the held snowball rolls along in front (growing only over snow)
@@ -736,8 +737,17 @@ class Game {
           for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.puff(b.x + Math.cos(a) * b.r * 0.7, b.y - b.r * 0.3, b.z + Math.sin(a) * b.r * 0.7, 1 + b.r); }
           this.puff(b.x, b.y, b.z, 1.4 + b.r * 1.5);
           this.ui.toast(off ? '눈이 없는 곳에 굴러가서 눈덩이가 부서졌어요' : '쿵! 부딪혀서 눈덩이가 부서졌어요');
+        } else {
+          // the band the ball presses into the snow behind it, laid in short pieces as it rolls
+          const r = sn.size, lb = this._ballP;
+          if (!lb) this._ballP = { x: s.x, z: s.z };
+          else { const dd = Math.hypot(s.x - lb.x, s.z - lb.z);
+            if (dd > 3) { lb.x = s.x; lb.z = s.z; }
+            else if (dd > 0.35) { this.rolls.add(W, (s.x + lb.x) / 2, (s.z + lb.z) / 2, Math.atan2(s.x - lb.x, s.z - lb.z), r * 1.15, dd + 0.08, t); lb.x = s.x; lb.z = s.z; } }
         }
       }
+      if (!sn.holding) this._ballP = null;
+      roll.update(sn.holding && free && pl.grounded, pl.speed, sn.size);
       sn.tick(dt);
       const show = free && (sn.holding || sn.near(pl.pos)); const b = $('#bSnow');
       if (b.hidden === show) b.hidden = !show;
@@ -773,10 +783,14 @@ class Game {
     this.waveCam = clamp((this.waveCam || 0) + (waving ? dt * 2.5 : -dt * 1.5), 0, 1);
     const wc = this.waveCam * this.waveCam * (3 - 2 * this.waveCam);
     const ws = this.waveShift;
-    const d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc;
-    const pitch = this.camPitch * (1 - wc) + 0.32 * wc;
+    // rolling a big snowball: lift and pull back a little and look past the ball, so what is ahead stays in view
+    const rk = this.snow.holding && !v ? clamp((this.snow.size - 0.3) / 0.75, 0, 1) : 0;
+    this.rollCam = (this.rollCam || 0) + (rk - (this.rollCam || 0)) * Math.min(1, dt * 2);
+    const rc = this.rollCam * (1 - wc);
+    const d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
+    const pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
     const yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
-    const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0), focus.y + 1.2 - wc * 0.2, focus.z + (ws ? ws.z * wc : 0));
+    const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0) + Math.sin(pl.heading) * rc * 1.6, focus.y + 1.2 - wc * 0.2 + rc * 0.5, focus.z + (ws ? ws.z * wc : 0) + Math.cos(pl.heading) * rc * 1.6);
     // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
     // bumps) and uneven frame times no longer shake the view
     const st = this.camTgt || (this.camTgt = raw.clone()), ex = (r) => 1 - Math.exp(-dt * r);

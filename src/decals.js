@@ -17,6 +17,15 @@ export const tyreTex = () => tex(32, 64, (g, w, h) => {
   g.clearRect(0, 0, 2, h); g.clearRect(w - 2, 0, 2, h);
 });
 
+// the band a rolling snowball presses into the snow: packed smooth in the middle, soft at the edges
+export const rollTex = () => tex(64, 64, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, 0);
+  gr.addColorStop(0, 'rgba(120,145,180,0)'); gr.addColorStop(0.18, 'rgba(120,145,180,0.38)'); gr.addColorStop(0.5, 'rgba(150,172,200,0.3)');
+  gr.addColorStop(0.82, 'rgba(120,145,180,0.38)'); gr.addColorStop(1, 'rgba(120,145,180,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.18)'; for (let y = 0; y < h; y += 16) g.fillRect(w * 0.22, y, w * 0.56, 5);
+});
+
 export class Decals {
   constructor(scene, texture, max, life = 20) {
     const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);

@@ -1775,7 +1775,7 @@ export class World {
       const d = Math.atan2(Math.sin(s.face - s.holder.rotation.y), Math.cos(s.face - s.holder.rotation.y));
       if (Math.abs(d) > 0.002) s.holder.rotation.y += d * Math.min(1, dt * 6);
       if (s.wave > 0) { s.wave -= dt; s.pivot.rotation.z = 1.0 + Math.sin(t * 11) * 0.45; }
-      else s.pivot.rotation.z += (-0.5 - s.pivot.rotation.z) * Math.min(1, dt * 5);
+      else s.pivot.rotation.z += ((s.rest ?? -0.5) - s.pivot.rotation.z) * Math.min(1, dt * 5);
     }
     // smoke: puffs rise, drift with the wind and shrink away
     const S = this.smoke, o = S.o;
