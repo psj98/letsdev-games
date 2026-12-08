@@ -163,6 +163,8 @@ body.touch #help{display:none}
 body.touch .mbtn{padding:8px 12px;font-size:15px;min-height:44px}
 body.touch #prompt{bottom:calc(110px + var(--safeB))}
 body.touch #speed{bottom:calc(110px + var(--safeB));right:auto;left:calc(14px + var(--safeL))}
+.in-portal #tl,.in-portal #toasts,.in-portal #photoUI .pTop{left:calc(62px + var(--safeL))} /* inside the game site: room for its back button in the corner */
+@media (max-width:640px){.in-portal #tl,.in-portal #toasts,.in-portal #photoUI .pTop{left:calc(58px + var(--safeL))}}
 @media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(62px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
 @media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
 /* modals */
