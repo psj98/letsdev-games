@@ -58,12 +58,13 @@ export function onIce(x, z, pad = 0) { return !!iceAt(x, z, pad); }
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 { const f = Math.atan2(-SKATES[0].z, -SKATES[0].x); SKATES[0].face = f; SKATES[0].gates = [{ a: f - 0.42, label: '입구' }, { a: f + 0.42, label: '출구' }]; }
 // the north-east lake's gates face the two ends of the outer road
-{ const k = SKATES[1]; k.gates = [{ a: -2.55, label: '입구' }, { a: 1.34, label: '출구' }]; k.face = Math.atan2(-k.z, -k.x); }
+{ const k = SKATES[1]; k.gates = [{ a: -2.55, label: '입구' }, { a: 1.34, label: '출구' }, { a: 2.42, label: '입구' }]; k.face = Math.atan2(-k.z, -k.x); }
 // where a road meets a lake's gate: just outside the opening in its fence
 const gatePt = (k, a, extra = 2.4) => { const r = skateR(k, a) + extra; return [Math.round((k.x + Math.cos(a) * r) * 10) / 10, Math.round((k.z + Math.sin(a) * r) * 10) / 10]; };
 // roads stop a few metres short of the fence (their rounded end never pokes into the lake)
 const NE_IN = gatePt(SKATES[1], -2.55, 7), NE_OUT = gatePt(SKATES[1], 1.34, 7);
 const NE_IN2 = gatePt(SKATES[1], -2.55, 14), NE_OUT2 = gatePt(SKATES[1], 1.34, 14);
+const NE_SW = gatePt(SKATES[1], 2.42, 7); // a third gate, facing the village
 
 // how far up the outer mountain wall (x,z) is: 0 on the playable ground, rising toward 1 at the
 // ridge. The character and the vehicles stop at its foot, so nobody climbs out of the map.
@@ -147,6 +148,8 @@ export const ROADS = [
   // the west street bends south past the snowfield and runs on round the south-west to the coast road
   { id: 'sw', pts: [[-70, 9], [-76.5, 12.6], [-80.6, 20.5], [-81.4, 33], [-79, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['west', 'coast'] },
   { id: 'swloop', pts: [[-57, 93], [-47, 83], [-32, 79], [-18, 79], [-8, 88], [-6, 99]], amp: 1, raw: true, snap: ['sw', 'sw'] },
+  // (last, so the roads before it keep their wiggles) a short lane from the village's loop road straight out to the north-east rink's third gate
+  { id: 'nelink', pts: [[40, -40], [(40 + NE_SW[0]) / 2, (-40 + NE_SW[1]) / 2], NE_SW], amp: 0, raw: true, snap: ['loop', null] },
 ];
 // roads stop before the mountains
 for (const r of ROADS) if (!r.raw) r.pts = r.pts.map(warpPt).filter(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) < BOUND - 13);
