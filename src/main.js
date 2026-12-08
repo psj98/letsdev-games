@@ -1,0 +1,929 @@
+import * as THREE from 'three';
+import { World, BOUND, LAKE, SIZE, VILLAGE_R, wallT, WALL_STOP, SKATES, onIce, iceAt } from './world.js';
+import { Sky } from './sky.js';
+import { Input } from './input.js';
+import { Villagers, Skaters, setSkaterNight } from './npcs.js';
+import { PlayerPet, WildAnimals, Hearts } from './pets.js';
+import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
+import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
+import { Decals, footTex, tyreTex } from './decals.js';
+import { lampify, updateLamps } from './lamplight.js';
+import { Items } from './items.js';
+import { Gifts } from './gifts.js';
+import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
+import { buildTree, disposeTree } from './treebuilder.js';
+import { UI } from './ui.js';
+import { store } from './platform.js';
+import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent } from './audio.js';
+import { clamp, lerp } from './noise.js';
+
+const $ = (s) => document.querySelector(s);
+const WAVE_R = 5; // snowmen this close wave back
+const SAVE = 'stt-save-v2';
+const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
+const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+// minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
+// landmarks: a white disc with a coloured rim and a picture in it
+const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
+function mapMark(g, kind, x, y, r) {
+  g.lineWidth = Math.max(1.5, r * 0.22); g.strokeStyle = '#fff';
+  if (LANDMARKS[kind]) {
+    const [pic, col] = LANDMARKS[kind], R = r * 1.65;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.lineWidth = Math.max(2, r * 0.25); g.strokeStyle = col; g.stroke();
+    g.font = `${Math.round(R * 1.25)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pic, x, y + R * 0.08); return;
+  }
+  if (kind === 'car') {
+    const s = r * 0.86; g.fillStyle = '#12a594'; g.beginPath(); g.roundRect ? g.roundRect(x - s, y - s, s * 2, s * 2, r * 0.3) : g.rect(x - s, y - s, s * 2, s * 2); g.fill(); g.stroke(); return;
+  }
+  if (kind === 'tree') {
+    g.fillStyle = '#1f5e45'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r * 1.1, a = i / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke(); return;
+  }
+  g.fillStyle = kind === 'mat' ? '#29b6f6' : kind === 'coin' ? '#f2c230' : '#f28a1e';
+  // materials and coins are many: smaller dots, so the landmarks, gifts and vehicles stand out
+  const rr = kind === 'mat' || kind === 'coin' ? r * 0.72 : r; if (rr !== r) g.lineWidth = Math.max(1.2, rr * 0.22);
+  g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.stroke();
+  if (kind === 'gift') { g.fillStyle = '#fff'; g.font = `${Math.round(r * 1.45)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + r * 0.08); }
+}
+
+class Game {
+  constructor() {
+    this.canvas = $('#game');
+    const touch = true; // mobile-only
+    document.body.classList.add('touch');
+    this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4) };
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.q.low, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio, this.q.low ? 1.5 : 2));
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.88; r.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1000);
+    this.camYaw = 0; this.camDist = 24; this.camPitch = 0.8; this.lastDrag = 0; this.mapRot = 0;
+    this.resize(); addEventListener('resize', () => this.resize());
+    this.input = new Input(this.canvas);
+    // the world changed shape in v2: keep coins, materials, tree and clothes but not positions
+    const v2 = store(SAVE), saved = v2 || {}, v1 = v2 ? null : store('stt-save-v1');
+    const base = v2 || v1 || {};
+    const owned = {}; for (const [slot, o] of Object.entries(OUTFITS)) owned[slot] = [...new Set([...o.items.filter(i => !i.price && !i.hidden).map(i => i.id), ...((base.owned || {})[slot] || [])])];
+    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: { ...DEFAULT_LOOK, ...(base.look || {}) }, owned };
+    this.saved = saved;
+  }
+
+  async init(progress) {
+    const step = async (msg, fn) => { progress(msg); await new Promise(r => setTimeout(r, 30)); fn(); };
+    await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
+    await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
+    await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); });
+    await step('탈것을 주차하는 중…', () => {
+      const W = this.world;
+      this.player = new Player(this.scene, this.state.look);
+      const p = this.saved.pos;
+      if (p && Math.abs(p[0]) < BOUND && Math.abs(p[2]) < BOUND && !W.blocked(p[0], p[2], 0.6) && W.walkHeight(p[0], p[2]) > -0.5) this.player.pos.set(p[0], W.walkHeight(p[0], p[2]), p[2]);
+      else this.player.pos.set(0, W.walkHeight(0, 19.5), 19.5);
+      // vehicles park somewhere new every start: 70% inside the village (7 of 10), 30% out in the
+      // countryside (3 of 10); land ones on a random stretch of road, the sleighs on open snow. No boats.
+      const used = [{ x: this.player.pos.x, z: this.player.pos.z }];
+      const far = (x, z, g) => used.every(o => Math.hypot(o.x - x, o.z - z) > g);
+      const ids = W.roadSamples.map(r => r.id);
+      const zoneOk = (x, z, zone) => zone === 'in' ? Math.hypot(x, z) < VILLAGE_R - 2 : Math.hypot(x, z) > VILLAGE_R + 4;
+      const onRoad = (type, zone) => {
+        for (let k = 0; k < 800; k++) {
+          const id = ids[Math.floor(Math.random() * ids.length)], side = Math.random() < 0.5 ? 1.9 : -1.9;
+          const q = W.roadPoint(id, 0.04 + Math.random() * 0.92, side);
+          if (!zoneOk(q.x, q.z, zone)) continue;
+          if (!W.awayFromEdge(q.x, q.z) || W.onPlaza(q.x, q.z) || W.heightAt(q.x, q.z) < 0.6 || W.blocked(q.x, q.z, 1.6) || !far(q.x, q.z, 16)) continue;
+          used.push(q); return new Vehicle(type, this.scene, W, q.x, q.z, q.h + (side < 0 ? Math.PI : 0));
+        }
+        const q = W.roadPoint('ring', Math.random(), 1.9); used.push(q); return new Vehicle(type, this.scene, W, q.x, q.z, q.h);
+      };
+      // four reindeer sleighs on open snow, anywhere on the map
+      const sleighs = [];
+      for (let i = 0; i < 4; i++) {
+        const sl = W.randomSpot({ clear: 3.5, offRoad: true, avoid: used, gap: 16 }) || W.openSpot(-9 + i * 12, 32, 3.5, true);
+        used.push(sl); sleighs.push(new Vehicle('sleigh', this.scene, W, sl.x, sl.z, Math.random() * Math.PI * 2));
+      }
+      this.vehicles = [
+        onRoad('car', 'in'), onRoad('truck', 'in'), onRoad('moto', 'in'), onRoad('car', 'in'),
+        onRoad('moto', 'in'), onRoad('car', 'in'), onRoad('truck', 'in'), onRoad('car', 'in'),
+        ...sleighs,
+        onRoad('car', 'out'), onRoad('moto', 'out'), onRoad('car', 'out'),
+      ];
+      // a street lamp next to any vehicle parked where no lamp reaches, so it can be seen at night
+      W.lampsNear(this.vehicles.map(v => v.center));
+      // gift boxes, also in new places each time
+      this.gifts = new Gifts(this.scene, W, 10, [...used, ...W.snowmen]);
+      this.villagers = new Villagers(this.scene, W, 8, [...W.snowmen, ...this.gifts.list.map(b => ({ x: b.x, z: b.z }))]);
+      // animals out on their own, and hearts for when one is stroked
+      this.wild = new WildAnimals(this.scene, W, 7, [...W.snowmen, ...this.villagers.list.map(n => n.home), { x: this.player.pos.x, z: this.player.pos.z }]);
+      this.hearts = new Hearts(this.scene);
+      // 1-3 skaters on each frozen lake
+      const groups = SKATES.map(k => new Skaters(this.scene, { x: k.x, z: k.z, r: k.r, y: k.y + 0.06 }, 1 + Math.floor(Math.random() * 3)));
+      this.skaters = { groups, update: (dt, t, pp, w) => groups.forEach(g => g.update(dt, t, pp, w)), waveAt: (x, z, r) => groups.reduce((n, g) => n + g.waveAt(x, z, r), 0), pushOut: (x, z, r) => { for (const g of groups) [x, z] = g.pushOut(x, z, r); return [x, z]; } };
+      for (const v of this.vehicles) v.others = this.vehicles;
+      this.pet = new PlayerPet(this.scene, W); this.pet.setKind(this.state.look.pet, this.player);
+      this.feet = new Decals(this.scene, footTex(), this.q.low ? 260 : 420, 20);
+      this.tyres = new Decals(this.scene, tyreTex(), this.q.low ? 700 : 1400, 20);
+      this.stepAcc = 0; this.stepSide = 1; this.trackLast = new Map();
+      this.headlight = new THREE.SpotLight(0xfff1cc, 0, 40, 0.55, 0.5, 1.2); this.scene.add(this.headlight, this.headlight.target);
+      this.puffs = this.makePuffs();
+    });
+    await step('상점 문을 여는 중…', () => {
+      this.ui = new UI(this);
+      this.ui.makeIcons();
+      this.ui.updateHud();
+      if (this.state.tree) this.placeTree(this.state.tree, true);
+    });
+    this.clock = new THREE.Clock(); this.t = 0;
+    this.setupMusic();
+    // hamburger menu (shop, wardrobe, gallery, music, sound, day/night) and the materials status popup
+    // keepWhilePlaying: the panel stays open while the player moves (touches on the game view,
+    // joystick and pad buttons don't close it), and the button answers on finger-down, so it
+    // works with a second finger while the first one is still on the joystick
+    const pop = (btn, panel, onOpen, keepWhilePlaying) => {
+      const set = (open) => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); btn.classList.toggle('on', open); if (open) onOpen?.(); };
+      if (keepWhilePlaying) {
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set(panel.hidden); });
+        btn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) set(panel.hidden); }); // keyboard
+      } else btn.addEventListener('click', (e) => { e.stopPropagation(); set(panel.hidden); });
+      const inGame = (t) => t === this.canvas || t.closest?.('#pad,#joy,#prompt');
+      addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && !(keepWhilePlaying && inGame(e.target))) set(false); });
+      return set;
+    };
+    const setMenu = pop($('#bMenu'), $('#menuPanel'));
+    // toasts drop below the status popup while it is open, so they are never hidden behind it
+    const placeToasts = () => { const st = $('#status'), ts = $('#toasts'); ts.style.top = st.hidden ? '' : (st.getBoundingClientRect().bottom + 8) + 'px'; };
+    const setStatus0 = pop($('#bStatus'), $('#status'), () => { this.ui.updateHud(); placeToasts(); }, true);
+    const setStatus = (open) => { setStatus0(open); placeToasts(); };
+    addEventListener('pointerdown', () => requestAnimationFrame(placeToasts));
+    $('#bBuild').addEventListener('click', () => { if (this.ui.open) setStatus(false); }); // the build button lives in the status popup
+    for (const id of ['bShop', 'bWardrobe', 'bGallery']) $('#' + id).addEventListener('click', () => setMenu(false));
+    $('#mute').onclick = () => { setMuted(!isMuted()); $('#muteWave').style.display = isMuted() ? 'none' : ''; };
+    // the big map pinches to zoom and drags to pan; a tap on the small map opens it
+    this.mapZoom = 1; this.mapPan = { x: 0, z: 0 };
+    { const cv = $('#map'), pts = new Map(); let g0 = null, dragged = false;
+      const FULL = BOUND * 2 + 16, isBig = () => cv.classList.contains('big');
+      const clampPan = () => { const m = FULL / 2 * (1 - 1 / this.mapZoom); this.mapPan.x = clamp(this.mapPan.x, -m, m); this.mapPan.z = clamp(this.mapPan.z, -m, m); };
+      const redraw = () => { if (this._mapArgs) this.drawMinimap(...this._mapArgs); };
+      // world point under a screen point, for the current zoom and pan
+      const toWorld = (sx, sy) => { const b = cv.getBoundingClientRect(), span = FULL / this.mapZoom; return [this.mapPan.x + ((sx - b.left) / b.width - 0.5) * span, this.mapPan.z + ((sy - b.top) / b.height - 0.5) * span]; };
+      const zoomAt = (sx, sy, z) => { const [wx, wz] = toWorld(sx, sy); this.mapZoom = clamp(z, 1, 5); const [nx, nz] = toWorld(sx, sy); this.mapPan.x += wx - nx; this.mapPan.z += wz - nz; clampPan(); redraw(); };
+      const start = () => { const a = [...pts.values()];
+        if (a.length === 1) g0 = { x: a[0].x, y: a[0].y, px: this.mapPan.x, pz: this.mapPan.z };
+        else if (a.length === 2) g0 = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), z: this.mapZoom }; };
+      cv.addEventListener('pointerdown', (e) => { if (!isBig()) return; e.preventDefault(); cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) dragged = false; start(); });
+      cv.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId) || !g0) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const a = [...pts.values()];
+        if (a.length === 1 && g0.px !== undefined) {
+          const b = cv.getBoundingClientRect(), span = FULL / this.mapZoom, dx = a[0].x - g0.x, dy = a[0].y - g0.y;
+          if (Math.hypot(dx, dy) > 6) dragged = true;
+          this.mapPan.x = g0.px - dx / b.width * span; this.mapPan.z = g0.pz - dy / b.height * span; clampPan(); redraw();
+        } else if (a.length === 2 && g0.d) { dragged = true; zoomAt((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, g0.z * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / Math.max(20, g0.d)); }
+      });
+      const up = (e) => { if (!pts.delete(e.pointerId)) return; start(); };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.addEventListener('wheel', (e) => { if (!isBig()) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, this.mapZoom * Math.exp(-e.deltaY * 0.002)); }, { passive: false });
+      cv.onclick = () => { if (!isBig()) { this.mapZoom = 1; this.mapPan.x = this.mapPan.z = 0; cv.classList.add('big'); } };
+    }
+    // redraw the moment the map opens or closes (before the next paint), so the small
+    // map's picture is never shown stretched to the big size
+    $('#mapClose').onclick = (e) => { e.stopPropagation(); $('#map').classList.remove('big'); };
+    new MutationObserver(() => { $('#mapClose').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
+    $('#dn').onclick = () => this.toggleDay();
+    $('#bWave').addEventListener('click', () => this.wave());
+    this.setupPhoto();
+    this.paintDayButton();
+    this.buildMinimapBase();
+    setInterval(() => this.save(), 5000);
+    addEventListener('pagehide', () => this.save());
+  }
+
+  resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 62 : 50; this.camera.updateProjectionMatrix(); }
+
+  save() {
+    if (!this.player) return;
+    const p = this.player.pos, s = this.state;
+    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
+  }
+
+  // ---------- look / day / wave ----------
+  applyLook() { this.pet?.setKind(this.state.look.pet, this.player); this.player.setLook(this.state.look); if (this.player.vehicle || this.player.bench) animateCharacter(this.player.mesh, this.t, 0, 'sit'); this.save(); }
+  toggleDay() { this.sky.setDay(!this.sky.isDay); this.paintDayButton(); }
+  paintDayButton() {
+    const day = this.sky.isDay, b = $('#dn');
+    b.innerHTML = day ? SUN : MOON;
+    b.setAttribute('aria-label', day ? '지금 낮 — 눌러서 밤으로' : '지금 밤 — 눌러서 낮으로'); b.title = day ? '낮 (눌러서 밤으로)' : '밤 (눌러서 낮으로)';
+  }
+  // Wave. Near a snowman: turn to it and look it in the eye (the camera swings round to the
+  // side to show both). Otherwise: turn to the camera so the player sees the face.
+  // the animal close enough to stroke (one out on its own or a villager's pet), with its distance
+  nearestAnimal() {
+    const pl = this.player; if (pl.vehicle || pl.bench) return null;
+    let best = null, bd = 2.4;
+    const consider = (a, name) => { if (!a) return; const d = Math.hypot(a.x - pl.pos.x, a.z - pl.pos.z); if (d < bd) { bd = d; best = { a, d, name }; } };
+    for (const a of this.wild.list) consider(a, a.name);
+    for (const n of this.villagers.list) if (n.pet) consider(n.pet, n.pet.name);
+    return best;
+  }
+  // stroke an animal: both stand still; it shuts its eyes happily and hearts float up
+  pat(hit) {
+    const pl = this.player, a = hit.a;
+    pl.heading = Math.atan2(a.x - pl.pos.x, a.z - pl.pos.z); pl.waveT = 0; pl.patT = 2.8; this.patting = a; this.heartT = 0;
+    if (pl.skate) { pl.skate.x = pl.skate.z = 0; }
+    a.patT = 2.8;
+    const nm = hit.name, josa = /[가-힣]$/.test(nm) && (nm.charCodeAt(nm.length - 1) - 0xac00) % 28 ? '이' : '가';
+    this.ui.toast(`${nm}${josa} 좋아해요!`); sfx.talk();
+  }
+
+  wave(target) {
+    // pressed while walking: stop on the spot (and stay put while still holding the joystick, until the wave or stroke is over)
+    if (!this.player.vehicle && !this.player.bench && Math.hypot(this.input.move.x, this.input.move.y) > 0.05) { this.waveStill = true; this.player.speed = 0; }
+    const pl = this.player;
+    if (pl.vehicle && !pl.mesh.visible) { this.ui.toast('탈것에서 내리면 손을 흔들 수 있어요'); return; }
+    const at = pl.vehicle ? pl.vehicle.center : pl.pos;
+    // an animal right by us, nearer than any person or snowman: stroke it instead of waving
+    const ani = target ? null : this.nearestAnimal();
+    if (ani) {
+      let other = 1e9;
+      for (const s of this.world.snowmen) other = Math.min(other, Math.hypot(s.x - at.x, s.z - at.z));
+      for (const v of this.villagers.list) other = Math.min(other, Math.hypot(v.x - at.x, v.z - at.z));
+      for (const g of this.skaters.groups) for (const s of g.list) other = Math.min(other, Math.hypot(s.x - at.x, s.z - at.z));
+      if (ani.d < other) { this.pat(ani); return; }
+    }
+    if (!target) {
+      // the nearest snowman or villager within reach is who we wave at
+      let bd = WAVE_R; for (const s of this.world.snowmen) { const d = Math.hypot(s.x - at.x, s.z - at.z); if (d < bd) { bd = d; target = s; } }
+      for (const v of this.villagers.list) { const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < Math.min(bd, WAVE_R + 2)) { bd = d; target = v; } }
+      // on the ice, a skater close by counts too
+      if (!target) { let bs = WAVE_R + 5; for (const g of this.skaters.groups) for (const s of g.list) { const d = Math.hypot(s.x - at.x, s.z - at.z); if (d < bs) { bs = d; target = s; } } }
+    }
+    this.waveTarget = target && !pl.vehicle && !pl.bench ? target : null;
+    if (pl.skate) { pl.skate.x *= 0.3; pl.skate.z *= 0.3; } // stop gliding to wave
+    this.waveShift = null; this.waveSnow = false;
+    if (target && !pl.vehicle && !pl.bench) {
+      // greet the snowman eye to eye; the camera stays where it is (no zoom)
+      pl.heading = Math.atan2(target.x - pl.pos.x, target.z - pl.pos.z);
+      this.waveSnow = true; this.waveYaw = this.camYaw;
+    } else {
+      if (!pl.vehicle && !pl.bench) pl.heading = this.camYaw;
+      this.waveYaw = this.camYaw;
+    }
+    pl.waveT = 3;
+    let n = 0;
+    for (const s of this.world.snowmen) if (Math.hypot(s.x - at.x, s.z - at.z) < WAVE_R) { s.delay = 0.35 + n * 0.15; s.face = Math.atan2(at.x - s.x, at.z - s.z); n++; }
+    const nv = this.villagers.waveAt(at.x, at.z, WAVE_R + 2), ns = pl.vehicle ? 0 : this.skaters.waveAt(at.x, at.z, WAVE_R + 5);
+    if (ns && !n && !nv) this.ui.toast(ns > 1 ? '스케이트 타던 친구들이 멈춰서 인사해요!' : '스케이트 타던 친구가 멈춰서 인사해요!');
+    else if (n) this.ui.toast(n > 1 ? '눈사람들이 손을 흔들어 줘요!' : '눈사람이 손을 흔들어 줘요!');
+    else if (nv) this.ui.toast(nv > 1 ? '주민들이 손을 흔들어 줘요!' : '주민이 손을 흔들어 줘요!');
+    sfx.jump();
+  }
+
+  // open a gift box: 2-4 surprises, decorations and clothes found nowhere else
+  openGift(b) {
+    if (!this.gifts.open(b)) return;
+    const st = this.state, n = 2 + Math.floor(Math.random() * 3), out = [];
+    const locked = []; for (const [slot, o] of Object.entries(OUTFITS)) for (const it of o.items) if (it.hidden && !(st.owned[slot] || []).includes(it.id)) locked.push({ slot, it });
+    let cloth = false;
+    for (let i = 0; i < n; i++) {
+      if (!cloth && locked.length && Math.random() < (i === n - 1 ? 0.55 : 0.35)) {
+        const { slot, it } = locked.splice(Math.floor(Math.random() * locked.length), 1)[0];
+        (st.owned[slot] = st.owned[slot] || []).push(it.id); out.push({ kind: 'cloth', slot, id: it.id, name: it.name }); cloth = true; continue;
+      }
+      const id = HIDDEN_DECOS[Math.floor(Math.random() * HIDDEN_DECOS.length)];
+      st.inv[id] = (st.inv[id] || 0) + 1; out.push({ kind: 'deco', id, name: MATERIALS[id].name });
+    }
+    this.items.burst(b.x, b.y + 1.2, b.z, 50); this.puff(b.x, b.y + 0.4, b.z, 1.4);
+    sfx.fanfare(); this.save(); this.ui.updateHud();
+    setTimeout(() => this.ui.showGift(out, this.gifts.left), 650);
+  }
+
+  makePuffs() {
+    const n = 60, g = new THREE.SphereGeometry(0.35, 8, 6);
+    const m = new THREE.InstancedMesh(g, lampify(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.85 })), n);
+    m.frustumCulled = false; this.scene.add(m);
+    return { m, list: Array.from({ length: n }, () => ({ life: 0, x: 0, y: 0, z: 0, s: 1 })), i: 0, acc: 0 };
+  }
+  puff(x, y, z, s = 1) { const P = this.puffs; const p = P.list[P.i = (P.i + 1) % P.list.length]; Object.assign(p, { life: 0.6, x: x + (Math.random() - 0.5) * 0.4, y, z: z + (Math.random() - 0.5) * 0.4, s }); }
+  updatePuffs(dt) {
+    const P = this.puffs, o = new THREE.Object3D();
+    P.list.forEach((p, i) => {
+      if (p.life > 0) { p.life -= dt; p.y += dt * 0.6; }
+      const k = Math.max(0, p.life) / 0.6; o.position.set(p.x, p.y, p.z); o.scale.setScalar(p.life > 0 ? p.s * (1.4 - k) * 1.2 : 0); o.updateMatrix(); P.m.setMatrixAt(i, o.matrix);
+    });
+    P.m.instanceMatrix.needsUpdate = true;
+  }
+
+  placeTree(t, silent) {
+    if (this.plazaTree) { this.scene.remove(this.plazaTree); disposeTree(this.plazaTree); }
+    const tree = buildTree(t.inv, t.style, t.seed || 1, t.leaf ?? 1, t.color || 'green');
+    const s = 1.45; tree.scale.setScalar(s);
+    const seen = new Set(); tree.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (!seen.has(m) && m.isMeshStandardMaterial) { seen.add(m); lampify(m); m.needsUpdate = true; } });
+    tree.position.copy(this.world.plazaTree);
+    this.scene.add(tree); this.plazaTree = tree;
+    this.state.tree = t;
+    this.world.setPlazaTreeRadius(tree.userData.radius * s * 0.85);
+    if (!this.treeLight) { this.treeLight = new THREE.PointLight(0xffc070, 0, 22, 1.4); this.scene.add(this.treeLight); }
+    this.treeLight.position.copy(this.world.plazaTree).add(new THREE.Vector3(0, tree.userData.height * s * 0.5, 3));
+    if (!silent) this.items.burst(this.world.plazaTree.x, this.world.plazaTree.y + 4, this.world.plazaTree.z, 60);
+  }
+
+  goToPlaza() {
+    if (this.player.vehicle) this.exitVehicle(true);
+    if (this.player.bench) this.standUp();
+    const p = this.world.plazaTree, z = p.z + Math.max(7.5, this.world.plazaCollider.r + 2);
+    this.player.pos.set(p.x, this.world.walkHeight(p.x, z), z); this.player.heading = Math.PI; this.camYaw = 0;
+  }
+
+  // ---------- night lantern ----------
+  // at night the character carries a small lantern in the left hand: it lights the character
+  // and whatever is close by (gifts, bubbles, coins); gone by day
+  updateLantern(night, t) {
+    const pl = this.player;
+    if (!this.lantern) {
+      const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6, metalness: 0.4 });
+      this.lanternGlass = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 4, 10, Math.PI), dark); handle.position.y = 0.02; g.add(handle);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.08, 4), dark); top.position.y = -0.03; top.rotation.y = Math.PI / 4; g.add(top);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.13), this.lanternGlass); glass.position.y = -0.155; g.add(glass);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.16), dark); base.position.y = -0.255; g.add(base);
+      const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+      this.lanternHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb24a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      this.lanternHalo.position.y = -0.155; this.lanternHalo.scale.setScalar(1.3); g.add(this.lanternHalo);
+      g.scale.setScalar(1.35); this.lantern = g; this.lanternLight = new THREE.PointLight(0xffb866, 0, 11, 1.5); this.scene.add(this.lanternLight);
+    }
+    const arm = pl.mesh.userData.armL;
+    if (arm && this.lantern.parent !== arm) { arm.add(this.lantern); this.lantern.position.set(0, -0.6, 0.06); }
+    const on = night > 0.12 && pl.mesh.visible && !this.photo?.hideLantern;
+    this.lantern.visible = on;
+    // hang straight down whatever the arm is doing
+    if (on && arm) { this.lantern.rotation.set(-arm.rotation.x, 0, -arm.rotation.z); }
+    const fl = 0.92 + Math.sin(t * 11) * 0.05 + Math.sin(t * 17.3) * 0.03;
+    this.lanternGlass.color.setRGB(1, 0.82, 0.48).multiplyScalar(1 + night * 1.4 * fl);
+    this.lanternHalo.material.opacity = night * 0.8 * fl;
+    if (on) { this.lantern.getWorldPosition(this.lanternLight.position); this.lanternLight.position.y += 0.25; }
+    this.lanternLight.intensity = on ? night * 9 * fl : 0;
+    // selfie at night: the light moves round in front of the face, between it and the camera (like
+    // the phone's own soft light), so both sides of the face are lit evenly instead of one cheek
+    if (this.photo && night > 0.05) {
+      const p = pl.bench ? pl.mesh.position : pl.pos, c = this.camera.position, hy = p.y + 1.75;
+      const dx = c.x - p.x, dy = c.y - hy, dz = c.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+      this.lanternLight.position.set(p.x + dx / d * 1.6, hy + dy / d * 1.6 + 0.25, p.z + dz / d * 1.6);
+      this.lanternLight.intensity = night * 7;
+    }
+  }
+
+  // ---------- benches ----------
+  nearestBench() {
+    const pl = this.player; let best = null, bd = 1.7;
+    for (const b of this.world.benches) { const d = Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  sitDown(b) {
+    const pl = this.player; pl.bench = b; pl.speed = 0; pl.vy = 0;
+    pl.heading = b.rot;
+    pl.pos.set(b.x + Math.sin(b.rot) * 0.03, b.y, b.z + Math.cos(b.rot) * 0.03);
+    sfx.enter();
+  }
+  standUp() {
+    const pl = this.player, b = pl.bench; if (!b) return;
+    const W = this.world;
+    for (const d of [1.2, 1.6, 2.2, -1.2]) {
+      const x = b.x + Math.sin(b.rot) * d, z = b.z + Math.cos(b.rot) * d;
+      if (!W.blocked(x, z, 0.45)) { pl.pos.set(x, W.walkHeight(x, z), z); break; }
+    }
+    pl.bench = null;
+  }
+
+  // ---------- vehicles ----------
+  nearestVehicle() {
+    let best = null, bd = 1.6;
+    for (const v of this.vehicles) { const d = v.distanceTo(this.player.pos.x, this.player.pos.z); if (d < bd && Math.abs(v.center.y - this.player.pos.y) < 3) { bd = d; best = v; } }
+    return best;
+  }
+  enterVehicle(v) {
+    const pl = this.player; pl.vehicle = v; v.driver = pl;
+    const show = ['moto', 'sleigh', 'boat'].includes(v.type);
+    pl.mesh.visible = show;
+    if (show) { v.seatParent.add(pl.mesh); pl.mesh.position.set(...v.def.seat); pl.mesh.rotation.set(0, 0, 0); pl.mesh.scale.setScalar(0.85); animateCharacter(pl.mesh, 0, 0, 'sit'); }
+    sfx.enter(); this.ui.toast(`${v.def.name} 탑승! 조이스틱 위·아래로 가속, 좌·우로 방향`);
+    this.camYaw = v.riderHeading + Math.PI;
+  }
+  exitVehicle(force) {
+    const pl = this.player, v = pl.vehicle; if (!v) return;
+    const W = this.world;
+    let spot = null;
+    for (let rad = v.def.W / 2 + 1.4; rad < (force ? 60 : 10) && !spot; rad += 1) for (let a = 0; a < 16; a++) {
+      const ang = v.riderHeading + Math.PI / 2 + a / 16 * Math.PI * 2, c = v.center;
+      const x = c.x + Math.sin(ang) * rad, z = c.z + Math.cos(ang) * rad;
+      if (W.walkHeight(x, z) > -0.4 && !W.blocked(x, z, 0.5) && !this.vehicles.some(o => o.distanceTo(x, z) < 0.6)) { spot = [x, z]; break; }
+    }
+    if (!spot) { this.ui.toast('땅 가까이 가야 내릴 수 있어요'); sfx.no(); return; }
+    v.driver = null; pl.vehicle = null;
+    this.scene.add(pl.mesh); pl.mesh.visible = true; pl.mesh.scale.setScalar(1);
+    pl.pos.set(spot[0], W.walkHeight(spot[0], spot[1]), spot[1]); pl.vy = 0;
+    v.speed = 0;
+    sfx.enter();
+  }
+
+  // ---------- photo (selfie) mode ----------
+  setupPhoto() {
+    $('#bCam').addEventListener('click', () => this.enterPhoto());
+    $('#pClose').addEventListener('click', () => this.exitPhoto());
+    $('#pShot').addEventListener('click', () => this.snapPhoto());
+    $('#pLook').addEventListener('click', () => this.togglePhotoLook());
+    // one finger: turn around the character (and tilt); two fingers: closer / further
+    const layer = $('#photoUI .drag'), pts = new Map(); let pinch = 0;
+    layer.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); layer.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+    layer.addEventListener('pointermove', (e) => {
+      const P = this.photo, o = pts.get(e.pointerId); if (!P || !o) return;
+      if (pts.size === 1) { P.yaw -= (e.clientX - o.x) * 0.009; P.pitch = clamp(P.pitch + (e.clientY - o.y) * 0.004, -0.2, 0.85); }
+      o.x = e.clientX; o.y = e.clientY;
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0) P.dist = clamp(P.dist * pinch / Math.max(1, d), 2.2, 8); pinch = d; }
+    });
+    const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+    layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
+    layer.addEventListener('wheel', (e) => { if (this.photo) this.photo.dist = clamp(this.photo.dist + Math.sign(e.deltaY) * 0.4, 2.2, 8); e.preventDefault(); }, { passive: false });
+  }
+  enterPhoto() {
+    const pl = this.player;
+    if (this.photo || this.ui.open) return;
+    if (pl.vehicle) { this.ui.toast('탈것에서 내린 뒤에 찍을 수 있어요'); sfx.no(); return; }
+    this.villagers.hush();
+    // start in front of the character, so it looks straight into the lens
+    this.photo = { yaw: pl.heading, pitch: 0.15, dist: 4.2, look: false };
+    document.body.classList.add('photo'); $('#photoUI').hidden = false;
+    $('#pLook').setAttribute('aria-pressed', 'false'); $('#pLook').textContent = '👀 다 같이 보기';
+    this.input.enabled = false; this.input.move.x = this.input.move.y = 0;
+    pl.speed = 0; // pressed while walking: stop at once
+    sfx.enter();
+  }
+  exitPhoto() {
+    const pl = this.player; if (!this.photo) return;
+    if (this.photo.look) { this.villagers.cameraLook(false); this.wild.cameraLook(false); }
+    this.photo = null;
+    document.body.classList.remove('photo'); $('#photoUI').hidden = true;
+    const u = pl.mesh.userData; if (u.phone) u.phone.visible = false; if (u.head) u.head.rotation.x = 0;
+    this.camYaw = pl.heading + Math.PI; // back behind the character
+    this.input.enabled = !this.ui.open;
+  }
+  togglePhotoLook() {
+    const P = this.photo; if (!P) return;
+    P.look = !P.look;
+    const btn = $('#pLook'); btn.setAttribute('aria-pressed', String(P.look)); btn.textContent = P.look ? '👀 보는 중…' : '👀 다 같이 보기';
+    if (P.look) {
+      const pl = this.player, n = this.villagers.cameraLook(true, pl.pos.x, pl.pos.z, 16) + this.wild.cameraLook(true, pl.pos.x, pl.pos.z, 16);
+      const s = this.world.snowmen.filter(o => Math.hypot(o.x - pl.pos.x, o.z - pl.pos.z) < 16).length;
+      this.ui.toast(n + s ? `근처 친구 ${n + s}명이 카메라를 봐요!` : '근처에 주민이나 눈사람이 없어요');
+    } else { this.villagers.cameraLook(false); this.wild.cameraLook(false); }
+  }
+  // the character holds a phone up at arm's length, head tilted a little
+  selfiePose(t) {
+    const u = this.player.mesh.userData; if (!u.armR) return;
+    if (!u.phone) {
+      const g = new THREE.Group();
+      const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.025), new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.4 }));
+      const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.17, 0.005), new THREE.MeshStandardMaterial({ color: 0x9fd4ff, emissive: 0x3a6a9a, emissiveIntensity: 0.6 }));
+      m2.position.z = -0.016; g.add(m1, m2); g.position.set(0, -0.58, 0.04); g.rotation.x = 0.25; u.armR.add(g); u.phone = g;
+    }
+    u.phone.visible = !this.player.vehicle;
+    u.armR.rotation.x = -2.15; u.armR.rotation.z = 0.32;
+    u.head.rotation.z = 0.1 + Math.sin(t * 1.4) * 0.02;
+    gazeAt(this.player.mesh, this.player.heading, this.camera.position);
+  }
+  photoCamera(dt) {
+    const P = this.photo, pl = this.player, W = this.world, p = pl.bench ? pl.mesh.position : pl.pos;
+    const ty = p.y + (pl.bench ? 0.9 : 1.15);
+    const cp = new THREE.Vector3(p.x + Math.sin(P.yaw) * Math.cos(P.pitch) * P.dist, ty + 0.2 + Math.sin(P.pitch) * P.dist, p.z + Math.cos(P.yaw) * Math.cos(P.pitch) * P.dist);
+    const minY = W.heightAt(cp.x, cp.z) + 0.5; if (cp.y < minY) cp.y = minY;
+    if (!P.init) { this.camera.position.copy(cp); P.init = true; } else this.camera.position.lerp(cp, Math.min(1, dt * 10));
+    this.camera.lookAt(p.x, ty, p.z);
+  }
+  snapPhoto() {
+    if (!this.photo) return;
+    // draw one fresh frame and copy it before the browser clears the buffer
+    this.renderer.render(this.scene, this.camera);
+    const src = this.canvas, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+    // a little frame label
+    const k = Math.max(1, w / 900), pad = 18 * k;
+    g.font = `${Math.round(26 * k)}px Jua, sans-serif`; g.textBaseline = 'bottom';
+    const label = '❄ 스노우 트리 타운', d = new Date(), date = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(label, pad + 2 * k, h - pad + 2 * k); g.fillStyle = '#fff'; g.fillText(label, pad, h - pad);
+    g.textAlign = 'right'; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillText(date, w - pad + 2 * k, h - pad + 2 * k); g.fillStyle = '#fff'; g.fillText(date, w - pad, h - pad);
+    const f = $('#pFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    sfx.pick();
+    setTimeout(() => this.ui.showSelfie(c), 260);
+  }
+
+  // ---------- update ----------
+  update(dt) {
+    const t = (this.t += dt);
+    const inp = this.input.state(), ev = this.input.consume();
+    const pl = this.player, W = this.world;
+    this.camYaw += this.input.camYawDelta; if (this.input.camYawDelta) this.lastDrag = t; this.input.camYawDelta = 0;
+    // drag up/down: look from higher or lower (top-down .. nearly level)
+    if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, 0.22, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
+    this.camDist = clamp(this.camDist + this.input.zoomDelta * 2, 10, 48); this.input.zoomDelta = 0;
+    if (pl.waveT > 0) pl.waveT -= dt;
+    if (pl.patT > 0) {
+      pl.patT -= dt; const a = this.patting;
+      if (a && a.patT > 0) { this.heartT -= dt; if (this.heartT <= 0) { this.heartT = 0.35; this.hearts.spawn(a.x, (a.mesh?.position.y ?? pl.pos.y) + 0.75, a.z); } }
+      if (pl.patT <= 0 && a) { a.patT = 0; this.patting = null; }
+    }
+    pl.mesh.userData.pat = Math.max(0, pl.patT || 0);
+    if (pl.waveT > 0.3 && this.waveTarget && !pl.vehicle) { const w = this.waveTarget; pl.heading += angDiff(Math.atan2(w.x - pl.pos.x, w.z - pl.pos.z), pl.heading) * Math.min(1, dt * 8); }
+    else if (pl.waveT <= 0.3) this.waveTarget = null;
+    if (this.photo) { pl.heading += angDiff(this.photo.yaw, pl.heading) * Math.min(1, dt * 4); pl.waveT = 0; }
+    pl.mesh.userData.wave = Math.max(0, pl.waveT);
+
+    let focus, prompt = '', btn = '탑승', act = null;
+    if (pl.vehicle) {
+      const v = pl.vehicle;
+      v.update(dt, inp, t);
+      if (ev.action || ev.jump) this.exitVehicle(); // in a vehicle the jump button reads 하차 (get out)
+      focus = v.center;
+      if (pl.mesh.visible) animateCharacter(pl.mesh, t, 0, 'sit');
+      if (Math.abs(v.speed) > 3 && t - this.lastDrag > 1.5) { const d = angDiff(v.riderHeading + Math.PI, this.camYaw); this.camYaw += d * Math.min(1, dt * 1.8); }
+      if (Math.abs(v.speed) > 6 && v.def.kind !== 'water' && Math.random() < dt * 20) { const c = v.center, hh = v.riderHeading, back = v.sled ? 2 : v.def.L * 0.5; this.puff(c.x - Math.sin(hh) * back, c.y + 0.3, c.z - Math.cos(hh) * back, 1.4); }
+      if (v.def.kind === 'water' && Math.abs(v.speed) > 4 && Math.random() < dt * 25) { const bx = v.pos.x - Math.sin(v.heading) * v.def.L * 0.5, bz = v.pos.z - Math.cos(v.heading) * v.def.L * 0.5; this.puff(bx, 0.1, bz, 1.2); }
+      prompt = '';
+      
+      btn = '하차'; act = true;
+    } else if (pl.bench) {
+      $('#speed').style.display = 'none';
+      const b = pl.bench;
+      pl.mesh.position.set(pl.pos.x, b.y - 0.08, pl.pos.z); pl.mesh.rotation.y = pl.heading;
+      animateCharacter(pl.mesh, t, 0, 'sit');
+      focus = pl.pos;
+      if (ev.action || ev.jump || Math.hypot(inp.x, inp.y) > 0.3) this.standUp();
+      prompt = '움직이면 일어나요';
+      btn = '일어서기'; act = true;
+    } else {
+      $('#speed').style.display = 'none';
+      // walking
+      const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
+      if (this.waveStill && (Math.hypot(inp.x, inp.y) < 0.05 || !(pl.waveT > 0.3 || pl.patT > 0))) this.waveStill = false;
+      const still = this.waveStill ? 0 : 1;
+      let mx = (fx * inp.y + rx * inp.x) * still, mz = (fz * inp.y + rz * inp.x) * still; const ml = Math.hypot(mx, mz);
+      const target = ml > 0.05 ? 6 * Math.min(1, ml) : 0;
+      pl.speed = lerp(pl.speed, target, Math.min(1, dt * 10));
+      // jumping ends any interaction: stroking, waving (and talking, below)
+      if (ev.jump && (pl.waveT > 0 || pl.patT > 0)) { pl.waveT = 0; this.waveTarget = null; this.villagers.stopWave(); if (pl.patT > 0) { pl.patT = 0; if (this.patting) this.patting.patT = 0; this.patting = null; } }
+      if (ml > 0.05) { pl.waveT = Math.min(pl.waveT, 0.3); if (pl.patT > 0) { pl.patT = 0; if (this.patting) this.patting.patT = 0; this.patting = null; } const h = Math.atan2(mx, mz); pl.heading += angDiff(h, pl.heading) * Math.min(1, dt * 12); mx /= ml; mz /= ml; }
+      else { mx = Math.sin(pl.heading); mz = Math.cos(pl.heading); }
+      // sub-stepped so the body never tunnels through walls, trees, benches or vehicles
+      // on the frozen lake the character skates: it keeps gliding, and speeds up, slows down and
+      // turns only gradually
+      let dist;
+      if (onIce(pl.pos.x, pl.pos.z)) {
+        const sv = pl.skate || (pl.skate = { x: Math.sin(pl.heading) * pl.speed, z: Math.cos(pl.heading) * pl.speed });
+        if (ml > 0.05) { const a = 5.5 * Math.min(1, ml) * dt; sv.x += mx * a; sv.z += mz * a; }
+        const waving = pl.waveT > 0.3 && ml <= 0.05; // stand still on the ice while waving
+        const k = Math.exp(-dt * (ml > 0.05 ? 0.35 : waving ? 8 : 0.8)); sv.x *= k; sv.z *= k;
+        let sp = Math.hypot(sv.x, sv.z); if (sp > 8) { sv.x *= 8 / sp; sv.z *= 8 / sp; sp = 8; }
+        pl.speed = sp;
+        if (sp > 0.05) { mx = sv.x / sp; mz = sv.z / sp; if (ml <= 0.05 && !waving) pl.heading += angDiff(Math.atan2(sv.x, sv.z), pl.heading) * Math.min(1, dt * 4); }
+        dist = sp * dt;
+      } else { pl.skate = null; dist = pl.speed * dt; }
+      const steps = Math.max(1, Math.ceil(dist / 0.2));
+      let nx = pl.pos.x, nz = pl.pos.z;
+      for (let s = 0; s < steps; s++) {
+        let tx = clamp(nx + mx * dist / steps, -BOUND, BOUND), tz = clamp(nz + mz * dist / steps, -BOUND, BOUND);
+        if (W.walkHeight(tx, tz) < -0.7) break;
+        // the mountain wall round the map: slide along its foot instead of climbing it
+        if (wallT(tx, tz) > WALL_STOP && wallT(tx, tz) > wallT(nx, nz)) {
+          if (wallT(tx, nz) <= Math.max(WALL_STOP, wallT(nx, nz))) tz = nz;
+          else if (wallT(nx, tz) <= Math.max(WALL_STOP, wallT(nx, nz))) tx = nx;
+          else break;
+        }
+        const res = W.resolve(tx, tz, 0.45);
+        // skating into something (the tree on the ice, the fence): bounce off it a little and lose
+        // speed, instead of pressing on into it
+        if (pl.skate && (res.x !== tx || res.z !== tz)) {
+          const ox = res.x - tx, oz = res.z - tz, ol = Math.hypot(ox, oz), sv = pl.skate;
+          if (ol > 1e-5) { const nx = ox / ol, nz = oz / ol, vn = sv.x * nx + sv.z * nz;
+            if (vn < 0) { sv.x -= 1.45 * vn * nx; sv.z -= 1.45 * vn * nz; sv.x *= 0.7; sv.z *= 0.7; pl.speed = Math.hypot(sv.x, sv.z); } }
+        }
+        tx = res.x; tz = res.z;
+        for (const v of this.vehicles) for (const b of v.boxes()) {
+          if (Math.abs(b.y - pl.pos.y) > 2.2) continue;
+          const o = pushOutBox(tx, tz, 0.45, b); if (o) { tx = o[0]; tz = o[1]; }
+        }
+        [tx, tz] = this.villagers.pushOut(tx, tz, 0.45); [tx, tz] = this.wild.pushOut(tx, tz, 0.45);
+        [tx, tz] = this.skaters.pushOut(tx, tz, 0.45);
+        if (W.blocked(tx, tz, 0.4)) break;
+        nx = tx; nz = tz;
+      }
+      const moved = Math.hypot(nx - pl.pos.x, nz - pl.pos.z);
+      if (pl.skate && moved < dist * 0.6) { pl.skate.x *= 0.25; pl.skate.z *= 0.25; } // bumped the fence or someone
+      pl.pos.x = nx; pl.pos.z = nz;
+      const gy = Math.max(W.walkHeight(nx, nz), -0.6);
+      if (ev.jump && pl.grounded) { pl.vy = 8.5; pl.grounded = false; sfx.jump(); this.puff(nx, gy + 0.1, nz, 1); }
+      pl.vy -= 24 * dt; pl.pos.y += pl.vy * dt;
+      if (pl.pos.y <= gy) { if (!pl.grounded && pl.vy < -6) this.puff(nx, gy + 0.1, nz, 1.2); pl.pos.y = gy; pl.vy = 0; pl.grounded = true; }
+      else if (pl.pos.y - gy > 0.35) pl.grounded = false;
+      else if (pl.grounded) pl.pos.y = gy;
+      // on the ice the shoes become skates (and back again off it)
+      wearSkates(pl.mesh, !!pl.skate);
+      pl.mesh.position.copy(pl.pos); if (pl.skate) pl.mesh.position.y += SKATE_LIFT; pl.mesh.rotation.y = pl.heading;
+      animateCharacter(pl.mesh, t, pl.speed, pl.grounded ? (pl.skate ? 'skate' : 'walk') : 'jump');
+      // footprints on snow, toes pointing the way the character faces; gone after 20 s
+      // a step lands each time a leg reaches the front of its swing in the walk animation, so the
+      // sound and the footprint match the feet exactly
+      const ph = pl.mesh.userData.phase || 0, beat = Math.floor((ph - Math.PI / 2) / Math.PI);
+      const landed = beat !== this.stepBeat; this.stepBeat = beat;
+      if (pl.grounded && moved > 0 && pl.speed > 0.4 && !pl.skate) {
+        if (landed) {
+          this.stepSide = -this.stepSide;
+          const h = pl.heading, ox = Math.cos(h) * 0.16 * this.stepSide, oz = -Math.sin(h) * 0.16 * this.stepSide;
+          const sn = W.isSnow(nx + ox, nz + oz);
+          if (sn) this.feet.add(W, nx + ox, nz + oz, h + Math.PI, 0.3, 0.48, t);
+          sfx.step(sn);
+        }
+      }
+      focus = pl.pos;
+      // interactions, nearest first
+      const v = this.nearestVehicle();
+      const bench = this.nearestBench();
+      const nearTree = Math.hypot(pl.pos.x - W.plazaTree.x, pl.pos.z - W.plazaTree.z) < W.plazaCollider.r + 3.5;
+      let snow = null, sd = 4;
+      for (const s of W.snowmen) { const d = Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z); if (d < sd) { sd = d; snow = s; } }
+      let label = '';
+      const gift = this.gifts.nearest(pl.pos.x, pl.pos.z);
+      const npc = this.villagers.nearest(pl.pos.x, pl.pos.z);
+      if (gift) { act = () => this.openGift(gift); label = '선물 상자 열기'; btn = '열기'; }
+      else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; }
+      else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; }
+      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; }
+      else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; }
+      else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; }
+      else if (nearTree) {
+        if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; }
+        else label = '재료를 더 모으면 여기에 트리를 만들 수 있어요';
+      }
+      if (label) prompt = label;
+      if (ev.action && act) act();
+    }
+    // one button: 점프 on foot, 하차 in a vehicle (interactions happen by tapping the prompt)
+    const bj = $('#btnJump'), jl = pl.vehicle ? '하차' : '점프'; if (bj._t !== jl) { bj.textContent = bj._t = jl; bj.classList.toggle('exit', !!pl.vehicle); }
+    const pr = $('#prompt'); if (prompt) { pr.style.display = 'block'; if (pr._h !== prompt) pr.innerHTML = pr._h = prompt; } else pr.style.display = 'none';
+    { const tap = !!(prompt && act); if (pr._tap !== tap) { pr.classList.toggle('tap', tap); pr._tap = tap; } }
+
+    for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
+    // tyre / runner tracks on snow
+    for (const v of this.vehicles) {
+      if (Math.abs(v.speed) < 0.5) continue;
+      const pts = v.trackPoints(); let last = this.trackLast.get(v);
+      if (!last || last.length !== pts.length) { this.trackLast.set(v, pts.map(p => ({ x: p.x, z: p.z }))); continue; }
+      pts.forEach((p, i) => {
+        const l = last[i], d = Math.hypot(p.x - l.x, p.z - l.z);
+        if (d < 0.55) return;
+        if (d < 3 && W.isSnow(p.x, p.z)) this.tyres.add(W, (p.x + l.x) / 2, (p.z + l.z) / 2, Math.atan2(p.x - l.x, p.z - l.z), p.w, d + 0.05, t);
+        l.x = p.x; l.z = p.z;
+      });
+    }
+    this.feet.update(t); this.tyres.update(t);
+    // snowmen wave back after a short beat
+    for (const s of W.snowmen) if (s.delay > 0) { s.delay -= dt; if (s.delay <= 0) { s.delay = 0; s.wave = 2.6; } }
+
+    if (this.photo) this.selfiePose(t);
+    this.pet.update(dt, t, pl, this.photo ? this.camera.position : null);
+    // snowmen near the camera keep looking at it while "다 같이 보기" is on
+    if (this.photo?.look) for (const s of W.snowmen) if (Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z) < 16) s.face = Math.atan2(this.camera.position.x - s.x, this.camera.position.z - s.z);
+
+    // items
+    this.items.clearSeg = this.photo ? { ax: this.camera.position.x, az: this.camera.position.z, bx: pl.pos.x, bz: pl.pos.z } : null;
+    const col = pl.vehicle ? pl.vehicle.center : pl.pos;
+    const rad = pl.vehicle ? pl.vehicle.def.r + 1.3 : 1.9;
+    this.items.update(dt, t, col, rad, (m) => {
+      this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
+      this.ui.toast(`${MATERIALS[m.id].name} +1`, this.ui.icon(m.id)); this.ui.updateHud();
+    }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
+
+    // sky / world
+    const env = this.sky.update(dt, t, focus);
+    W.update(dt, t, env.night, focus);
+    this.gifts.update(dt, t, env.night);
+    this.items.night = env.night;
+    setVehicleNight(env.night, t); setSkaterNight(env.night);
+    this.updateLantern(env.night, t);
+    if (Math.hypot(inp.x, inp.y) > 0.12 || ev.jump) this.villagers.hush(); // moving with a speech bubble up closes it
+    this.villagers.update(dt, t, pl, this.vehicles, this.camera);
+    this.skaters.update(dt, t, pl.pos, pl.waveT > 0.3);
+    this.wild.update(dt, t, pl.vehicle ? pl.vehicle.center : pl.pos, this.photo?.look ? this.camera.position : null);
+    this.hearts.update(dt);
+    engine.update(pl.vehicle ? pl.vehicle.type : null, pl.vehicle ? pl.vehicle.speed : 0, pl.vehicle ? Math.abs(inp.y || 0) : 0, dt, pl.vehicle ? W.isSnow(pl.vehicle.pos.x, pl.vehicle.pos.z) : true);
+    if (this.treeLight) this.treeLight.intensity = 6 + env.night * 30;
+    this.items.bubbleMat.emissiveIntensity = 0.12 + env.night * 0.5;
+    const v = pl.vehicle;
+    if (v && env.night > 0.2 && v.def.kind !== 'sleigh') {
+      const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+      this.headlight.position.set(v.pos.x + fx * v.def.L * 0.5, v.pos.y + 1.1, v.pos.z + fz * v.def.L * 0.5);
+      this.headlight.target.position.set(v.pos.x + fx * 20, v.pos.y - 1, v.pos.z + fz * 20);
+      this.headlight.intensity = env.night * 260;
+    } else this.headlight.intensity = 0;
+    this.updatePuffs(dt);
+
+    // camera
+    // while waving on foot, swing in low and close so the face is in view
+    const waving = pl.waveT > 0 && !v && !this.waveSnow;
+    this.waveCam = clamp((this.waveCam || 0) + (waving ? dt * 2.5 : -dt * 1.5), 0, 1);
+    const wc = this.waveCam * this.waveCam * (3 - 2 * this.waveCam);
+    const ws = this.waveShift;
+    const d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc;
+    const pitch = this.camPitch * (1 - wc) + 0.32 * wc;
+    const yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
+    const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0), focus.y + 1.2 - wc * 0.2, focus.z + (ws ? ws.z * wc : 0));
+    // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
+    // bumps) and uneven frame times no longer shake the view
+    const st = this.camTgt || (this.camTgt = raw.clone()), ex = (r) => 1 - Math.exp(-dt * r);
+    if (st.distanceTo(raw) > 12) st.copy(raw);
+    st.x += (raw.x - st.x) * ex(14); st.z += (raw.z - st.z) * ex(14); st.y += (raw.y - st.y) * ex(5);
+    const tgt = st;
+    const cp = new THREE.Vector3(tgt.x + Math.sin(yaw) * Math.cos(pitch) * d, tgt.y + Math.sin(pitch) * d, tgt.z + Math.cos(yaw) * Math.cos(pitch) * d);
+    // never let a hill or mountain come between the camera and the player: pull in closer
+    let pull = 1;
+    for (let k = 1; k <= 24; k++) {
+      const q = k / 24, x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
+      if (W.heightAt(x, z) > y - 0.6) { pull = Math.max(0.25, (k - 1) / 24); break; }
+    }
+    // ease in and out of the pulled-in distance instead of jumping between steps
+    this.camPull = (this.camPull ?? 1) + (pull - (this.camPull ?? 1)) * ex(pull < (this.camPull ?? 1) ? 12 : 3);
+    { const f = this.camPull; cp.set(tgt.x + (cp.x - tgt.x) * f, tgt.y + (cp.y - tgt.y) * f + (1 - f) * 2.5, tgt.z + (cp.z - tgt.z) * f); }
+    const minY = W.heightAt(cp.x, cp.z) + 2 - wc * 0.8; if (cp.y < minY) cp.y = minY;
+    if (!this.camInit) { this.camera.position.copy(cp); this.camInit = true; }
+    if (this.photo) this.photoCamera(dt); // selfie camera takes over completely
+    else { this.camera.position.lerp(cp, ex(12)); this.camera.lookAt(tgt); }
+    this.camera.updateMatrixWorld();
+    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : iceAt(pl.pos.x, pl.pos.z, 0.5));
+
+    // minimap turns with the way you are heading
+    const head = v ? v.riderHeading : pl.heading;
+    this.mapRot += angDiff(head - Math.PI, this.mapRot) * Math.min(1, dt * 4);
+    const rt = performance.now() / 1000;
+    this._mapArgs = [focus, head];
+    if (!this._mt || rt - this._mt > 0.08) { this._mt = rt; this.drawMinimap(focus, head); }
+  }
+
+  // ---------- music ----------
+  setupMusic() {
+    const menu = $('#musicMenu'), list = $('#musicList'), btn = $('#music'), np = $('#nowPlaying');
+    const opts = [['off', '끄기'], ['all', '전체 재생 (돌아가며)'], ...SONGS.map(s => [s.id, s.name])];
+    this.musicChoice = store('stt-music') || 'all'; if (this.musicChoice === 'silent') this.musicChoice = 'joy';
+    const paint = () => { list.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === this.musicChoice)); btn.classList.toggle('on', this.musicChoice !== 'off'); if (this.musicChoice === 'off') np.textContent = '배경음 꺼짐'; };
+    list.innerHTML = '';
+    for (const [id, name] of opts) { const b = document.createElement('button'); b.dataset.id = id; b.textContent = name; b.onclick = () => { this.musicChoice = id; store('stt-music', id); unlockAudio(); this.playChoice(); paint(); }; list.appendChild(b); }
+    music.onSong = (s) => { np.textContent = `♪ ${s.name}`; };
+    btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); };
+    menu.onclick = (e) => e.stopPropagation();
+    addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+    paint();
+    // phones pause audio in the background; restart it when the page comes back
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { music.stop(); engine.stop(); pauseSilent(); this.needFresh = true; } else this.wakeAudio(true); });
+    addEventListener('pageshow', () => this.wakeAudio(true));
+    addEventListener('focus', () => this.wakeAudio(true));
+    // phones often only let sound back on from a tap: rebuild the audio inside the tap itself
+    for (const evn of ['touchend', 'click', 'keydown']) addEventListener(evn, () => this.tapAudio(), { capture: true, passive: true });
+  }
+  startMusic() { this.audioOn = true; this.musicGen = audioGen(); this.playChoice(); }
+  playChoice() {
+    if (this.musicChoice === 'off') { music.stop(); return; }
+    music.set(this.musicChoice); this.musicGen = audioGen();
+  }
+  musicOk() { return audioReady() && this.musicGen === audioGen() && (this.musicChoice === 'off' || (music.song && music.timer && music.choice === this.musicChoice)); }
+  tapAudio() {
+    if (!this.audioOn || document.hidden) return;
+    // after coming back from another app, the first tap always rebuilds the audio:
+    // phones can report it as running while it stays silent
+    if (this.needFresh) { this.needFresh = false; unlockAudio(true); this.playChoice(); return; }
+    if (this.musicOk()) return;
+    unlockAudio(); this.playChoice();
+  }
+  wakeAudio(restart = false) {
+    if (!this.audioOn || document.hidden) return;
+    if (!restart && this.musicOk()) return;
+    resumeAudio().then((ok) => { if (ok && !document.hidden) this.playChoice(); });
+  }
+
+  // ---------- minimap ----------
+  buildMinimapBase() {
+    const PX = 3, S = SIZE * PX, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); const W = this.world;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const x = -SIZE / 2 + i / PX, z = -SIZE / 2 + j / PX, h = W.heightAt(x, z), k = (j * S + i) * 4;
+      let col;
+      if (onIce(x, z)) col = [196, 228, 244];
+      else if (h < -0.2) col = [70 + h * 3, 140 + h * 4, 190 + h * 2];
+      else if (W.onPlaza(x, z)) col = [214, 205, 192];
+      else if (h < 1) col = [222, 210, 175];
+      else if (h > 22) col = [245, 247, 250];
+      else { const s = Math.min(1, (h - 1) / 24); col = [212 - s * 30, 228 - s * 30, 222 - s * 10]; }
+      img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    g.save(); g.scale(PX, PX); g.translate(SIZE / 2, SIZE / 2);
+    g.fillStyle = 'rgba(40,95,62,0.55)';
+    for (const [x, , z, s] of W.trees) { g.beginPath(); g.arc(x, z, 1.1 * s, 0, 7); g.fill(); }
+    // roads as smooth strokes (the old per-pixel mask came out as jagged stairs on sharp screens)
+    g.lineJoin = g.lineCap = 'round';
+    for (const [w, c] of [[7.6, '#8e939a'], [6.4, '#a9adb3']]) {
+      g.strokeStyle = c; g.lineWidth = w;
+      for (const r of W.roadSamples) { g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); if (r.closed) g.closePath(); g.stroke(); }
+    }
+    g.strokeStyle = '#7a5434'; g.lineWidth = 0.7; g.lineCap = 'butt';
+    for (const [ax, az, bx, bz] of W.fence || []) { g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke(); }
+    for (const b of W.buildings) { g.save(); g.translate(b.x, b.z); g.rotate(-b.rot); g.fillStyle = b.c; g.fillRect(-b.hw, -b.hd, b.hw * 2, b.hd * 2); g.restore(); }
+    g.restore();
+    this.mapBase = c;
+  }
+  drawMinimap(focus, head) {
+    const cv = $('#map'), g = cv.getContext('2d'), big = cv.classList.contains('big');
+    // match the canvas to its on-screen size and the screen's pixel density so it stays crisp
+    const css = cv.clientWidth || (big ? 600 : 150), dpr = Math.min(3, devicePixelRatio || 1);
+    const want = Math.round(Math.min(big ? 1600 : 480, Math.max(big ? 600 : 200, css * dpr)));
+    if (cv.width !== want) { cv.width = cv.height = want; }
+    const S2 = want / (big ? 900 : 300); // marker/text scale, tuned at 900 / 300 px
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const NP = cv.width, span = big ? (BOUND * 2 + 16) / this.mapZoom : 130, k = NP / span;
+    const cx = big ? this.mapPan.x : focus.x, cz = big ? this.mapPan.z : focus.z, rot = big ? 0 : this.mapRot;
+    g.fillStyle = '#dfe7ef'; g.fillRect(0, 0, NP, NP);
+    g.save();
+    g.translate(NP / 2, NP / 2); g.rotate(rot); g.scale(k, k); g.translate(-cx, -cz);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.mapBase, -SIZE / 2, -SIZE / 2, SIZE, SIZE);
+    const px = 1 / k, near = (x, z) => big || Math.hypot(x - cx, z - cz) < span * 0.75;
+    // sizes are in screen pixels (S2 matches the screen's pixel density), with a white rim so they stand out
+    const cpx = cv.width / css, ds = (big ? 3.4 : 2.8) * cpx; // canvas pixels per on-screen pixel
+    const W = this.world;
+    g.restore();
+    // screen-space markers (stay upright while the map turns), drawn in a fixed 900/300 layout scaled to the canvas
+    g.save(); g.scale(S2, S2); const NV = NP / S2, kv = k / S2;
+    const P = (x, z) => { const dx = (x - cx) * kv, dz = (z - cz) * kv, c = Math.cos(rot), s = Math.sin(rot); return [NV / 2 + dx * c - dz * s, NV / 2 + dx * s + dz * c]; };
+    // every marker is drawn the same size (a touch bigger as the big map zooms in);
+    // gifts are gone once opened, vehicles while someone rides them
+    const MR = big ? 11 * Math.pow(this.mapZoom, 0.35) : 9.5, rim = NV / 2 - MR;
+    const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; mapMark(g, kind, qx, qy, MR); };
+    // landmarks first, so the things to pick up are drawn over them
+    if (W.santa) mark('santa', W.santa.x, W.santa.z);
+    if (W.fire) mark('fire', W.fire.x, W.fire.z);
+    for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
+    if (W.shopPos) mark('shop', W.shopPos.x, W.shopPos.z);
+    for (const m of this.items.mats) if (m.on) mark('mat', m.x, m.z);
+    for (const m of this.items.coins) if (m.on) mark('coin', m.x, m.z);
+    for (const v of this.vehicles) if (!v.driver) mark('car', v.center.x, v.center.z);
+    for (const b of this.gifts.list) if (!b.found) mark('gift', b.x, b.z);
+    mark('tree', W.plazaTree.x, W.plazaTree.z);
+    // player arrow
+    const [ax, ay] = P(focus.x, focus.z);
+    g.save(); g.translate(ax, ay); g.rotate(Math.PI - head + rot);
+    g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
+    if (!big) { // north marker on the rim
+      const a = -Math.PI / 2 + rot, R = NV / 2 - 22, nx = NV / 2 + Math.cos(a) * R, ny = NV / 2 + Math.sin(a) * R;
+      g.fillStyle = '#d8322f'; g.beginPath(); g.arc(nx, ny, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
+    } else {
+      // legend, 1.5x the old size so it reads on a phone
+      g.font = '30px Jua, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      // each icon is drawn exactly like its marker on the map
+      const icon = (k, x, y) => { mapMark(g, k, x, y, 13); g.font = '30px Jua, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; };
+      const L = [['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']];
+      const IW = 30;
+      let w = 24; for (const [, txt] of L) w += IW + 8 + g.measureText(txt).width + 22;
+      g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.roundRect ? g.roundRect(12, 12, w, 60, 14) : g.rect(12, 12, w, 60); g.fill();
+      let x = 30; for (const [k, txt] of L) { icon(k, x + IW / 2, 42); x += IW + 8; g.fillStyle = '#1d2a33'; g.fillText(txt, x, 43); x += g.measureText(txt).width + 22; }
+      // a second row for the landmarks
+      const L2 = [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']];
+      let w2 = 24; for (const [, txt] of L2) w2 += IW + 8 + g.measureText(txt).width + 22;
+      g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.roundRect ? g.roundRect(12, 80, w2, 60, 14) : g.rect(12, 80, w2, 60); g.fill();
+      x = 30; for (const [k, txt] of L2) { icon(k, x + IW / 2, 110); x += IW + 8; g.fillStyle = '#1d2a33'; g.fillText(txt, x, 111); x += g.measureText(txt).width + 22; }
+    }
+    g.restore();
+  }
+
+  loop() {
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.update(dt);
+    this.renderer.render(this.scene, this.camera);
+    requestAnimationFrame(() => this.loop());
+  }
+}
+
+// snowflakes on the start screen
+for (let i = 0; i < 26; i++) { const f = document.createElement('div'); f.className = 'flake'; f.textContent = '❄'; Object.assign(f.style, { left: Math.random() * 100 + '%', top: -10 - Math.random() * 100 + 'vh', fontSize: 8 + Math.random() * 14 + 'px', animationDuration: 6 + Math.random() * 8 + 's' }); $('#start').appendChild(f); }
+
+// Mobile-only: phones and tablets (touch as the main pointer). Computers get a notice instead of the game.
+const UA = navigator.userAgent;
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1)
+  || (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches);
+// On a computer the game runs too, for testing: keyboard and mouse stand in for the touch controls.
+boot();
+if (!IS_MOBILE) $('#go').insertAdjacentHTML('afterend', '<p class="pcHint">PC 테스트 모드 · WASD/방향키 이동 · 마우스 드래그 시점 · 휠 확대 · Space 점프 · E 상호작용</p>');
+
+function boot() {
+const game = new Game();
+window.__game = game;
+game.init((m) => ($('#load').textContent = m)).then(() => {
+  $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
+  const go = $('#go'); go.disabled = false; go.textContent = '모험 시작';
+  go.onclick = () => { initAudio(); game.startMusic(); $('#start').remove(); game.canvas.focus(); };
+  game.loop();
+}).catch((e) => { console.error(e); $('#load').textContent = '시작하지 못했어요: ' + e.message; });
+}
