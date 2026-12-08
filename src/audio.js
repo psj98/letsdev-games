@@ -75,6 +75,21 @@ export const sfx = {
   jump() { tone(440, 0, 0.1, 'sine', 0.2); tone(660, 0.04, 0.1, 'sine', 0.15); },
   // footstep, played the moment a foot lands: a granular crunch on snow (lots of tiny packed-snow
   // crackles), a firm heel tap with a little scuff on roads and paving
+  // a snowball bursting: a deep soft thump and a long crumbly crunch
+  burst() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.18);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.5, t + 0.006); og.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.25);
+    for (const [dt, rate, vol] of [[0, 0.55, 0.9], [0.05, 0.75, 0.6], [0.12, 0.45, 0.45]]) {
+      const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = crunchBuf(); s.playbackRate.value = rate;
+      lp.type = 'lowpass'; lp.frequency.value = 1800; g.gain.value = vol;
+      s.connect(lp); lp.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.6);
+    }
+  },
   step(snow) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime;

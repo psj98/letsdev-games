@@ -11,6 +11,7 @@ import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
 import { Gifts } from './gifts.js';
 import { SnowField } from './snowfield.js';
+import { boxDist } from './collide.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
@@ -203,6 +204,17 @@ class Game {
   }
 
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 62 : 50; this.camera.updateProjectionMatrix(); }
+
+  // does a snowball of radius r at (x,z) run into anything: a building, lamp post, tree or other fixed
+  // thing (snowballs already set down don't count: those you stack onto), a person, a pet, an animal or a vehicle
+  snowballHits(x, z, r, y) {
+    const W = this.world;
+    if (W.blocked(x, z, r, new Set(this.snow.piles.map(p => p.col)))) return true;
+    for (const n of this.villagers.list) { if (Math.hypot(n.x - x, n.z - z) < r + 0.35) return true; if (n.pet && Math.hypot(n.pet.x - x, n.pet.z - z) < r + 0.3) return true; }
+    for (const a of this.wild.list) if (Math.hypot(a.x - x, a.z - z) < r + 0.45) return true;
+    for (const v of this.vehicles) for (const b of v.boxes()) if (Math.abs(b.y - y) < 2.5 && boxDist(x, z, b) < r) return true;
+    return false;
+  }
 
   snowAction() {
     const pl = this.player, r = this.snow.action(pl);
@@ -714,7 +726,18 @@ class Game {
     { const sn = this.snow, free = !pl.vehicle && !pl.bench, lp = this._snowP || (this._snowP = pl.pos.clone());
       const d = Math.hypot(pl.pos.x - lp.x, pl.pos.z - lp.z); lp.copy(pl.pos);
       if (sn.holding && !free) { const s = sn.heldSpot(pl); sn.breakHeld(); this.puff(s.x, s.y, s.z, 1.6); this.ui.toast('눈덩이를 두고 왔어요'); }
-      else if (sn.holding) sn.place(pl, d < 2 ? d : 0);
+      else if (sn.holding) {
+        sn.place(pl, d < 2 ? d : 0);
+        // the ball rolls only on snow: onto a road, the plaza or the ice, or into anything, and it bursts
+        const s = sn.heldSpot(pl), off = !W.isSnow(s.x, s.z) || !W.isSnow(pl.pos.x, pl.pos.z);
+        if (off || this.snowballHits(s.x, s.z, sn.size * 0.85, pl.pos.y)) {
+          const b = sn.shatter(); sfx.burst();
+          for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.puff(b.x + Math.cos(a) * b.r * 0.7, b.y - b.r * 0.3, b.z + Math.sin(a) * b.r * 0.7, 1 + b.r); }
+          this.puff(b.x, b.y, b.z, 1.4 + b.r * 1.5);
+          this.ui.toast(off ? '눈이 없는 곳에 굴러가서 눈덩이가 부서졌어요' : '쿵! 부딪혀서 눈덩이가 부서졌어요');
+        }
+      }
+      sn.tick(dt);
       const show = free && (sn.holding || sn.near(pl.pos)); const b = $('#bSnow');
       if (b.hidden === show) b.hidden = !show;
       b.classList.toggle('on', sn.holding); }

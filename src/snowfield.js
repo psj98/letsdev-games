@@ -24,6 +24,7 @@ export class SnowField {
     this.held = null;   // { mesh, r }
     this.piles = [];    // { x, z, y, balls: [{ r, mesh, y }], col, done, deco }
     this.made = 0;
+    this.bits = [];     // chunks of a broken snowball, flying apart: { m, v, s, life }
   }
 
   // snowy ground: not a road, the plaza, the ice, or under a house
@@ -45,6 +46,8 @@ export class SnowField {
   action(pl) {
     if (!this.held) {
       if (!this.near(pl.pos)) return null;
+      const d = 0.55 + R0;
+      if (!this.world.isSnow(pl.pos.x + Math.sin(pl.heading) * d, pl.pos.z + Math.cos(pl.heading) * d)) return { msg: '눈이 있는 쪽을 보고 시작해 주세요', no: true };
       this.held = { r: R0, mesh: this.ballMesh(R0) };
       this.place(pl, 0);
       return { msg: '눈 위를 걸으면 눈덩이가 커져요. ⛄를 다시 누르면 내려놓아요' };
@@ -75,6 +78,39 @@ export class SnowField {
 
   // dropped without being set down (left the field, got into a vehicle, ...)
   breakHeld() { if (!this.held) return false; this.scene.remove(this.held.mesh); this.held = null; return true; }
+
+  // the held ball bursts (rolled off the snow, or into something): chunks of snow fly apart and settle
+  shatter() {
+    const h = this.held; if (!h) return null;
+    const p = h.mesh.position.clone(), r = h.r;
+    this.scene.remove(h.mesh); this.held = null;
+    const n = 8 + Math.round(r * 10);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, q = Math.sqrt(1 - u * u);
+      const dx = Math.cos(a) * q, dy = Math.abs(u), dz = Math.sin(a) * q;
+      const s = r * (0.18 + Math.random() * 0.22), m = new THREE.Mesh(this.geo, this.mat);
+      m.scale.setScalar(s); m.castShadow = true; m.position.set(p.x + dx * r * 0.5, p.y + dy * r * 0.4, p.z + dz * r * 0.5);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+      const sp = (1.6 + Math.random() * 2.4) * (0.7 + r);
+      this.scene.add(m);
+      this.bits.push({ m, s, v: new THREE.Vector3(dx * sp, 2 + dy * 3 + Math.random() * 1.5, dz * sp), life: 1.3 + Math.random() * 0.6 });
+    }
+    return { x: p.x, y: p.y, z: p.z, r };
+  }
+
+  // the chunks fly, fall, skid to a stop on the snow and melt away
+  tick(dt) {
+    for (let i = this.bits.length - 1; i >= 0; i--) {
+      const b = this.bits[i], m = b.m;
+      b.v.y -= 14 * dt; m.position.addScaledVector(b.v, dt);
+      const gy = this.world.groundAt(m.position.x, m.position.z) + b.s * 0.55;
+      if (m.position.y < gy) { m.position.y = gy; b.v.y = 0; b.v.x *= 0.82; b.v.z *= 0.82; }
+      else { m.rotation.x += dt * 6; m.rotation.z += dt * 4; }
+      b.life -= dt;
+      if (b.life < 0.5) m.scale.setScalar(b.s * Math.max(0, b.life / 0.5));
+      if (b.life <= 0) { this.scene.remove(m); this.bits.splice(i, 1); }
+    }
+  }
 
   // face, coal buttons, twig arms, a scarf and a hat, turned to face rot (toward the player)
   finish(pile, rot, k = ++this.made) {

@@ -550,10 +550,11 @@ export class World {
     }
     return { x, z, hit };
   }
-  blocked(x, z, r) {
+  blocked(x, z, r, skip) {
     for (let gx = Math.floor((x - r) / 8); gx <= Math.floor((x + r) / 8); gx++) for (let gz = Math.floor((z - r) / 8); gz <= Math.floor((z + r) / 8); gz++) {
       const a = this.cgrid.get(gx * 1000 + gz); if (!a) continue;
       for (const c of a) {
+        if (skip && skip.has(c)) continue;
         if (c.t === 'c') { if (Math.hypot(x - c.x, z - c.z) < r + c.r) return true; }
         else if (c.t === 'o') { if (boxDist(x, z, c) < r) return true; }
         else { const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if (Math.hypot(x - cx, z - cz) < r) return true; }
