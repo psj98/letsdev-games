@@ -1,0 +1,53 @@
+# 스노우 트리 타운 소스(projects/snow-tree-town)가 바뀌어 main 에 올라오면
+# 빌드해서 games/snow-tree-town/index.html 을 새로 만들고 커밋해요.
+# 그 커밋이 올라가면 Vercel 이 사이트를 다시 배포해요.
+name: 스노우 트리 타운 빌드
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/snow-tree-town/**'
+      - '.github/workflows/build-snow-tree-town.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-snow-tree-town
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: projects/snow-tree-town/package-lock.json
+
+      - name: 빌드
+        working-directory: projects/snow-tree-town
+        run: |
+          npm ci
+          npm run build
+
+      - name: 사이트 폴더로 복사
+        run: cp projects/snow-tree-town/dist/index.html games/snow-tree-town/index.html
+
+      - name: 바뀌었으면 커밋
+        run: |
+          if git diff --quiet -- games/snow-tree-town/index.html; then
+            echo "빌드 결과가 그대로예요. 커밋할 게 없어요."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add games/snow-tree-town/index.html
+          git commit -m "스노우 트리 타운 빌드 갱신 (${GITHUB_SHA::7})"
+          git pull --rebase origin main
+          git push

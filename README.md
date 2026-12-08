@@ -8,10 +8,14 @@
 ├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임
 ├── play.html         # 플레이 화면: play.html#게임id 로 열면 게임을 화면 가득 실행
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
-└── games/
-    └── snow-tree-town/
-        ├── index.html   # 게임 빌드 결과 (한 파일)
-        └── cover.jpg    # 카드 표지 (16:10, 960×600 정도)
+├── games/            # 사이트에 올라가는 게임 (빌드 결과)
+│   └── snow-tree-town/
+│       ├── index.html   # 게임 빌드 결과 (한 파일, 자동 생성)
+│       └── cover.jpg    # 카드 표지 (16:10, 960×600 정도)
+├── projects/         # 게임 소스 (사이트에는 올라가지 않아요)
+│   └── snow-tree-town/  # 스노우 트리 타운 소스 · README
+├── scripts/          # 로컬 빌드 스크립트
+└── .github/workflows/   # 소스가 바뀌면 자동으로 빌드해서 games/ 에 반영
 ```
 
 ## 새 게임 올리기
@@ -35,11 +39,15 @@
 }
 ```
 
-### 스노우 트리 타운 다시 빌드하기
+### 스노우 트리 타운 고치기
+
+소스는 [`projects/snow-tree-town`](projects/snow-tree-town) 에 있어요. 고쳐서 `main` 에 푸시하면 GitHub Actions 가 빌드해서 `games/snow-tree-town/index.html` 을 갱신하고, Vercel 이 사이트를 다시 배포해요. 자세한 건 [그 폴더의 README](projects/snow-tree-town/README.md) 를 봐요.
 
 ```bash
-./scripts/update-snow-tree-town.sh   # ../christmas_town 을 빌드해서 games/snow-tree-town 으로 복사
+./scripts/update-snow-tree-town.sh   # 로컬에서 미리 볼 때: 빌드해서 games/snow-tree-town 으로 복사
 ```
+
+`projects/`, `scripts/`, `.github/` 는 `.vercelignore` 로 사이트 배포에서 빠져요.
 
 ## 로컬에서 보기
 

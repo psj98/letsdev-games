@@ -4,6 +4,10 @@
 
 브라우저에서 바로 실행되고, 빌드 결과는 HTML 파일 하나로 묶여 어디서나 열 수 있어요.
 
+- 플레이: [letsdev.games](https://letsdev-games.vercel.app) → 스노우 트리 타운
+- 이 폴더는 게임의 **소스**예요. 사이트에 올라가는 빌드 결과는 저장소 루트의 `games/snow-tree-town/index.html` 이에요.
+- 예전 `psj98/christmas_town` 저장소에서 옮겨 왔어요. 커밋 기록도 그대로 이어져 있어요.
+
 ## 🕹 조작법
 
 | 동작 | 모바일 | PC |
@@ -93,12 +97,26 @@
 
 ## 🚀 실행 방법
 
+이 폴더(`projects/snow-tree-town`)에서 실행해요.
+
 ```bash
+cd projects/snow-tree-town
 npm install
 npm run dev       # 개발 서버 (http://localhost:5173)
 npm run build     # dist/index.html 한 파일로 빌드
 npm run preview   # 빌드 결과 미리보기
 ```
+
+## 🌐 사이트에 올리기
+
+**`main` 에 푸시하면 끝이에요.** 이 폴더의 파일이 바뀐 커밋이 `main` 에 올라가면:
+
+1. GitHub Actions(`.github/workflows/build-snow-tree-town.yml`)가 이 폴더를 빌드해요.
+2. 결과를 `games/snow-tree-town/index.html` 로 복사해서 자동으로 커밋해요.
+3. 그 커밋을 Vercel 이 받아 사이트를 다시 배포해요. (보통 2~3분)
+
+빌드를 손으로 다시 돌리고 싶으면 GitHub → Actions → **스노우 트리 타운 빌드** → *Run workflow* 를 눌러요.
+로컬에서 사이트 화면으로 미리 보려면 저장소 루트에서 `./scripts/update-snow-tree-town.sh` 를 실행한 뒤 `python3 -m http.server 8000` 으로 열어요.
 
 ## 📝 진행 사항
 
