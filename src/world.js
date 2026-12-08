@@ -686,6 +686,22 @@ export class World {
       }
       if (made < cnt) console.warn('placed', made, 'of', cnt, 'houses near', x0, z0);
     }
+    // two more cottages inside the forest road's loop, near its lanes, with dice of their own so
+    // nothing placed before or after moves
+    { const keep = this.rand, rf = mulberry32(5150); this.rand = rf; const made = [];
+      for (let k = 0; k < 3000 && made.length < 2; k++) {
+        const x = -82 + rf() * 48, z = -84 + rf() * 44;
+        if (Math.hypot(x, z) < 61 || this.isReserved(x, z, 4)) continue; // outside the village loop road, off the campfire
+        const rd = this.roadDist(x, z); if (rd > 16) continue;     // close to a lane, not deep in the woods
+        if (made.some(o => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+        const [qx, qz] = nearestRoad(x, z), rot = Math.atan2(qx - x, qz - z);
+        const w = 7 + rf() * 2.5, d = 6.5 + rf() * 2;
+        const y = this.fits(x, z, rot, w / 2 + 0.4, d / 2 + 0.4, 1.5, 2.4); if (y === false) continue;
+        this.house(x, y - 0.05, z, w, d, 3.8 + rf() * 1.6, rot, WALLS[Math.floor(rf() * WALLS.length)], ROOFS[Math.floor(rf() * ROOFS.length)]);
+        made.push({ x, z });
+      }
+      this.rand = keep;
+      if (made.length < 2) console.warn('forest houses placed', made.length); }
 
     const solidMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
     const m = new THREE.Mesh(merge(P.solid), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m);
