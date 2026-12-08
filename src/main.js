@@ -16,7 +16,7 @@ import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
 import { store } from './platform.js';
-import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent, roll } from './audio.js';
+import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent } from './audio.js';
 import { clamp, lerp } from './noise.js';
 
 const $ = (s) => document.querySelector(s);
@@ -747,7 +747,6 @@ class Game {
         }
       }
       if (!sn.holding) this._ballP = null;
-      roll.update(sn.holding && free && pl.grounded, pl.speed, sn.size);
       sn.tick(dt);
       const show = free && (sn.holding || sn.near(pl.pos)); const b = $('#bSnow');
       if (b.hidden === show) b.hidden = !show;
