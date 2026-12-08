@@ -648,7 +648,8 @@ class Game {
       // on the ice the shoes become skates (and back again off it)
       wearSkates(pl.mesh, !!pl.skate);
       pl.mesh.position.copy(pl.pos); if (pl.skate) pl.mesh.position.y += SKATE_LIFT; pl.mesh.rotation.y = pl.heading;
-      animateCharacter(pl.mesh, t, pl.speed, pl.grounded ? (pl.skate ? 'skate' : 'walk') : 'jump');
+      pl.mesh.userData.ballR = this.snow.size;
+      animateCharacter(pl.mesh, t, pl.speed, pl.grounded ? (pl.skate ? 'skate' : this.snow.holding ? 'roll' : 'walk') : 'jump');
       // footprints on snow, toes pointing the way the character faces; gone after 20 s
       // a step lands each time a leg reaches the front of its swing in the walk animation, so the
       // sound and the footprint match the feet exactly

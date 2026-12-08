@@ -254,6 +254,17 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
     u.body.position.y = Math.abs(Math.sin(f)) * 0.08 * s + (s < 0.05 ? Math.sin(t * 2) * 0.01 : 0);
     u.body.rotation.x = s * 0.12; u.head.rotation.y = 0;
     if (mode === 'jump') { u.legL.rotation.x = -0.6; u.legR.rotation.x = 0.3; u.armL.rotation.x = u.armR.rotation.x = -2.6; }
+    if (mode === 'roll') {
+      // pushing a snowball along: bent over it, both hands on the ball (low for a small one, out in
+      // front for a big one), one hand then the other shoving it round, short heavy steps
+      const k = Math.max(0, Math.min(1, ((u.ballR || 0.22) - 0.22) / 0.83));
+      const base = -0.8 - 0.65 * k, sh = Math.sin(f) * 0.16 * s;
+      u.legL.rotation.x = sw * 0.6; u.legR.rotation.x = -sw * 0.6;
+      u.armL.rotation.x = base + sh; u.armR.rotation.x = base - sh;
+      u.armL.rotation.z = -0.12 - 0.12 * k; u.armR.rotation.z = 0.12 + 0.12 * k;
+      u.body.rotation.x = 0.36 - 0.16 * k + s * 0.04;
+      u.body.position.y = Math.abs(Math.sin(f)) * 0.04 * s;
+    }
   }
   // stroking an animal: lean over, the right hand reaching down and moving back and forth
   if (u.pat > 0) {
