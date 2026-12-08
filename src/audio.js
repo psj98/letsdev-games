@@ -126,7 +126,7 @@ function crunchBuf() {
   return crunchB[Math.floor(Math.random() * crunchB.length)];
 }
 
-// Vehicle sound: engine hum for cars/truck/moto/boat; the sleigh only makes a soft swish of runners over snow
+// Vehicle sound: engine hum for cars/truck/moto; the sleigh only makes a soft swish of runners over snow
 export const engine = {
   nodes: null, kind: null, g: -1, bellT: 0,
   stop() {
@@ -161,7 +161,7 @@ export const engine = {
       n.out.gain.setTargetAtTime(onSnow ? Math.min(0.11, sp * 0.006) : 0, t, 0.12); n.f.frequency.setTargetAtTime(700 + sp * 35, t, 0.1);
       return;
     }
-    const base = kind === 'truck' ? 34 : kind === 'moto' ? 62 : kind === 'boat' ? 40 : 46;
+    const base = kind === 'truck' ? 34 : kind === 'moto' ? 62 : 46;
     const f = base + sp * (kind === 'moto' ? 4.2 : 2.6) + throttle * 8;
     n.o1.frequency.setTargetAtTime(f, t, 0.08); n.o2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
     n.f.frequency.setTargetAtTime(260 + sp * 22 + throttle * 300, t, 0.08);

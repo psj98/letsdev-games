@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World, BOUND, LAKE, SIZE, VILLAGE_R, wallT, WALL_STOP, SKATES, onIce, iceAt, FIELD, inField } from './world.js';
+import { World, BOUND, SIZE, VILLAGE_R, wallT, WALL_STOP, SKATES, onIce, iceAt, FIELD, inField } from './world.js';
 import { Sky } from './sky.js';
 import { Input } from './input.js';
 import { Villagers, Skaters, setSkaterNight } from './npcs.js';
@@ -10,6 +10,7 @@ import { Decals, footTex, tyreTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
 import { Gifts } from './gifts.js';
+import { SnowField } from './snowfield.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
@@ -26,7 +27,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
 // landmarks: a white disc with a coloured rim and a picture in it
-const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
+const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'], snowman: ['⛄', '#5aa0d8'] };
 function mapMark(g, kind, x, y, r) {
   g.lineWidth = Math.max(1.5, r * 0.22); g.strokeStyle = '#fff';
   if (LANDMARKS[kind]) {
@@ -74,7 +75,7 @@ class Game {
     const step = async (msg, fn) => { progress(msg); await new Promise(r => setTimeout(r, 30)); fn(); };
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
-    await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); });
+    await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); });
     await step('탈것을 주차하는 중…', () => {
       const W = this.world;
       this.player = new Player(this.scene, this.state.look);
@@ -82,7 +83,7 @@ class Game {
       if (p && Math.abs(p[0]) < BOUND && Math.abs(p[2]) < BOUND && !W.blocked(p[0], p[2], 0.6) && W.walkHeight(p[0], p[2]) > -0.5) this.player.pos.set(p[0], W.walkHeight(p[0], p[2]), p[2]);
       else this.player.pos.set(0, W.walkHeight(0, 19.5), 19.5);
       // vehicles park somewhere new every start: 70% inside the village (7 of 10), 30% out in the
-      // countryside (3 of 10); land ones on a random stretch of road, the sleighs on open snow. No boats.
+      // countryside (3 of 10); land ones on a random stretch of road, the sleighs on open snow.
       const used = [{ x: this.player.pos.x, z: this.player.pos.z }];
       const far = (x, z, g) => used.every(o => Math.hypot(o.x - x, o.z - z) > g);
       const ids = W.roadSamples.filter(r => !r.path).map(r => r.id);
@@ -192,6 +193,7 @@ class Game {
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
     $('#bWave').addEventListener('click', () => this.wave());
+    $('#bSnow').addEventListener('click', () => this.snowAction());
     this.setupPhoto();
     this.paintDayButton();
     this.buildMinimapBase();
@@ -201,6 +203,13 @@ class Game {
 
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 62 : 50; this.camera.updateProjectionMatrix(); }
 
+  snowAction() {
+    const pl = this.player, r = this.snow.action(pl);
+    if (!r) return;
+    if (r.coins) { this.state.coins += r.coins; this.ui.updateHud(); sfx.fanfare(); }
+    else if (r.no) sfx.no(); else sfx.pick();
+    this.ui.toast(r.msg);
+  }
   save() {
     if (!this.player) return;
     const p = this.player.pos, s = this.state;
@@ -403,7 +412,7 @@ class Game {
   }
   enterVehicle(v) {
     const pl = this.player; pl.vehicle = v; v.driver = pl;
-    const show = ['moto', 'sleigh', 'boat'].includes(v.type);
+    const show = ['moto', 'sleigh'].includes(v.type);
     pl.mesh.visible = show;
     if (show) { v.seatParent.add(pl.mesh); pl.mesh.position.set(...v.def.seat); pl.mesh.rotation.set(0, 0, 0); pl.mesh.scale.setScalar(0.85); animateCharacter(pl.mesh, 0, 0, 'sit'); }
     sfx.enter(); this.ui.toast(`${v.def.name} 탑승! 조이스틱 위·아래로 가속, 좌·우로 방향`);
@@ -545,8 +554,7 @@ class Game {
       focus = v.center;
       if (pl.mesh.visible) animateCharacter(pl.mesh, t, 0, 'sit');
       if (Math.abs(v.speed) > 3 && t - this.lastDrag > 1.5) { const d = angDiff(v.riderHeading + Math.PI, this.camYaw); this.camYaw += d * Math.min(1, dt * 1.8); }
-      if (Math.abs(v.speed) > 6 && v.def.kind !== 'water' && Math.random() < dt * 20) { const c = v.center, hh = v.riderHeading, back = v.sled ? 2 : v.def.L * 0.5; this.puff(c.x - Math.sin(hh) * back, c.y + 0.3, c.z - Math.cos(hh) * back, 1.4); }
-      if (v.def.kind === 'water' && Math.abs(v.speed) > 4 && Math.random() < dt * 25) { const bx = v.pos.x - Math.sin(v.heading) * v.def.L * 0.5, bz = v.pos.z - Math.cos(v.heading) * v.def.L * 0.5; this.puff(bx, 0.1, bz, 1.2); }
+      if (Math.abs(v.speed) > 6 && Math.random() < dt * 20) { const c = v.center, hh = v.riderHeading, back = v.sled ? 2 : v.def.L * 0.5; this.puff(c.x - Math.sin(hh) * back, c.y + 0.3, c.z - Math.cos(hh) * back, 1.4); }
       prompt = '';
       
       btn = '하차'; act = true;
@@ -701,6 +709,15 @@ class Game {
       this.ui.toast(`${MATERIALS[m.id].name} +1`, this.ui.icon(m.id)); this.ui.updateHud();
     }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
 
+    // snowman making: the held snowball rolls along in front, and breaks if taken off the field
+    { const sn = this.snow, free = !pl.vehicle && !pl.bench, lp = this._snowP || (this._snowP = pl.pos.clone());
+      const d = Math.hypot(pl.pos.x - lp.x, pl.pos.z - lp.z); lp.copy(pl.pos);
+      if (sn.holding && (!free || !sn.near(pl.pos))) { const s = sn.heldSpot(pl); sn.breakHeld(); this.puff(s.x, s.y, s.z, 1.6); this.ui.toast(free ? '눈밭을 벗어나서 눈덩이가 부서졌어요' : '눈덩이를 내려놓았어요'); }
+      else if (sn.holding) sn.place(pl, d < 2 ? d : 0);
+      const show = free && sn.near(pl.pos); const b = $('#bSnow');
+      if (b.hidden === show) b.hidden = !show;
+      b.classList.toggle('on', sn.holding); }
+
     // sky / world
     const env = this.sky.update(dt, t, focus);
     W.update(dt, t, env.night, focus);
@@ -810,7 +827,7 @@ class Game {
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
     const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']],
-      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
+      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어'], ['snowman', '눈사람 만들기']]];
     const box = $('#mapLegend');
     for (const row of rows) {
       const r = document.createElement('div'); r.className = 'lgRow';
@@ -883,6 +900,7 @@ class Game {
     if (W.fire) mark('fire', W.fire.x, W.fire.z);
     for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
     if (W.shopPos) mark('shop', W.shopPos.x, W.shopPos.z);
+    mark('snowman', FIELD.x, FIELD.z);
     for (const m of this.items.mats) if (m.on) mark('mat', m.x, m.z);
     for (const m of this.items.coins) if (m.on) mark('coin', m.x, m.z);
     for (const v of this.vehicles) if (!v.driver) mark('car', v.center.x, v.center.z);

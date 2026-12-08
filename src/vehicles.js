@@ -23,7 +23,6 @@ export const DEFS = {
   truck: { name: '트럭',     max: 12.5, accel: 6,  turn: 1.4, L: 5.4, W: 2.3, r: 2.2, seat: [0, 1.35, 1.1], cam: 30, kind: 'land' },
   moto:  { name: '오토바이', max: 13.9, accel: 10, turn: 2.4, L: 2.2, W: 0.7, r: 0.9, seat: [0, 0.62, -0.3], cam: 22, kind: 'land' },
   sleigh:{ name: '루돌프 썰매', max: 13.9, accel: 8, turn: 2.0, L: 2.6, W: 1.0, r: 1.0, seat: [0, 0.8, -0.5], cam: 28, kind: 'sleigh' },
-  boat:  { name: '보트',     max: 12.5, accel: 6, turn: 1.3, L: 5.0, W: 2.2, r: 2.2, seat: [0, 0.62, -1.75], cam: 30, kind: 'water' },
 };
 
 // body paint: each new vehicle takes the next colour of a shuffled palette, so no two look alike
@@ -191,33 +190,12 @@ function buildSleigh() {
   return { g, body, wheels: [], deer: [d1, d2], sled, sbody, reins };
 }
 
-function buildBoat() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const hullShape = new THREE.Shape();
-  hullShape.moveTo(-1.1, -2.4); hullShape.lineTo(1.1, -2.4); hullShape.lineTo(1.1, 1.2); hullShape.quadraticCurveTo(1.0, 2.2, 0, 2.7); hullShape.quadraticCurveTo(-1.0, 2.2, -1.1, 1.2); hullShape.closePath();
-  const hull = new THREE.ExtrudeGeometry(hullShape, { depth: 0.9, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 1 });
-  hull.rotateX(Math.PI / 2); hull.translate(0, 0.6, 0);
-  const inner = new THREE.ExtrudeGeometry(hullShape, { depth: 0.05, bevelEnabled: false }); inner.rotateX(Math.PI / 2); inner.translate(0, 0.62, 0);
-  body.add(mk([
-    part(hull, 0xf4f1ea), part(inner, 0x9a6a45, T(0, 0, 0, 0, 0, 0, 0.92, 1, 0.92)),
-    part(box(2.25, 0.18, 4.0), 0xd8322f, T(0, -0.05, -0.2)),
-    part(box(1.5, 1.0, 1.4), 0xf4f1ea, T(0, 1.1, -0.4)),
-    part(box(1.4, 0.45, 1.42), 0x9ccbe6, T(0, 1.3, -0.4)),
-    part(box(1.6, 0.12, 1.5), 0xf7f9fc, T(0, 1.65, -0.4)),
-    part(cyl(0.04, 0.04, 2.2, 5), 0x9aa0a8, T(0, 2.4, -0.9)),
-    part(box(0.6, 0.35, 0.03), 0x1f5e45, T(0.3, 3.2, -0.9)),
-    part(new THREE.TorusGeometry(0.3, 0.09, 6, 12), 0xff7a2a, T(1.12, 0.75, 0.6, 0, Math.PI / 2, 0)),
-  ]));
-  body.add(mk([part(sph(0.1, 6, 4), 0xffffff, T(0, 0.95, 2.6))], glow));
-  return { g, body, wheels: [] };
-}
-
 export { pushOutBox };
 
 export class Vehicle {
   constructor(type, scene, world, x, z, heading = 0) {
     this.type = type; this.def = DEFS[type]; this.world = world;
-    const b = type === 'car' ? buildCar(nextPaint()) : type === 'truck' ? buildTruck(nextPaint()) : type === 'moto' ? buildMoto(nextPaint()) : type === 'sleigh' ? buildSleigh() : buildBoat();
+    const b = type === 'car' ? buildCar(nextPaint()) : type === 'truck' ? buildTruck(nextPaint()) : type === 'moto' ? buildMoto(nextPaint()) : buildSleigh();
     Object.assign(this, b);
     addLights(this);
     this.pos = new THREE.Vector3(x, 0, z); this.heading = heading; this.speed = 0; this.vy = 0;
@@ -262,7 +240,6 @@ export class Vehicle {
 
   sampleH(x, z) {
     const w = this.world;
-    if (this.def.kind === 'water') return 0;
     const h = w.walkHeight(x, z);
     if (this.def.kind === 'sleigh') return Math.max(h, 0.4);
     return h;
@@ -275,7 +252,6 @@ export class Vehicle {
     if (wallT(x, z) > WALL_STOP) return false; // no driving up the mountains round the map
     if (onIce(x, z, 3)) return false; // the skating lake is for skaters only
     if (k === 'land') return h > -0.35 || w.walkHeight(x, z) > 0.5;
-    if (k === 'water') return h < -0.9;
     return true; // the sleigh can glide over anything
   }
 
@@ -349,10 +325,6 @@ export class Vehicle {
     const hl = this.sampleH(nx - rx * d.W * 0.5, nz - rz * d.W * 0.5), hr = this.sampleH(nx + rx * d.W * 0.5, nz + rz * d.W * 0.5);
     let target = (hf + hb + hl + hr) / 4;
     let tp = Math.atan2(hb - hf, d.L * 0.9), tr = Math.atan2(hr - hl, d.W) * (this.type === 'moto' ? 0 : 1);
-    if (d.kind === 'water') {
-      const w = Math.sin(t * 1.6 + nx * 0.2) * 0.12 + Math.sin(t * 1.1 + nz * 0.25) * 0.1;
-      target = 0.05 + w; tp = Math.sin(t * 1.3 + nz * 0.1) * 0.05 - this.speed * 0.006; tr = Math.sin(t * 1.7 + nx * 0.1) * 0.06;
-    }
     tp = clamp(tp, -0.6, 0.6); tr = clamp(tr, -0.5, 0.5);
     if (d.kind === 'sleigh') target += Math.sin(this.t * 2) * 0.06 * sf;
     // vehicles stay on the ground: no hopping off bumps or crests

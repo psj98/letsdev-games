@@ -28,13 +28,9 @@ const nz = makeNoise(7), nz2 = makeNoise(21), nz3 = makeNoise(99);
 function fbm(n, x, y, o = 4) { let a = 0, f = 1, amp = 1, s = 0; for (let i = 0; i < o; i++) { a += n(x * f, y * f) * amp; s += amp; f *= 2; amp *= 0.5; } return a / s; }
 function ridged(x, y) { let a = 0, f = 1, amp = 1, s = 0; for (let i = 0; i < 4; i++) { a += (1 - Math.abs(nz2(x * f, y * f))) * amp; s += amp; f *= 2.1; amp *= 0.5; } return a / s; }
 
-const OLD_LAKE = { x: -205, z: 35, r: 52 }; // a little bigger than it first was
-const LK = warpPt([OLD_LAKE.x * K, OLD_LAKE.z * K]);
-export const LAKE = { x: LK[0], z: LK[1], r: OLD_LAKE.r * K * 0.62 };
-// the old lake is now a wide, level snowfield (for rolling snowballs into snowmen): nothing stands on
-// it, and floodlight towers round its edge light it at night. fieldD: how far (x,z) is from its middle,
-// in the old map's units, with the same wobbly shore the lake had
-// a long oval running north-south, from just below the forest road down past where the lake was
+// the snowfield in the west (where a lake used to be), for rolling snowballs into snowmen: nothing
+// stands on it, and floodlight towers round its edge light it at night. A long oval running
+// north-south, from just below the forest road down to the south-west road
 const FA = [-95, -30], FB = [-101, 30], FR = 14;
 export const FIELD = { x: (FA[0] + FB[0]) / 2, z: (FA[1] + FB[1]) / 2, r: 46, y: 1.8, field: true };
 // how far (x,z) is outside the field's edge, in metres (negative inside), with a softly wavy edge
@@ -58,7 +54,7 @@ export function onIce(x, z, pad = 0) { return !!iceAt(x, z, pad); }
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 { const f = Math.atan2(-SKATES[0].z, -SKATES[0].x); SKATES[0].face = f; SKATES[0].gates = [{ a: f - 0.42, label: '입구' }, { a: f + 0.42, label: '출구' }]; }
 // the north-east lake's gates face the two ends of the outer road
-{ const k = SKATES[1]; k.gates = [{ a: -2.55, label: '입구' }, { a: 1.34, label: '출구' }, { a: 2.42, label: '입구' }]; k.face = Math.atan2(-k.z, -k.x); }
+{ const k = SKATES[1]; k.gates = [{ a: -2.55, label: '입구' }, { a: 1.34, label: '출구' }, { a: 2.42, label: '입구', lanterns: true }]; k.face = Math.atan2(-k.z, -k.x); }
 // where a road meets a lake's gate: just outside the opening in its fence
 const gatePt = (k, a, extra = 2.4) => { const r = skateR(k, a) + extra; return [Math.round((k.x + Math.cos(a) * r) * 10) / 10, Math.round((k.z + Math.sin(a) * r) * 10) / 10]; };
 // roads stop a few metres short of the fence (their rounded end never pokes into the lake)
@@ -219,8 +215,6 @@ export class World {
     this.levelUnderBuildings();
     this.buildNature();
     this.buildLamps();
-    // no jetty on the lake any more
-    // this.buildPier();
     for (const k of SKATES) this.buildSkateLake(k);
     this.buildSnowField();
     this.buildSmoke();
@@ -373,7 +367,6 @@ export class World {
 
   // Is the ground here snow-covered (for footprints and tyre tracks)?
   isSnow(x, z) {
-    const p = this.pier; if (p && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return false;
     if (this.onPlaza(x, z) || this.nearRoad(x, z)) return false;
     if (this.rinks && this.rinks.some(k => Math.hypot(x - k.x, z - k.z) < k.r)) return false;
     if (onIce(x, z, 0.3)) return false;
@@ -428,26 +421,6 @@ export class World {
     mesh.receiveShadow = true;
     this.scene.add(mesh);
     this.terrain = mesh;
-  }
-
-  buildWater() {
-    const S = 256, data = new Uint8Array(S * S * 4), wn = makeNoise(5);
-    const hgt = (x, y) => wn(x / 22, y / 22) * 0.6 + wn(x / 9, y / 9) * 0.3 + wn(x / 4, y / 4) * 0.1;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1);
-      const n = new THREE.Vector3(-dx * 3, -dy * 3, 1).normalize();
-      const i = (y * S + x) * 4; data[i] = (n.x * 0.5 + 0.5) * 255; data[i + 1] = (n.y * 0.5 + 0.5) * 255; data[i + 2] = (n.z * 0.5 + 0.5) * 255; data[i + 3] = 255;
-    }
-    const nt = new THREE.DataTexture(data, S, S); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(18, 18);
-    // mipmapped and few repeats: unfiltered fine ripples turned to speckled noise under car headlights
-    nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true; nt.anisotropy = 4; nt.needsUpdate = true;
-    this.waterNormal = nt;
-    const mat = new THREE.MeshStandardMaterial({ color: 0x2f6a8c, roughness: 0.85, metalness: 0, normalMap: nt, normalScale: new THREE.Vector2(0.12, 0.12), transparent: true, opacity: 0.9 });
-    const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r + 30, 64), mat);
-    water.rotation.x = -Math.PI / 2; water.position.set(LAKE.x, 0, LAKE.z);
-    water.receiveShadow = true;
-    this.scene.add(water);
-    this.water = water;
   }
 
   // ---------------- roads -----------------
@@ -676,7 +649,7 @@ export class World {
       }
     }
     // log cabins out in the woods and hills
-    const cabinSpots = [[-95, 38], [-100, 0], [-150, 60], [-75, -75], [95, 38], [106, -50], [-38, 94], [75, -100], [125, 12], [56, 110], [-120, -60], [30, -120], [-60, 80], [140, -40]];
+    const cabinSpots = [[-108, 62], [-108, -54], [-150, 60], [-75, -75], [95, 38], [106, -50], [-38, 94], [75, -100], [125, 12], [56, 110], [-120, -60], [30, -120], [-60, 80], [140, -40]];
     for (const [x0, z0] of cabinSpots) {
       for (let k = 0; k < 8; k++) {
         const x = x0 + (r() - 0.5) * 18, z = z0 + (r() - 0.5) * 18, rot = r() * Math.PI * 2;
@@ -711,12 +684,12 @@ export class World {
     { const keep = this.rand, rf = mulberry32(5150); this.rand = rf; const made = [];
       for (let k = 0; k < 3000 && made.length < 2; k++) {
         const x = -82 + rf() * 48, z = -84 + rf() * 44;
-        if (Math.hypot(x, z) < 61 || this.isReserved(x, z, 4)) continue; // outside the village loop road, off the campfire
-        const rd = this.roadDist(x, z); if (rd > 16) continue;     // close to a lane, not deep in the woods
-        if (made.some(o => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+        if (Math.hypot(x, z) < 60 || this.isReserved(x, z, 3)) continue; // outside the village loop road, off the campfire
+        const rd = this.roadDist(x, z); if (rd > 20) continue;     // close to a lane, not deep in the woods
+        if (made.some(o => Math.hypot(o.x - x, o.z - z) < 10)) continue;
         const [qx, qz] = nearestRoad(x, z), rot = Math.atan2(qx - x, qz - z);
         const w = 7 + rf() * 2.5, d = 6.5 + rf() * 2;
-        const y = this.fits(x, z, rot, w / 2 + 0.4, d / 2 + 0.4, 1.5, 2.4); if (y === false) continue;
+        const y = this.fits(x, z, rot, w / 2 + 0.4, d / 2 + 0.4, 1.2, 2.8); if (y === false) continue;
         this.house(x, y - 0.05, z, w, d, 3.8 + rf() * 1.6, rot, WALLS[Math.floor(rf() * WALLS.length)], ROOFS[Math.floor(rf() * ROOFS.length)]);
         made.push({ x, z });
       }
@@ -1323,7 +1296,7 @@ export class World {
   buildNature() {
     const r = mulberry32(77);
     // open ground kept clear of trees: the clearing beside the forest campfire
-    const treeFree = (x, z) => Math.hypot(x + 64.5, z + 53.5) < 7;
+    const treeFree = (x, z) => Math.hypot(x + 64.5, z + 53.5) < 9.5;
     const pineGeo = (() => {
       const p = [part(cyl(0.18, 0.26, 1.4, 7), 0x6b4a2e, T(0, 0.7, 0))];
       const greens = [0x2c5e3f, 0x356c47, 0x2a5639];
@@ -1486,41 +1459,6 @@ export class World {
     this.scene.add(post, head, bulb, pool, cones);
   }
 
-  // a wooden jetty out into the lake from its east shore
-  // a wooden fence runs round the lake a little back from the water,
-  // closed all the way round, so nobody walks or drives into the water
-  buildLakeFence() {
-    const posts = [], n = 150, out = 1.4;
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-      let r = 4, found = false;
-      for (; r < LAKE.r + 40; r += 0.25) if (this.heightAt(LAKE.x + ca * r, LAKE.z + sa * r) > 0.3) { found = true; break; }
-      if (!found) { posts.push(null); continue; }
-      const x = LAKE.x + ca * (r + out), z = LAKE.z + sa * (r + out), y = this.heightAt(x, z);
-      posts.push({ x, z, y: Math.max(y, 0.2) });
-    }
-    const P = [], wood = 0x8a5a36, dark = 0x6e4a2a, snow = 0xf4f7fb;
-    this.fence = [];
-    for (let i = 0; i < n; i++) {
-      const a = posts[i], b = posts[(i + 1) % n];
-      if (a) {
-        P.push(part(box(0.22, 1.3, 0.22), dark, T(a.x, a.y + 0.6, a.z)));
-        P.push(part(box(0.28, 0.1, 0.28), snow, T(a.x, a.y + 1.3, a.z)));
-        this.addCircle(a.x, a.z, 0.25);
-      }
-      if (!a || !b) continue;
-      const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
-      const h = Math.atan2(-dz, dx), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, my = (a.y + b.y) / 2, tilt = Math.atan2(b.y - a.y, len);
-      for (const ry of [0.45, 0.95]) P.push(part(box(len + 0.1, 0.12, 0.08), wood, T(mx, my + ry, mz, 0, h, tilt)));
-      P.push(part(box(len + 0.1, 0.05, 0.12), snow, T(mx, my + 1.02, mz, 0, h, tilt)));
-      this.addOBox(mx, mz, h, len / 2, 0.22);
-      this.fence.push([a.x, a.z, b.x, b.z]);
-    }
-    if (!P.length) return;
-    const m = new THREE.Mesh(merge(P), lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
-    m.castShadow = m.receiveShadow = true; this.scene.add(m);
-  }
-
   // a floodlight tower at (x,z), its two lamps tilted toward angle a's opposite (the middle of what it
   // lights): a wooden pole wound with a red ribbon and warm lights, a big red bow, the heads in headMat
   floodTower(D, DG, x, z, a, headMat) {
@@ -1545,7 +1483,7 @@ export class World {
     this.addCircle(x, z, 0.4);
   }
 
-  // the snowfield where the lake was: open, level snow with nothing on it, ringed by floodlight towers
+  // the snowfield: open, level snow with nothing on it, ringed by floodlight towers
   // (like the rinks') whose light stays on over the whole field while the player is on or near it
   buildSnowField() {
     const F = FIELD, D = [], DG = [];
@@ -1580,7 +1518,7 @@ export class World {
       if (inField(x, z, -6)) pts.push({ x, z });
     }
     pts.sort((p, q) => Math.hypot(p.x - F.x, p.z - F.z) - Math.hypot(q.x - F.x, q.z - F.z));
-    for (const p of pts.slice(0, 8)) this.lamps.push({ x: p.x, z: p.z, y: F.y - 1.0, virt: true, rink: F });
+    for (const p of pts.slice(0, 8)) this.lamps.push({ x: p.x, z: p.z, y: F.y + 2.2, virt: true, rink: F }); // high up, so the light spreads evenly instead of glaring
     this.fieldLights = pts.length;
   }
 
@@ -1721,6 +1659,13 @@ export class World {
       this.lamps.push({ x: cx, z: cz + Math.min(5, k.r * 0.2), y: ly, virt: true, rink: k });
       for (let i = 0; i < ring; i++) { const a = i / ring * Math.PI * 2 + 0.3; this.lamps.push({ x: cx + Math.cos(a) * rr2, z: cz + Math.sin(a) * rr2, y: ly, virt: true, rink: k }); }
     }
+    // a pair of street lamps either side of the footpath just outside a gate that has no road of its own
+    for (const g of k.gates) if (g.lanterns) {
+      const add = [];
+      for (const sg of [-1, 1]) { const r = skateR(k, g.a) + out + 3.2, a = g.a + sg * 3.1 / r, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+        const l = { x, z, y: this.heightAt(x, z) }; this.lamps.push(l); add.push(l); this.addCircle(x, z, 0.3); }
+      this.lampMeshes(add);
+    }
     // an arch over each gate with its sign
     for (const g of k.gates) {
       const r = skateR(k, g.a) + out, gx = cx + Math.cos(g.a) * r, gz = cz + Math.sin(g.a) * r, gy = this.heightAt(gx, gz);
@@ -1744,19 +1689,6 @@ export class World {
     m.castShadow = m.receiveShadow = true; this.scene.add(m);
   }
 
-  buildPier() {
-    const pz = LAKE.z; let x = LAKE.x + LAKE.r + 20;
-    while (x > LAKE.x && this.heightAt(x, pz) > -0.3) x -= 1;
-    const len = 22, x1 = x + 6, x0 = x1 - len;
-    const P = [];
-    P.push(part(box(len, 0.35, 5), 0x9a6a45, T(x0 + len / 2, 1.0, pz)));
-    P.push(part(box(len, 0.06, 4.8), 0xf2f5f9, T(x0 + len / 2, 1.2, pz)));
-    for (let i = 0; i <= len; i += 5) for (const s of [-2.3, 2.3]) P.push(part(cyl(0.18, 0.18, 6, 6), 0x6e4a2a, T(x0 + i, -1.8, pz + s)));
-    const m = new THREE.Mesh(merge(P), lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
-    m.castShadow = m.receiveShadow = true; this.scene.add(m);
-    this.pier = { x0, x1, z0: pz - 2.5, z1: pz + 2.5, y: 1.2 };
-    this.harborWater = new THREE.Vector3(x0 + 3, 0, pz + 4.9);
-  }
   // Is (x,z) somewhere the character can walk to? Dry land inside the bound, clear of colliders.
   reachable(x, z, clear = 1) {
     if (Math.abs(x) > BOUND - 8 || Math.abs(z) > BOUND - 8) return false;
@@ -1779,7 +1711,6 @@ export class World {
       if (!this.reachable(x, z, clear) || !this.awayFromEdge(x, z)) continue;
       if (!plaza && this.onPlaza(x, z)) continue;
       if (offRoad && this.roadDist(x, z) < ROAD_W / 2 + clear + 1) continue;
-      if (this.pier && x > this.pier.x0 - 2 && x < this.pier.x1 + 2 && z > this.pier.z0 - 2 && z < this.pier.z1 + 2) continue;
       if (gap && avoid.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < gap * gap)) continue;
       return { x, z, y: this.walkHeight(x, z) };
     }
@@ -1806,20 +1737,11 @@ export class World {
     this.smoke = { m, per, o: new THREE.Object3D() };
   }
 
-  // ground including the pier deck
+  // the ground the character stands on
   walkHeight(x, z) {
-    const p = this.pier;
-    if (p && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return Math.max(p.y, this.groundAt(x, z));
     return this.groundAt(x, z);
   }
 
-  findWaterNear(x, z, minDepth = -1.5) {
-    for (let rad = 0; rad < 90; rad += 2) for (let a = 0; a < 24; a++) {
-      const px = x + Math.cos(a / 24 * Math.PI * 2) * rad, pz = z + Math.sin(a / 24 * Math.PI * 2) * rad;
-      if (this.heightAt(px, pz) < minDepth && this.heightAt(px + 4, pz) < minDepth && this.heightAt(px - 4, pz) < minDepth && this.heightAt(px, pz + 4) < minDepth && this.heightAt(px, pz - 4) < minDepth) return new THREE.Vector3(px, 0, pz);
-    }
-    return new THREE.Vector3(x, 0, z);
-  }
   // a free, dry spot near (x,z)
   openSpot(x, z, clear = 3, offRoad = false) {
     for (let rad = 0; rad < 60; rad += 1.5) for (let a = 0; a < 16; a++) {
@@ -1833,7 +1755,6 @@ export class World {
     this.updateFire(dt, t, night);
     if (this.plazaGlowMat) this.plazaGlowMat.emissiveIntensity = night * (1.3 + Math.sin(t * 1.6) * 0.15);
     if (this.iceMats) for (const m of this.iceMats) { m.emissive.setHex(0x13283a).lerp(this._iceN || (this._iceN = new THREE.Color(0x5d8fc0)), night); m.emissiveIntensity = 0.25 + night * 0.75; }
-    if (this.waterNormal) { this.waterNormal.offset.x = t * 0.004; this.waterNormal.offset.y = t * 0.0025; }
     this.windowMat.emissiveIntensity = night * 1.6;
     // roof lights: a gentle twinkle at night
     if (this.glowMat) this.glowMat.emissiveIntensity = night * 0.62;

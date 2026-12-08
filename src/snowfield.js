@@ -1,0 +1,117 @@
+// Snowman making on the snowfield (where the old lake was): press ⛄ to start a snowball, walk
+// across the field and it rolls along in front of you, growing as it goes; press again to set it
+// down. Set a smaller ball onto a bigger one to stack it; three balls make a snowman, which gets a
+// face, arms and a hat of its own and pays a coin reward.
+import * as THREE from 'three';
+import { inField } from './world.js';
+import { part, merge, T, box, cyl, sph, cone } from './geo.js';
+import { lampify } from './lamplight.js';
+
+const R0 = 0.22, RMAX = 1.05, GROW = 0.03; // starting radius, largest, metres of radius per metre rolled
+const SINK = 0.85;                          // how far each ball settles into the one below (x its radius)
+const MAX_PILES = 10, REWARD = 20;
+
+export class SnowField {
+  constructor(scene, world) {
+    this.scene = scene; this.world = world;
+    this.geo = new THREE.IcosahedronGeometry(1, 3);
+    // a faint blue-grey speckle so a rolling ball visibly turns
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = '#fbfdff'; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 90; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(170,190,215,0.35)' : 'rgba(255,255,255,0.9)'; g.fillRect(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.mat = lampify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, flatShading: true }));
+    this.decoMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    this.held = null;   // { mesh, r }
+    this.piles = [];    // { x, z, y, balls: [{ r, mesh, y }], col, done, deco }
+    this.made = 0;
+  }
+
+  near(p) { return inField(p.x, p.z, 2); }
+
+  ballMesh(r) { const m = new THREE.Mesh(this.geo, this.mat); m.scale.setScalar(r); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; }
+
+  // where the held ball sits: just in front of the character, resting on the snow
+  heldSpot(pl) {
+    const r = this.held.r, d = 0.55 + r;
+    const x = pl.pos.x + Math.sin(pl.heading) * d, z = pl.pos.z + Math.cos(pl.heading) * d;
+    return { x, z, y: this.world.groundAt(x, z) + r * SINK };
+  }
+
+  // the pile a ball set down at (x,z) would go onto, if any
+  pileAt(x, z, r) { return this.piles.find(p => !p.done && Math.hypot(p.x - x, p.z - z) < p.balls[0].r + r * 0.6 + 0.5); }
+
+  // the button: start a ball, or set the one you hold down. Returns a message for the toast.
+  action(pl) {
+    if (!this.held) {
+      if (!this.near(pl.pos)) return null;
+      this.held = { r: R0, mesh: this.ballMesh(R0) };
+      this.place(pl, 0);
+      return { msg: '눈밭을 걸으면 눈덩이가 커져요. ⛄를 다시 누르면 내려놓아요' };
+    }
+    const s = this.heldSpot(pl), r = this.held.r;
+    const pile = this.pileAt(s.x, s.z, r);
+    if (pile) {
+      const top = pile.balls[pile.balls.length - 1];
+      if (r > top.r * 0.92) return { msg: '위에 올리는 눈덩이는 아래 것보다 작아야 해요', no: true };
+      const y = top.y + top.r * SINK + r * SINK;
+      const m = this.held.mesh; m.position.set(pile.x, y, pile.z);
+      pile.balls.push({ r, mesh: m, y }); this.held = null;
+      if (pile.balls.length >= 3) { this.finish(pile, pl); return { msg: `눈사람 완성! 코인 +${REWARD}`, done: true, coins: REWARD }; }
+      return { msg: '하나 더 올리면 눈사람이 돼요!' };
+    }
+    if (r < 0.4) return { msg: '조금 더 굴려서 크게 만들어 보세요', no: true };
+    if (this.world.blocked(s.x, s.z, r * 0.9)) return { msg: '여기엔 내려놓을 수 없어요', no: true };
+    const m = this.held.mesh; m.position.set(s.x, s.y, s.z);
+    const col = this.world.addCircle(s.x, s.z, r * 0.9);
+    this.piles.push({ x: s.x, z: s.z, balls: [{ r, mesh: m, y: s.y }], col, done: false });
+    this.held = null;
+    while (this.piles.length > MAX_PILES) this.remove(this.piles.shift());
+    return { msg: '더 작은 눈덩이를 만들어 위에 올려 보세요' };
+  }
+
+  remove(p) { for (const b of p.balls) this.scene.remove(b.mesh); if (p.deco) this.scene.remove(p.deco); this.world.removeCollider(p.col); }
+
+  // dropped without being set down (left the field, got into a vehicle, ...)
+  breakHeld() { if (!this.held) return false; this.scene.remove(this.held.mesh); this.held = null; return true; }
+
+  // face, coal buttons, twig arms, a scarf and a hat, turned toward the player
+  finish(pile, pl) {
+    pile.done = true; this.made++;
+    const [b0, b1, b2] = pile.balls, P = [], k = this.made;
+    const hr = b2.r, hy = b2.y, my = b1.y, mr = b1.r;
+    P.push(part(cone(hr * 0.16, hr * 0.9, 8), 0xff8a2a, T(0, hy, hr + hr * 0.4, Math.PI / 2, 0, 0)));
+    for (const sx of [-1, 1]) P.push(part(sph(hr * 0.1, 6, 4), 0x222222, T(sx * hr * 0.33, hy + hr * 0.28, hr * 0.88)));
+    for (let i = 0; i < 5; i++) { const a = -0.6 + i * 0.3; P.push(part(sph(hr * 0.06, 5, 4), 0x222222, T(Math.sin(a) * hr * 0.45, hy - hr * 0.3 - Math.cos(a) * hr * 0.08, hr * 0.9))); }
+    for (let i = 0; i < 3; i++) P.push(part(sph(mr * 0.09, 6, 4), 0x222222, T(0, my - mr * 0.45 + i * mr * 0.42, mr * 0.96 - Math.abs(i - 1) * mr * 0.06)));
+    const scarf = [0xd8322f, 0x2f8f5a, 0x3f7fb0, 0xf28a2a, 0x7a4fb0][k % 5];
+    const ny = hy - hr * SINK * 0.95;
+    P.push(part(cyl(hr * 0.95, hr * 0.95, hr * 0.3, 14), scarf, T(0, ny, 0)));
+    P.push(part(box(hr * 0.35, hr * 1.1, hr * 0.12), scarf, T(hr * 0.45, ny - hr * 0.5, hr * 0.85, 0.2, 0, 0.1)));
+    for (const sx of [-1, 1]) { // twig arms out of the middle ball
+      P.push(part(cyl(0.03, 0.035, 1.1, 5), 0x6e4a2a, T(sx * (mr + 0.4), my + mr * 0.25, 0, 0, 0, sx * -1.05)));
+      P.push(part(cyl(0.018, 0.02, 0.26, 4), 0x6e4a2a, T(sx * (mr + 0.85), my + mr * 0.55, 0, 0, 0, sx * -0.4)));
+    }
+    const hat = k % 3, top = hy + hr * 0.85;
+    if (hat === 0) { P.push(part(cyl(hr * 0.8, hr * 0.8, 0.06, 14), 0x222a33, T(0, top, 0)), part(cyl(hr * 0.52, hr * 0.56, hr * 0.9, 14), 0x222a33, T(0, top + hr * 0.45, 0)), part(cyl(hr * 0.57, hr * 0.57, hr * 0.16, 14), 0xd8322f, T(0, top + hr * 0.12, 0))); }
+    else if (hat === 1) { P.push(part(cone(hr * 0.8, hr * 1.5, 14), 0xd8322f, T(0, top + hr * 0.6, 0, -0.2, 0, 0.12)), part(cyl(hr * 0.85, hr * 0.85, hr * 0.25, 14), 0xffffff, T(0, top, 0)), part(sph(hr * 0.2, 8, 6), 0xffffff, T(hr * 0.2, top + hr * 1.3, -hr * 0.3))); }
+    else { P.push(part(new THREE.SphereGeometry(hr * 0.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, top - hr * 0.3, 0)), part(cyl(hr * 1.0, hr * 1.0, hr * 0.22, 14), 0xffffff, T(0, top - hr * 0.28, 0)), part(sph(hr * 0.26, 8, 6), 0xffffff, T(0, top + hr * 0.62, 0))); }
+    const deco = new THREE.Mesh(merge(P), this.decoMat); deco.castShadow = true;
+    deco.position.set(pile.x, 0, pile.z); deco.rotation.y = Math.atan2(pl.pos.x - pile.x, pl.pos.z - pile.z);
+    this.scene.add(deco); pile.deco = deco;
+  }
+
+  // keep the held ball in front of the character, rolling and growing with every metre walked
+  place(pl, dist) {
+    const h = this.held; if (!h) return;
+    if (dist > 0 && inField(pl.pos.x, pl.pos.z)) {
+      const r1 = Math.min(RMAX, h.r + dist * GROW); h.r = r1; h.mesh.scale.setScalar(r1);
+      const ax = new THREE.Vector3(Math.cos(pl.heading), 0, -Math.sin(pl.heading));
+      h.mesh.rotateOnWorldAxis(ax, dist / r1);
+    }
+    const s = this.heldSpot(pl); h.mesh.position.set(s.x, s.y, s.z);
+  }
+
+  get holding() { return !!this.held; }
+  get size() { return this.held ? this.held.r : 0; }
+}
