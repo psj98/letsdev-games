@@ -1302,6 +1302,8 @@ export class World {
   // ---------------- nature -----------------
   buildNature() {
     const r = mulberry32(77);
+    // open ground kept clear of trees: the clearing beside the forest campfire
+    const treeFree = (x, z) => Math.hypot(x + 64.5, z + 53.5) < 7;
     const pineGeo = (() => {
       const p = [part(cyl(0.18, 0.26, 1.4, 7), 0x6b4a2e, T(0, 0.7, 0))];
       const greens = [0x2c5e3f, 0x356c47, 0x2a5639];
@@ -1330,12 +1332,14 @@ export class World {
       if (r() > p) continue;
       const s = 0.8 + r() * 0.8;
       if (this.blocked(x, z, 0.5 + s * 0.9) || this.isReserved(x, z, 1)) continue;
-      trees.push([x, h - 0.1, z, s, r() * 6.28]);
+      const ry = r(); if (treeFree(x, z)) continue;
+      trees.push([x, h - 0.1, z, s, ry]);
       this.addCircle(x, z, 1.0 * s); // the lowest boughs, not just the trunk
     }
     for (const [x, z] of this.parkSpots) {
       if (this.blocked(x, z, 1.4)) continue;
-      const s = 0.65 + r() * 0.4; trees.push([x, this.heightAt(x, z) - 0.05, z, s, r() * 6.28]); this.addCircle(x, z, 1.0 * s);
+      const s = 0.65 + r() * 0.4, ry = r(); if (treeFree(x, z)) continue;
+      trees.push([x, this.heightAt(x, z) - 0.05, z, s, ry]); this.addCircle(x, z, 1.0 * s);
     }
     for (let i = 0; i < 260; i++) {
       const x = (r() - 0.5) * 2 * BOUND, z = (r() - 0.5) * 2 * BOUND, h = this.heightAt(x, z);
