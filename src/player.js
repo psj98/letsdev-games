@@ -1,0 +1,290 @@
+import { lampify } from './lamplight.js';
+import * as THREE from 'three';
+import { part, merge, T, box, cyl, sph, cone } from './geo.js';
+
+const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
+const mk = (parts) => { const m = new THREE.Mesh(merge(parts), mat); m.castShadow = true; return m; };
+
+// Wardrobe: five slots, each item has a price (0 = owned from the start)
+export const OUTFITS = {
+  face: { name: '얼굴', items: [
+    { id: 'smile', name: '방긋', price: 0 }, { id: 'rosy', name: '발그레', price: 8 }, { id: 'wink', name: '찡긋 윙크', price: 12 },
+    { id: 'glasses', name: '동글 안경', price: 18 }, { id: 'beard', name: '산타 수염', price: 30 },
+    { id: 'sparkle', name: '반짝 별눈', price: 0, hidden: true },
+  ] },
+  hair: { name: '머리', items: [
+    { id: 'red', name: '빨강 곱슬 + 귀마개', price: 0 }, { id: 'brown', name: '갈색 단발', price: 10 }, { id: 'blonde', name: '금발 양갈래', price: 16 },
+    { id: 'beanie', name: '방울 비니', price: 18 }, { id: 'santa', name: '산타 모자', price: 30 }, { id: 'antler', name: '루돌프 머리띠', price: 26 },
+    { id: 'crown', name: '황금 왕관', price: 0, hidden: true },
+  ] },
+  top: { name: '상의', items: [
+    { id: 'green', name: '초록 스웨터', price: 0 }, { id: 'red', name: '빨강 스웨터', price: 10 }, { id: 'snow', name: '눈꽃 니트', price: 18 },
+    { id: 'rudolph', name: '루돌프 스웨터', price: 22 }, { id: 'puffer', name: '하늘 패딩', price: 24 }, { id: 'santa', name: '산타 코트', price: 36 },
+    { id: 'gold', name: '반짝 금빛 니트', price: 0, hidden: true },
+  ] },
+  bottom: { name: '하의', items: [
+    { id: 'navy', name: '남색 바지', price: 0 }, { id: 'jeans', name: '청바지', price: 8 }, { id: 'red', name: '빨강 바지', price: 12 },
+    { id: 'check', name: '체크 바지', price: 16 }, { id: 'white', name: '흰 스키바지', price: 16 },
+    { id: 'candy', name: '사탕 줄무늬 바지', price: 0, hidden: true },
+  ] },
+  shoes: { name: '신발', items: [
+    { id: 'boots', name: '갈색 부츠', price: 0 }, { id: 'black', name: '검정 부츠', price: 8 }, { id: 'redboots', name: '빨강 장화', price: 12 },
+    { id: 'fluffy', name: '털 부츠', price: 18 }, { id: 'elf', name: '엘프 신발', price: 22 },
+    { id: 'gold', name: '황금 부츠', price: 0, hidden: true },
+  ] },
+  scarf: { name: '목도리', items: [
+    { id: 'none', name: '옷에 맞춘 기본', price: 0 }, { id: 'red', name: '빨강 목도리', price: 8 }, { id: 'stripe', name: '줄무늬 목도리', price: 12 },
+    { id: 'check', name: '초록 체크 목도리', price: 14 }, { id: 'fluffy', name: '하얀 털목도리', price: 18 },
+    { id: 'rainbow', name: '무지개 목도리', price: 0, hidden: true },
+  ] },
+  gloves: { name: '장갑', items: [
+    { id: 'none', name: '맨손', price: 0 }, { id: 'red', name: '빨강 벙어리장갑', price: 8 }, { id: 'black', name: '검정 가죽장갑', price: 10 },
+    { id: 'knit', name: '눈꽃 털장갑', price: 14 }, { id: 'fluffy', name: '복슬 방울장갑', price: 18 },
+    { id: 'gold', name: '반짝 별 장갑', price: 0, hidden: true }, // id kept so saves stay valid
+  ] },
+  // a companion rather than clothing: follows the player around (see pets.js)
+  pet: { name: '펫', items: [
+    { id: 'none', name: '혼자 다니기', price: 0 }, { id: 'dog', name: '강아지', price: 20 }, { id: 'cat', name: '고양이', price: 20 },
+    { id: 'fox', name: '여우', price: 28 }, { id: 'deer', name: '아기 사슴', price: 32 }, { id: 'bear', name: '아기 곰', price: 36 },
+    { id: 'tiger', name: '아기 호랑이', price: 40 }, { id: 'turtle', name: '거북이', price: 24 },
+  ] },
+};
+export const DEFAULT_LOOK = { face: 'smile', hair: 'red', top: 'green', bottom: 'navy', shoes: 'boots', scarf: 'none', gloves: 'none', pet: 'none' };
+
+const SKIN = 0xf1c7a0;
+// flat 5-point star, facing +z
+function starGeo5(ro, ri, depth) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2); return g;
+}
+const TOPS = {
+  green: { c: 0x2f8f5a, scarf: 0xf2c14e }, red: { c: 0xc8302d, scarf: 0xffffff }, snow: { c: 0xf2f5fa, scarf: 0x3f7fb0 },
+  rudolph: { c: 0x8a5a33, scarf: 0x2f8f5a }, puffer: { c: 0x7fc4ec, scarf: null }, santa: { c: 0xd8322f, scarf: null },
+  gold: { c: 0xe6b437, scarf: 0xd8322f },
+};
+const BOTTOMS = { navy: 0x3a4a6a, jeans: 0x4f7fb5, red: 0xc8302d, check: 0x2f6f4a, white: 0xeef2f7, candy: 0xf7f7f7 };
+const SHOES = { boots: 0x4a3326, black: 0x22262c, redboots: 0xd8322f, fluffy: 0xf4efe6, elf: 0x2f8f5a, gold: 0xf2c14e };
+const HAIRC = { red: 0xe0402f, brown: 0x6b4226, blonde: 0xf0cd6a, beanie: 0x6b4226, santa: 0xb87a3a, antler: 0x3a2a22, crown: 0x8a4b2a };
+
+const GLOVES = {
+  red: { c: 0xd8322f, cuff: 0xffffff }, black: { c: 0x26292f }, knit: { c: 0xf4f6fa, cuff: 0xd8322f, dot: 0xd8322f },
+  fluffy: { c: 0x8fc6ea, cuff: 0xffffff, pom: 0xffffff }, gold: { c: 0x5a3fb0, cuff: 0xf2c14e, star: 0xf2c14e },
+};
+function scarfParts(id) {
+  const P = [];
+  const band = (c) => P.push(part(box(0.68, 0.15, 0.48), c, T(0, 1.25, 0)));
+  const tail = (cols, w = 0.17, t = 0.06) => cols.forEach((c, i) => P.push(part(box(w, 0.4 / cols.length + 0.005, t), c, T(0.16 + i * 0.006, 1.15 - (i + 0.5) * 0.4 / cols.length, 0.25, 0.1, 0, 0.1))));
+  if (id === 'red') { band(0xd8322f); tail([0xd8322f, 0xd8322f, 0xffffff]); }
+  if (id === 'stripe') { band(0xd8322f); P.push(part(box(0.69, 0.04, 0.49), 0xffffff, T(0, 1.25, 0))); tail([0xd8322f, 0xffffff, 0xd8322f, 0xffffff, 0xd8322f]); }
+  if (id === 'check') { band(0x2f6f4a); P.push(part(box(0.69, 0.03, 0.49), 0xc8302d, T(0, 1.27, 0))); tail([0x2f6f4a, 0xc8302d, 0x2f6f4a, 0xf2c14e]); }
+  if (id === 'fluffy') { P.push(part(box(0.72, 0.2, 0.52), 0xfbfbfd, T(0, 1.25, 0))); tail([0xfbfbfd, 0xfbfbfd], 0.2, 0.09); P.push(part(sph(0.07, 6, 4), 0xfbfbfd, T(0.18, 0.92, 0.28))); }
+  if (id === 'rainbow') { band(0xd8322f); P.push(part(box(0.69, 0.05, 0.49), 0xf2c14e, T(0, 1.24, 0))); tail([0xd8322f, 0xf2913a, 0xf2c14e, 0x2f8f5a, 0x3f7fb0, 0x7a4fb0]); }
+  return P;
+}
+
+// Chunky toy-like character, ~1.6 m tall
+export function buildCharacter(look = DEFAULT_LOOK) {
+  look = { ...DEFAULT_LOOK, ...look };
+  const top = TOPS[look.top] || TOPS.green, pants = BOTTOMS[look.bottom] ?? BOTTOMS.navy, shoe = SHOES[look.shoes] ?? SHOES.boots, hairC = HAIRC[look.hair] ?? HAIRC.red;
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  // torso
+  const tp = [part(box(0.62, 0.62, 0.42), top.c, T(0, 0.95, 0))];
+  if (look.scarf && look.scarf !== 'none') tp.push(...scarfParts(look.scarf));
+  else if (top.scarf != null) tp.push(part(box(0.66, 0.14, 0.46), top.scarf, T(0, 1.25, 0)), part(box(0.16, 0.34, 0.06), top.scarf, T(0.16, 1.08, 0.24, 0.1, 0, 0.1)));
+  tp.push(part(box(0.6, 0.12, 0.44), look.top === 'santa' ? 0x222222 : 0x6b4a2e, T(0, 0.7, 0)));
+  if (look.top === 'santa') {
+    tp.push(part(box(0.16, 0.14, 0.03), 0xf2c14e, T(0, 0.7, 0.225)));
+    tp.push(part(box(0.12, 0.62, 0.03), 0xffffff, T(0, 0.98, 0.215)));
+    tp.push(part(box(0.66, 0.1, 0.46), 0xffffff, T(0, 1.26, 0)));
+  }
+  if (look.top === 'rudolph') {
+    tp.push(part(cyl(0.15, 0.15, 0.03, 14), 0xc79a6a, T(0, 0.98, 0.215, Math.PI / 2, 0, 0)));
+    tp.push(part(sph(0.06, 8, 6), 0xe02a2a, T(0, 0.95, 0.24)));
+    tp.push(part(sph(0.025, 5, 4), 0x222222, T(-0.06, 1.03, 0.235)), part(sph(0.025, 5, 4), 0x222222, T(0.06, 1.03, 0.235)));
+    tp.push(part(box(0.03, 0.14, 0.03), 0x5a3a22, T(-0.1, 1.15, 0.22, 0, 0, 0.4)), part(box(0.03, 0.14, 0.03), 0x5a3a22, T(0.1, 1.15, 0.22, 0, 0, -0.4)));
+  }
+  if (look.top === 'gold') {
+    tp.push(part(starGeo5(0.13, 0.06, 0.03), 0xffffff, T(0, 0.98, 0.225)));
+    for (const [x, y] of [[-0.2, 0.82], [0.2, 1.1], [0.18, 0.8], [-0.18, 1.08]]) tp.push(part(sph(0.025, 5, 4), 0xfff4c0, T(x, y, 0.22)));
+  }
+  if (look.top === 'puffer') for (let i = 0; i < 3; i++) tp.push(part(box(0.66, 0.04, 0.46), 0x5aa6d8, T(0, 0.8 + i * 0.17, 0)));
+  if (look.top === 'snow') for (const [x, y] of [[-0.15, 0.9], [0.14, 1.05], [0.02, 0.82], [-0.05, 1.12]]) { tp.push(part(box(0.1, 0.02, 0.02), 0x3f7fb0, T(x, y, 0.215, 0, 0, 0.5)), part(box(0.1, 0.02, 0.02), 0x3f7fb0, T(x, y, 0.215, 0, 0, -0.5)), part(box(0.02, 0.1, 0.02), 0x3f7fb0, T(x, y, 0.215))); }
+  body.add(mk(tp));
+  // head
+  const head = new THREE.Group(); head.position.set(0, 1.32, 0); body.add(head);
+  const hp = [part(sph(0.36, 16, 12), SKIN, T(0, 0.34, 0, 0, 0, 0, 1, 0.95, 0.95))];
+  // face
+  const f = look.face;
+  if (f === 'sparkle') { for (const s of [-1, 1]) hp.push(part(starGeo5(0.07, 0.03, 0.03), 0xf2b632, T(s * 0.12, 0.32, 0.335)), part(sph(0.018, 5, 4), 0xffffff, T(s * 0.12 + 0.02, 0.34, 0.355))); }
+  else if (f === 'wink') { hp.push(part(sph(0.045, 6, 4), 0x222222, T(-0.12, 0.32, 0.33)), part(box(0.1, 0.025, 0.03), 0x222222, T(0.12, 0.33, 0.33, 0, 0, 0.2))); }
+  else hp.push(part(sph(0.045, 6, 4), 0x222222, T(-0.12, 0.32, 0.33)), part(sph(0.045, 6, 4), 0x222222, T(0.12, 0.32, 0.33)));
+  const cheek = f === 'rosy' ? 0.075 : 0.05;
+  hp.push(part(sph(cheek, 6, 4), f === 'rosy' ? 0xf27a7a : 0xf09a8a, T(-0.2, 0.24, 0.29)), part(sph(cheek, 6, 4), f === 'rosy' ? 0xf27a7a : 0xf09a8a, T(0.2, 0.24, 0.29)));
+  if (f === 'rosy' || f === 'wink' || f === 'sparkle') hp.push(part(new THREE.TorusGeometry(0.06, 0.015, 4, 10, Math.PI), 0x7a3a2a, T(0, 0.22, 0.335, 0, 0, Math.PI)));
+  else hp.push(part(box(0.1, 0.03, 0.03), 0x7a3a2a, T(0, 0.2, 0.34)));
+  if (f === 'glasses') { for (const s of [-1, 1]) hp.push(part(new THREE.TorusGeometry(0.085, 0.015, 5, 14), 0x2a2f3a, T(s * 0.12, 0.32, 0.35))); hp.push(part(box(0.07, 0.015, 0.015), 0x2a2f3a, T(0, 0.33, 0.355))); }
+  if (f === 'beard') { hp.push(part(sph(0.24, 10, 8), 0xffffff, T(0, 0.1, 0.18, 0, 0, 0, 1.15, 1, 0.7)), part(sph(0.08, 6, 4), 0xffffff, T(-0.08, 0.2, 0.34, 0, 0, 0, 1.4, 0.6, 0.6)), part(sph(0.08, 6, 4), 0xffffff, T(0.08, 0.2, 0.34, 0, 0, 0, 1.4, 0.6, 0.6))); }
+  // hair / hats
+  const h = look.hair;
+  if (h === 'red' || h === 'brown' || h === 'blonde' || h === 'antler' || h === 'crown') {
+    hp.push(part(sph(0.4, 16, 12), hairC, T(0, 0.46, -0.05, 0, 0, 0, 1.02, 0.9, 1.02)));
+    // rounded fringe: a squashed cap reaching over the forehead (no square block sticking out)
+    hp.push(part(sph(0.4, 18, 12), hairC, T(0, 0.52, -0.02, 0, 0, 0, 1.03, 0.6, 1.05)));
+  }
+  if (h === 'red') {
+    hp.push(part(sph(0.18, 10, 8), hairC, T(0, 0.5, -0.32)), part(sph(0.12, 10, 8), hairC, T(0.26, 0.62, -0.1)), part(sph(0.12, 10, 8), hairC, T(-0.26, 0.62, -0.1)));
+    hp.push(part(sph(0.09, 8, 6), 0xffffff, T(0.36, 0.32, 0)), part(sph(0.09, 8, 6), 0xffffff, T(-0.36, 0.32, 0)));
+  }
+  if (h === 'brown') hp.push(part(box(0.18, 0.42, 0.42), hairC, T(0.3, 0.3, -0.06)), part(box(0.18, 0.42, 0.42), hairC, T(-0.3, 0.3, -0.06)), part(box(0.6, 0.42, 0.18), hairC, T(0, 0.32, -0.3)));
+  if (h === 'blonde') for (const s of [-1, 1]) { hp.push(part(sph(0.14, 10, 8), hairC, T(s * 0.42, 0.25, -0.12, 0, 0, 0, 0.9, 1.3, 0.9)), part(sph(0.05, 6, 4), 0xd8322f, T(s * 0.38, 0.42, -0.1))); }
+  if (h === 'beanie') {
+    hp.push(part(new THREE.SphereGeometry(0.41, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, 0.42, -0.02, 0, 0, 0, 1, 0.95, 1)));
+    hp.push(part(cyl(0.42, 0.42, 0.14, 16), 0xffffff, T(0, 0.45, -0.02)));
+    hp.push(part(sph(0.12, 8, 6), 0xffffff, T(0, 0.85, -0.02)));
+    hp.push(part(box(0.12, 0.3, 0.3), HAIRC.beanie, T(0.33, 0.32, -0.08)), part(box(0.12, 0.3, 0.3), HAIRC.beanie, T(-0.33, 0.32, -0.08)));
+  }
+  if (h === 'santa') {
+    hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0.04, 0.82, -0.08, -0.35, 0, 0.12)));
+    hp.push(part(cyl(0.41, 0.41, 0.14, 16), 0xffffff, T(0, 0.5, -0.02)));
+    hp.push(part(sph(0.1, 8, 6), 0xffffff, T(0.12, 1.08, -0.32)));
+    hp.push(part(box(0.12, 0.25, 0.3), hairC, T(0.33, 0.33, -0.08)), part(box(0.12, 0.25, 0.3), hairC, T(-0.33, 0.33, -0.08)));
+  }
+  if (h === 'crown') {
+    hp.push(part(cyl(0.3, 0.3, 0.18, 10), 0xf2c14e, T(0, 0.82, -0.02)));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; hp.push(part(cone(0.07, 0.18, 5), 0xf2c14e, T(Math.cos(a) * 0.27, 0.99, Math.sin(a) * 0.27 - 0.02)), part(sph(0.045, 6, 4), [0xd8322f, 0x3f7fb0, 0x2f8f5a][i % 3], T(Math.cos(a) * 0.3, 0.82, Math.sin(a) * 0.3 - 0.02))); }
+  }
+  if (h === 'antler') {
+    hp.push(part(new THREE.TorusGeometry(0.4, 0.025, 4, 16, Math.PI), 0xd8322f, T(0, 0.46, 0.02)));
+    for (const s of [-1, 1]) {
+      hp.push(part(cyl(0.03, 0.035, 0.36, 5), 0x8a5f3c, T(s * 0.26, 0.98, 0, 0, 0, -s * 0.3)));
+      hp.push(part(cyl(0.025, 0.03, 0.18, 5), 0x8a5f3c, T(s * 0.36, 1.02, 0, 0, 0, -s * 1.1)));
+      hp.push(part(cyl(0.025, 0.03, 0.16, 5), 0x8a5f3c, T(s * 0.2, 1.1, 0, 0, 0, s * 0.6)));
+      hp.push(part(sph(0.05, 6, 4), 0xf2c14e, T(s * 0.4, 0.52, 0.02)));
+    }
+  }
+  head.add(mk(hp));
+  // limbs
+  const arm = (side) => {
+    const g = new THREE.Group(), gl = GLOVES[look.gloves];
+    const p = [part(box(0.18, 0.5, 0.18), top.c, T(0, -0.25, 0))];
+    if (!gl) p.push(part(box(0.19, 0.14, 0.21), look.top === 'santa' ? 0xffffff : SKIN, T(0, -0.45, 0.02)));
+    else {
+      p.push(part(box(0.22, 0.17, 0.23), gl.c, T(0, -0.47, 0.02)), part(box(0.07, 0.09, 0.08), gl.c, T(-side * 0.11, -0.45, 0.06)));
+      if (gl.cuff != null) p.push(part(box(0.235, 0.06, 0.245), gl.cuff, T(0, -0.37, 0.02)));
+      if (gl.dot != null) for (const y of [-0.44, -0.5]) p.push(part(box(0.06, 0.03, 0.02), gl.dot, T(0, y, 0.135)));
+      if (gl.pom != null) p.push(part(sph(0.055, 6, 4), gl.pom, T(side * 0.1, -0.36, 0.08)));
+      if (gl.star != null) for (const sx of [-1, 1]) p.push(part(starGeo5(0.075, 0.032, 0.02), gl.star, T(0, -0.47, 0.125 * sx, 0, sx < 0 ? Math.PI : 0, 0)));
+    }
+    g.add(mk(p)); g.position.set(side * 0.41, 1.2, 0); return g;
+  };
+  const leg = (side) => {
+    const g = new THREE.Group(), p = [part(box(0.22, 0.62, 0.22), pants, T(0, -0.31, 0))];
+    if (look.bottom === 'check') for (let i = 0; i < 4; i++) p.push(part(box(0.235, 0.04, 0.235), 0xc8302d, T(0, -0.1 - i * 0.14, 0)), part(box(0.04, 0.6, 0.235), 0xc8302d, T(side * 0.04, -0.31, 0)));
+    if (look.bottom === 'candy') for (let i = 0; i < 5; i++) p.push(part(box(0.235, 0.05, 0.235), 0xd8322f, T(0, -0.06 - i * 0.12, 0, 0.25 * side, 0, 0)));
+    if (look.bottom === 'white') p.push(part(box(0.235, 0.05, 0.235), 0x9fb8d0, T(0, -0.2, 0)));
+    // the chosen shoes, and a pair of ice skates swapped in for them on the ice
+    const sp = [];
+    if (look.shoes === 'redboots') sp.push(part(box(0.26, 0.3, 0.27), shoe, T(0, -0.5, 0.02)));
+    if (look.shoes === 'fluffy') sp.push(part(box(0.28, 0.2, 0.3), shoe, T(0, -0.53, 0.03)), part(cyl(0.17, 0.17, 0.08, 10), 0xffffff, T(0, -0.42, 0)));
+    sp.push(part(box(0.24, 0.14, 0.26), shoe, T(0, -0.57, 0.03)));
+    if (look.shoes === 'gold') sp.push(part(box(0.26, 0.24, 0.27), shoe, T(0, -0.5, 0.02)), part(box(0.27, 0.04, 0.28), 0xffffff, T(0, -0.38, 0.02)));
+    if (look.shoes === 'elf') { sp.push(part(cone(0.07, 0.2, 6), shoe, T(0, -0.55, 0.22, Math.PI / 2 - 0.6, 0, 0)), part(sph(0.035, 6, 4), 0xf2c14e, T(0, -0.47, 0.3))); }
+    const kp = [
+      part(box(0.26, 0.32, 0.3), 0xf4f6fa, T(0, -0.49, 0.03)),          // white skate boot
+      part(box(0.27, 0.05, 0.31), 0xd8322f, T(0, -0.34, 0.03)),         // red cuff
+      part(box(0.06, 0.18, 0.02), 0x9fb8d0, T(0, -0.47, 0.185)),        // laces
+      part(box(0.05, 0.07, 0.3), 0x9aa0a8, T(0, -0.68, 0.03)),          // blade holder
+      part(box(0.03, 0.05, 0.44), 0xe3e9f0, T(0, -0.735, 0.05)),        // blade
+    ];
+    const shoes = mk(sp), skates = mk(kp); skates.visible = false;
+    g.add(mk(p), shoes, skates); g.position.set(side * 0.15, 0.66, 0); g.userData = { shoes, skates }; return g;
+  };
+  const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
+  body.add(armL, armR, legL, legR);
+  root.userData = { body, head, armL, armR, legL, legR, wave: 0, skates: false };
+  return root;
+}
+
+// put on (or take off) the ice skates: they replace the shoes, and their blades lift the body a little
+export const SKATE_LIFT = 0.12;
+export function wearSkates(ch, on) {
+  const u = ch.userData; if (u.skates === on) return; u.skates = on;
+  for (const l of [u.legL, u.legR]) { l.userData.shoes.visible = !on; l.userData.skates.visible = on; }
+}
+
+// turn the head (left/right and up/down) toward a point, the body keeps its heading
+export function gazeAt(mesh, heading, c, k = 1) {
+  const u = mesh.userData; if (!u.head) return;
+  const p = mesh.position, s = mesh.scale.y || 1, dx = c.x - p.x, dz = c.z - p.z;
+  const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(Math.atan2(dx, dz) - heading), Math.cos(Math.atan2(dx, dz) - heading))));
+  const pitch = Math.atan2(c.y - (p.y + 1.5 * s), Math.hypot(dx, dz));
+  u.head.rotation.y += (yaw - u.head.rotation.y) * k;
+  u.head.rotation.x += (Math.max(-0.6, Math.min(0.5, -pitch)) - u.head.rotation.x) * k;
+}
+export function animateCharacter(ch, t, speed, mode = 'walk') {
+  const u = ch.userData;
+  const lastT = u.lastT; u.lastT = t;
+  u.armR.rotation.z = 0; u.armL.rotation.z = 0;
+  u.legL.rotation.z = u.legR.rotation.z = 0; u.body.rotation.z = 0;
+  if (mode === 'skate') {
+    // gliding: lean forward, arms out for balance, one foot then the other pushing back and out
+    const s = Math.min(1, speed / 5);
+    const dt = lastT === undefined ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    u.phase = (u.phase || 0) + dt * (2.0 + speed * 0.3);
+    const push = Math.sin(u.phase);
+    u.legL.rotation.x = Math.max(0, push) * 0.55 * s; u.legR.rotation.x = Math.max(0, -push) * 0.55 * s;
+    u.legL.rotation.z = -Math.max(0, push) * 0.22 * s; u.legR.rotation.z = Math.max(0, -push) * 0.22 * s;
+    u.armL.rotation.x = u.armR.rotation.x = -0.15; u.armL.rotation.z = -0.75 - 0.1 * push; u.armR.rotation.z = 0.75 - 0.1 * push;
+    u.body.rotation.x = 0.08 + 0.22 * s; u.body.rotation.z = push * 0.07 * s; u.body.position.y = 0; u.head.rotation.y = 0;
+  } else if (mode === 'sit') {
+    u.legL.rotation.x = u.legR.rotation.x = -1.45; u.armL.rotation.x = u.armR.rotation.x = -0.5;
+    u.body.position.y = 0; u.body.rotation.x = 0; u.head.rotation.y = Math.sin(t * 0.6) * 0.25;
+  } else {
+    const s = Math.min(1, speed / 6);
+    // advance the stride phase by this frame's step only, so speeding up never makes the legs jump
+    const dt = lastT === undefined ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    u.phase = (u.phase || 0) + dt * (6 + speed * 0.9);
+    if (s < 0.02) u.phase = 0; // standing: next step starts from a neutral pose
+    const f = u.phase;
+    const sw = Math.sin(f) * 0.9 * s;
+    u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
+    u.armL.rotation.x = -sw * 0.8; u.armR.rotation.x = sw * 0.8;
+    u.body.position.y = Math.abs(Math.sin(f)) * 0.08 * s + (s < 0.05 ? Math.sin(t * 2) * 0.01 : 0);
+    u.body.rotation.x = s * 0.12; u.head.rotation.y = 0;
+    if (mode === 'jump') { u.legL.rotation.x = -0.6; u.legR.rotation.x = 0.3; u.armL.rotation.x = u.armR.rotation.x = -2.6; }
+  }
+  // stroking an animal: lean over, the right hand reaching down and moving back and forth
+  if (u.pat > 0) {
+    const k = Math.min(1, u.pat * 3);
+    u.body.rotation.x += 0.35 * k;
+    u.armR.rotation.x = (-0.75 + Math.sin(t * 7) * 0.28) * k; u.armR.rotation.z = 0.12 * k;
+    u.head.rotation.z = 0;
+  }
+  // waving hand (raised to the side, swinging)
+  if (u.wave > 0) {
+    const k = Math.min(1, u.wave * 3);
+    u.armR.rotation.x = u.armR.rotation.x * (1 - k);
+    u.armR.rotation.z = k * (2.6 + Math.sin(t * 13) * 0.35);
+    u.head.rotation.z = Math.sin(t * 6.5) * 0.06 * k;
+  } else u.head.rotation.z = 0;
+}
+
+export class Player {
+  constructor(scene, look) {
+    this.scene = scene;
+    this.mesh = buildCharacter(look); scene.add(this.mesh);
+    this.pos = new THREE.Vector3(0, 3, 22);
+    this.vel = new THREE.Vector3();
+    this.heading = Math.PI; this.speed = 0; this.vy = 0; this.grounded = true;
+    this.vehicle = null; this.bench = null; this.waveT = 0;
+  }
+  // swap the model for a new outfit, keeping where it is attached
+  setLook(look) {
+    const old = this.mesh, parent = old.parent || this.scene, n = buildCharacter(look);
+    n.position.copy(old.position); n.rotation.copy(old.rotation); n.scale.copy(old.scale); n.visible = old.visible;
+    parent.remove(old); parent.add(n); this.mesh = n;
+    old.traverse(o => o.geometry?.dispose());
+  }
+}
