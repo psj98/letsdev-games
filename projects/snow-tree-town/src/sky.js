@@ -65,11 +65,11 @@ export class Sky {
     this.snowOrigin = new THREE.Vector3();
   }
 
-  // Day and night are switched with the HUD button; the first visit starts from the clock.
+  // Day and night are switched with the menu's moon/sun button; every visit starts in daylight.
   get isDay() { return this.targetHour() === 13; }
   setDay(day) { this.override = day ? 13 : 22; }
   targetHour() {
-    if (this.override == null) { const h = new Date().getHours(); this.override = h >= 7 && h < 17 ? 13 : 22; }
+    if (this.override == null) this.override = 13;
     return this.override;
   }
   hours(dt = 0) {

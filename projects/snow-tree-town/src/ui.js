@@ -239,11 +239,11 @@ export class UI {
     bb.title = ok ? '트리 만들기' : `가지 ${CATS.branch.need} · 장식 ${CATS.deco.need}개를 모으면 열려요`;
     $('#hint').textContent = ok ? '트리를 만들 수 있어요!' : '버블을 찾아 재료를 모아요';
   }
-  toast(text, img) {
+  toast(text, img, ms = 2200) {
     const t = document.createElement('div'); t.className = 'toast tag';
     t.innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<span>${esc(text)}</span>`;
     const box = $('#toasts'); box.prepend(t); while (box.children.length > 5) box.lastChild.remove();
-    setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, 2200);
+    setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, ms);
   }
 
   // ---- build ----

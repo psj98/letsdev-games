@@ -132,7 +132,7 @@ body.touch .toast{max-width:calc(100vw - 150px);font-size:14px}
 #pad{bottom:calc(18px + var(--safeB));right:calc(16px + var(--safeR));display:flex;gap:12px;align-items:flex-end}
 .padCol{display:flex;flex-direction:column;gap:12px;align-items:center}
 #bCam{font-size:28px}
-body.photo .hud,body.photo #joy,body.photo #npcBubble,body.photo #prompt{display:none!important}
+body.photo .hud,body.photo #joy,body.photo #joyGhost,body.photo #npcBubble,body.photo #prompt{display:none!important}
 #photoUI{position:fixed;inset:0;z-index:15;touch-action:none}
 #photoUI[hidden]{display:none}
 #photoUI .drag{position:absolute;inset:0}
@@ -166,6 +166,19 @@ body.touch #speed{bottom:calc(110px + var(--safeB));right:auto;left:calc(14px + 
 .in-portal #tl,.in-portal #toasts,.in-portal #photoUI .pTop{left:calc(62px + var(--safeL))} /* inside the game site: room for its back button in the corner */
 .in-portal #status{transform:translateX(-52px)} /* the materials panel opens below the back button, so it can use the full left edge and stays clear of the minimap */
 @media (max-width:640px){.in-portal #tl,.in-portal #toasts,.in-portal #photoUI .pTop{left:calc(58px + var(--safeL))}.in-portal #status{transform:translateX(-48px)}}
+/* the menu's buttons each say what they are, in small type under the icon */
+#menuPanel .trow>button{width:58px!important;height:58px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0 0}
+#menuPanel .trow>button::after{content:attr(data-l);font-size:11px;line-height:1;color:#4a5560;letter-spacing:-.02em;white-space:nowrap}
+/* first-visit guide: a card above the buttons, and on phones a ghost joystick showing where to drag */
+#coach{left:50%;bottom:calc(150px + var(--safeB));transform:translateX(-50%);width:max-content;max-width:min(88vw,380px);padding:11px 14px;font-size:15px;line-height:1.45;text-align:center;word-break:keep-all;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:6px;animation:up .3s ease-out}
+#coach[hidden]{display:none}
+body.touch #coach{bottom:calc(176px + var(--safeB))}
+#coachSkip{font:inherit;font-size:12px;color:#6a747c;background:none;border:0;padding:2px 6px;text-decoration:underline;cursor:pointer}
+#joyGhost{position:fixed;left:calc(28px + var(--safeL));bottom:calc(40px + var(--safeB));width:110px;height:110px;border-radius:50%;border:3px dashed rgba(255,255,255,.8);background:rgba(255,255,255,.12);z-index:5;pointer-events:none}
+#joyGhost[hidden]{display:none}
+#joyGhost i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.25);animation:ghostDrag 2.2s ease-in-out infinite}
+@keyframes ghostDrag{0%,15%{transform:none}45%,60%{transform:translate(0,-30px)}85%,100%{transform:translate(26px,-12px)}}
+#bSnow.hint{animation:freshGlow 1s ease-in-out 4}
 @media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(62px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
 @media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
 /* modals */
@@ -318,7 +331,11 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 #start .rules b{display:block;font-weight:400;font-size:17px;color:var(--gold);margin-bottom:2px}
 @media (max-width:520px){#start .rules{grid-template-columns:minmax(0,1fr)}}
 #go{font-size:22px;padding:14px 40px;border-radius:30px;background:var(--red);color:#fff;box-shadow:0 5px 0 var(--red2);min-height:56px}
-#go:disabled{opacity:.6}
+#go{position:relative;overflow:hidden;isolation:isolate}
+#go:disabled{background:#8f5a5a;box-shadow:0 5px 0 #6b3a3a} /* while loading, the button fills up like a progress bar */
+#go:disabled::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .35s ease-out}
+#go.slow::before{animation:goFill 5s cubic-bezier(.2,.7,.3,1) forwards} /* building the world blocks the page, so this part runs on its own */
+@keyframes goFill{from{transform:scaleX(.04)}to{transform:scaleX(.66)}}
 #load{margin-top:12px;font-size:14px;opacity:.75;min-height:20px}
 #start svg.logo{width:120px;height:120px}
 /* short phone screens: tighter, so the whole start card fits (anything left over is scaled down in JS) */
@@ -385,15 +402,15 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
   <button id="bMenu" class="tag ib" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menuPanel"><svg width="24" height="24" viewBox="0 0 24 24" stroke="#1d2a33" stroke-width="2.6" stroke-linecap="round"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button>
   <div id="menuPanel" class="tag" hidden>
   <div class="trow">
-    <button id="bShop" class="tag ib" aria-label="상점" title="상점">🎄</button>
-    <button id="bWardrobe" class="tag ib" aria-label="옷장 · 캐릭터 꾸미기" title="옷장">👕</button>
-    <button id="bGallery" class="tag ib" aria-label="트리 갤러리" title="트리 갤러리">🖼️</button>
-    <button id="bSave" class="tag ib" aria-label="저장 옮기기 (다른 기기에서 이어 하기)" title="저장 옮기기">💾</button>
+    <button id="bShop" data-l="상점" class="tag ib" aria-label="상점" title="상점">🎄</button>
+    <button id="bWardrobe" data-l="옷장" class="tag ib" aria-label="옷장 · 캐릭터 꾸미기" title="옷장">👕</button>
+    <button id="bGallery" data-l="갤러리" class="tag ib" aria-label="트리 갤러리" title="트리 갤러리">🖼️</button>
+    <button id="bSave" data-l="저장" class="tag ib" aria-label="저장 옮기기 (다른 기기에서 이어 하기)" title="저장 옮기기">💾</button>
   </div>
   <div class="trow">
-    <button id="music" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
-    <button id="mute" class="tag" aria-label="소리 켜기/끄기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#1d2a33"/><path id="muteWave" d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/></svg></button>
-    <button id="dn" class="tag" aria-label="낮/밤 바꾸기"></button>
+    <button id="music" data-l="배경음" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
+    <button id="mute" data-l="소리" class="tag" aria-label="소리 켜기/끄기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#1d2a33"/><path id="muteWave" d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/></svg></button>
+    <button id="dn" data-l="낮·밤" class="tag" aria-label="낮/밤 바꾸기"></button>
     <div id="musicMenu" class="tag" hidden>
       <b>배경음</b>
       <div id="musicList"></div>
@@ -412,6 +429,8 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 <div id="toasts" class="hud"></div>
 
 <div id="joy"><div id="joyKnob"></div></div>
+<div id="coach" class="hud tag" role="status" hidden><span id="coachT"></span><button id="coachSkip" type="button">건너뛰기</button></div>
+<div id="joyGhost" aria-hidden="true" hidden><i></i></div>
 <div id="pad" class="hud">
   <button class="round" id="bSnow" aria-label="눈덩이 굴리기" title="눈덩이 굴리기" hidden>⛄</button>
   <button class="round" id="bWave" aria-label="손 흔들기" title="손 흔들기">👋</button>

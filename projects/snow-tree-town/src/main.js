@@ -74,7 +74,9 @@ class Game {
   }
 
   async init(progress) {
-    const step = async (msg, fn) => { progress(msg); await new Promise(r => setTimeout(r, 30)); fn(); };
+    // each step's share of the wait (building the world is most of it), so the start button can fill up as it goes
+    const PCT = { '땅을 고르고 눈을 뿌리는 중…': 5, '하늘과 가로등을 켜는 중…': 70, '재료 버블을 숨기는 중…': 78, '탈것을 주차하는 중…': 86, '상점 문을 여는 중…': 95 };
+    const step = async (msg, fn) => { progress(msg, PCT[msg] ?? 0); await new Promise(r => setTimeout(r, 30)); fn(); };
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
     await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); this.snow.loadState(this.saved.snow); });
@@ -136,7 +138,7 @@ class Game {
       this.ui = new UI(this);
       this.ui.makeIcons();
       this.ui.updateHud();
-      if (this.state.tree) this.placeTree(this.state.tree, true);
+      if (this.state.tree) this.placeTree(this.state.tree, true); else this.makeGhostTree();
     });
     this.clock = new THREE.Clock(); this.t = 0;
     this.setupMusic();
@@ -338,6 +340,7 @@ class Game {
   }
 
   placeTree(t, silent) {
+    this.removeGhostTree();
     if (this.plazaTree) { this.scene.remove(this.plazaTree); disposeTree(this.plazaTree); }
     const tree = buildTree(t.inv, t.style, t.seed || 1, t.leaf ?? 1, t.color || 'green');
     const s = 1.45; tree.scale.setScalar(s);
@@ -349,6 +352,82 @@ class Game {
     if (!this.treeLight) { this.treeLight = new THREE.PointLight(0xffc070, 0, 22, 1.4); this.scene.add(this.treeLight); }
     this.treeLight.position.copy(this.world.plazaTree).add(new THREE.Vector3(0, tree.userData.height * s * 0.5, 3));
     if (!silent) this.items.burst(this.world.plazaTree.x, this.world.plazaTree.y + 4, this.world.plazaTree.z, 60);
+  }
+
+  // ---------- the tree's empty spot ----------
+  // before the first tree is made, a see-through outline of a tree stands on the plaza's plinth
+  // under a floating sign, so the goal is there to see from the start
+  makeGhostTree() {
+    const g = new THREE.Group(), p = this.world.plazaTree;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.22, depthWrite: false });
+    const edge = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+    for (const [r, h, y] of [[2.6, 3.0, 1.9], [2.0, 2.6, 3.7], [1.3, 2.2, 5.3]]) {
+      const c = new THREE.ConeGeometry(r, h, 10, 1, true); c.translate(0, y, 0);
+      g.add(new THREE.Mesh(c, mat), new THREE.LineSegments(new THREE.EdgesGeometry(c, 20), edge));
+    }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8 })); star.position.y = 6.75; g.add(star);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = 'rgba(20,40,32,.82)'; x.beginPath(); x.roundRect(6, 14, 500, 100, 50); x.fill();
+    x.fillStyle = '#fff'; x.font = '44px Jua, "Apple SD Gothic Neo", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🎄 여기에 내 트리를 세워요', 256, 66);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); sign.scale.set(6.4, 1.6, 1); sign.position.y = 8.4; g.add(sign);
+    document.fonts?.ready.then(() => { x.clearRect(0, 0, 512, 128); x.fillStyle = 'rgba(20,40,32,.82)'; x.beginPath(); x.roundRect(6, 14, 500, 100, 50); x.fill(); x.fillStyle = '#fff'; x.fillText('🎄 여기에 내 트리를 세워요', 256, 66); tex.needsUpdate = true; });
+    g.position.copy(p); g.userData = { star, sign };
+    this.scene.add(g); this.ghostTree = g;
+  }
+  removeGhostTree() {
+    const g = this.ghostTree; if (!g) return;
+    this.scene.remove(g); g.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    this.ghostTree = null;
+  }
+
+  // ---------- first-visit guide ----------
+  // three short steps for someone new: how to walk, touching a bubble (an arrow points at the
+  // nearest one), and what the bubbles are for. Shown once; 건너뛰기 ends it at any point.
+  startCoach() {
+    let done = false; try { done = localStorage.getItem('snowtown:coach') === '1'; } catch {}
+    const inv = Object.values(this.state.inv).reduce((a, b) => a + b, 0);
+    if (done || inv > 0 || this.state.coins > 0 || this.state.tree) return;
+    const touch = document.body.classList.contains('touch');
+    this.coach = { step: 'move', from: this.player.pos.clone(), touch };
+    $('#coachSkip').onclick = () => this.endCoach();
+    this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'WASD 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
+    $('#joyGhost').hidden = !touch;
+  }
+  coachShow(text) { const c = $('#coach'); $('#coachT').textContent = text; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  coachNext() {
+    const C = this.coach; if (!C) return;
+    if (C.step === 'move') {
+      C.step = 'bubble'; $('#joyGhost').hidden = true;
+      this.coachShow('노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요');
+      const a = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+      a.rotation.x = Math.PI; this.scene.add(a); C.arrow = a;
+    } else if (C.step === 'bubble') {
+      C.step = 'goal'; this.coachArrowOff();
+      this.coachShow('좋아요! 📦 에서 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요');
+      C.timer = setTimeout(() => this.endCoach(), 7000);
+    }
+  }
+  coachArrowOff() { const a = this.coach?.arrow; if (a) { this.scene.remove(a); a.geometry.dispose(); a.material.dispose(); this.coach.arrow = null; } }
+  endCoach() {
+    if (!this.coach) return;
+    clearTimeout(this.coach.timer); this.coachArrowOff();
+    $('#coach').hidden = true; $('#joyGhost').hidden = true; this.coach = null;
+    try { localStorage.setItem('snowtown:coach', '1'); } catch {}
+  }
+  coachTick(t) {
+    const C = this.coach; if (!C) return;
+    const pl = this.player;
+    if (C.step === 'move' && Math.hypot(pl.pos.x - C.from.x, pl.pos.z - C.from.z) > 3.5) this.coachNext();
+    if (C.step === 'bubble' && C.arrow) {
+      if (!C.target?.on || t - (C.pickT || 0) > 1) { // the nearest bubble still waiting, looked up again every second
+        C.pickT = t; let best = null, bd = 1e9;
+        for (const m of this.items.mats) if (m.on) { const d = Math.hypot(m.x - pl.pos.x, m.z - pl.pos.z); if (d < bd) { bd = d; best = m; } }
+        C.target = best;
+      }
+      const m = C.target; C.arrow.visible = !!m && !this.photo;
+      if (m) C.arrow.position.set(m.x, m.y + 2.8 + Math.sin(t * 4) * 0.3, m.z); C.arrow.rotation.y = t * 2;
+    }
   }
 
   goToPlaza() {
@@ -722,7 +801,11 @@ class Game {
     this.items.update(dt, t, col, rad, (m) => {
       this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
       this.ui.updateHud(); this.ui.invPop(m.id);
+      if (this.coach?.step === 'bubble') this.coachNext();
     }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
+
+    this.coachTick(t);
+    if (this.ghostTree) { const u = this.ghostTree.userData; u.star.rotation.y = t * 1.2; u.sign.position.y = 8.4 + Math.sin(t * 1.6) * 0.15; }
 
     // snowman making: the held snowball rolls along in front (growing only over snow)
     { const sn = this.snow, free = !pl.vehicle && !pl.bench, lp = this._snowP || (this._snowP = pl.pos.clone());
@@ -750,6 +833,11 @@ class Game {
       sn.tick(dt);
       const show = free && (sn.holding || sn.near(pl.pos)); const b = $('#bSnow');
       if (b.hidden === show) b.hidden = !show;
+      // the first time the snowball button shows up, say what it does (once ever)
+      if (show && !sn.holding && !this._snowHinted && !this.photo) { this._snowHinted = true; let seen = false; try { seen = localStorage.getItem('snowtown:snowhint') === '1'; } catch {}
+        if (!seen) { try { localStorage.setItem('snowtown:snowhint', '1'); } catch {}
+          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 5000);
+          b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 4200); } }
       b.classList.toggle('on', sn.holding); }
 
     // sky / world
@@ -1003,10 +1091,13 @@ if (!IS_MOBILE) {
 function boot() {
 const game = new Game();
 window.__game = game; game.music = music;
-game.init((m) => ($('#load').textContent = m)).then(() => {
+const goBtn = $('#go');
+const loadPct = (pct) => { goBtn.classList.toggle('slow', pct === 5); goBtn.style.setProperty('--p', pct / 100); };
+loadPct(2);
+game.init((m, pct) => { $('#load').textContent = m; loadPct(pct); }).then(() => {
   $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
-  const go = $('#go'); go.disabled = false; go.textContent = '모험 시작';
-  go.onclick = () => { initAudio(); game.startMusic(); $('#start').remove(); game.canvas.focus(); };
+  const go = goBtn; go.classList.remove('slow'); go.style.removeProperty('--p'); go.disabled = false; go.textContent = '모험 시작';
+  go.onclick = () => { initAudio(); game.startMusic(); $('#start').remove(); game.canvas.focus(); game.startCoach(); };
   game.loop();
 }).catch((e) => { console.error(e); $('#load').textContent = '시작하지 못했어요: ' + e.message; });
 }
