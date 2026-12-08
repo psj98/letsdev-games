@@ -85,7 +85,7 @@ class Game {
       // countryside (3 of 10); land ones on a random stretch of road, the sleighs on open snow. No boats.
       const used = [{ x: this.player.pos.x, z: this.player.pos.z }];
       const far = (x, z, g) => used.every(o => Math.hypot(o.x - x, o.z - z) > g);
-      const ids = W.roadSamples.map(r => r.id);
+      const ids = W.roadSamples.filter(r => !r.path).map(r => r.id);
       const zoneOk = (x, z, zone) => zone === 'in' ? Math.hypot(x, z) < VILLAGE_R - 2 : Math.hypot(x, z) > VILLAGE_R + 4;
       const onRoad = (type, zone) => {
         for (let k = 0; k < 800; k++) {
@@ -843,7 +843,7 @@ class Game {
     g.lineJoin = g.lineCap = 'round';
     for (const [w, c] of [[7.6, '#8e939a'], [6.4, '#a9adb3']]) {
       g.strokeStyle = c; g.lineWidth = w;
-      for (const r of W.roadSamples) { g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); if (r.closed) g.closePath(); g.stroke(); }
+      for (const r of W.roadSamples) { g.lineWidth = r.path ? w * r.path / 3.5 : w; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); if (r.closed) g.closePath(); g.stroke(); }
     }
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.7; g.lineCap = 'butt';
     for (const [ax, az, bx, bz] of W.fence || []) { g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke(); }

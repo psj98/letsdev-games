@@ -64,7 +64,7 @@ const gatePt = (k, a, extra = 2.4) => { const r = skateR(k, a) + extra; return [
 // roads stop a few metres short of the fence (their rounded end never pokes into the lake)
 const NE_IN = gatePt(SKATES[1], -2.55, 7), NE_OUT = gatePt(SKATES[1], 1.34, 7);
 const NE_IN2 = gatePt(SKATES[1], -2.55, 14), NE_OUT2 = gatePt(SKATES[1], 1.34, 14);
-const NE_SW = gatePt(SKATES[1], 2.42, 7); // a third gate, facing the village
+const NE_SW = gatePt(SKATES[1], 2.42, 1.2); // a third gate, facing the village
 
 // how far up the outer mountain wall (x,z) is: 0 on the playable ground, rising toward 1 at the
 // ridge. The character and the vehicles stop at its foot, so nobody climbs out of the map.
@@ -148,8 +148,8 @@ export const ROADS = [
   // the west street bends south past the snowfield and runs on round the south-west to the coast road
   { id: 'sw', pts: [[-70, 9], [-76.5, 12.6], [-80.6, 20.5], [-81.4, 33], [-79, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['west', 'coast'] },
   { id: 'swloop', pts: [[-57, 93], [-47, 83], [-32, 79], [-18, 79], [-8, 88], [-6, 99]], amp: 1, raw: true, snap: ['sw', 'sw'] },
-  // (last, so the roads before it keep their wiggles) a short lane from the village's loop road straight out to the north-east rink's third gate
-  { id: 'nelink', pts: [[40, -40], [(40 + NE_SW[0]) / 2, (-40 + NE_SW[1]) / 2], NE_SW], amp: 0, raw: true, snap: ['loop', null] },
+  // (last, so the roads before it keep their wiggles) a narrow, lightly snowed footpath from the village's loop road straight out to the north-east rink's third gate
+  { id: 'nelink', pts: [[40, -40], [(40 + NE_SW[0]) / 2, (-40 + NE_SW[1]) / 2], NE_SW], amp: 0, raw: true, snap: ['loop', null], path: 1.6 },
 ];
 // roads stop before the mountains
 for (const r of ROADS) if (!r.raw) r.pts = r.pts.map(warpPt).filter(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) < BOUND - 13);
@@ -244,8 +244,12 @@ export class World {
       const at = (i) => r.closed ? hs[(i % n + n) % n] : hs[clamp(i, 0, n - 1)];
       const sm = hs.map((_, i) => { let s = 0; for (let k = -8; k <= 8; k++) s += at(i + k); return Math.max(0.7, s / 17); });
       pts.forEach((p, i) => { if (Math.hypot(p.x, p.z) < 30) sm[i] = CITY_Y; });
-      const road = { id: r.id, pts, h: sm, closed: !!r.closed, village: !!r.village };
+      // a footpath (path: its half width) counts as that much further away, so everything
+      // measured against the road width treats it as a narrower road
+      const off = r.path ? ROAD_W / 2 - r.path : 0;
+      const road = { id: r.id, pts, h: sm, closed: !!r.closed, village: !!r.village, path: r.path || 0 };
       this.roadSamples.push(road);
+      if (off) pts.forEach(p => { p.off = off; });
       pts.forEach((p) => { const k = Math.floor(p.x / 10) * 1000 + Math.floor(p.z / 10); let a = this.roadGrid.get(k); if (!a) this.roadGrid.set(k, a = []); a.push(p); });
       const rad = ROAD_W / 2 + 5;
       pts.forEach((p, k) => {
@@ -253,7 +257,7 @@ export class World {
         const j0 = Math.floor((p.z - rad + SIZE / 2) / RES), j1 = Math.ceil((p.z + rad + SIZE / 2) / RES);
         for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
           const x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES;
-          const d = Math.hypot(x - p.x, z - p.z), idx = j * W + i;
+          const d = Math.hypot(x - p.x, z - p.z) + off, idx = j * W + i;
           if (d < bestD[idx]) { bestD[idx] = d; bestH[idx] = sm[k]; }
           // blend the heights of every road nearby, so where two roads meet the ground has no step
           const wt = Math.exp(-d * 0.9); sumW[idx] += wt; sumH[idx] += wt * sm[k];
@@ -346,7 +350,7 @@ export class World {
     const gx = Math.floor(x / 10), gz = Math.floor(z / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gz - 1; b <= gz + 1; b++) {
       const l = this.roadGrid.get(a * 1000 + b); if (!l) continue;
-      for (const p of l) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; }
+      for (const p of l) { let d = (p.x - x) ** 2 + (p.z - z) ** 2; if (p.off) d = (Math.sqrt(d) + p.off) ** 2; if (d < best) best = d; }
     }
     return Math.sqrt(best);
   }
@@ -458,15 +462,28 @@ export class World {
     // roads are drawn after the ground and do not write depth, so where two roads overlap
     // at a junction they never flicker against each other
     const rmat = lampify(new THREE.MeshStandardMaterial({ map: rtex, roughness: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    // footpaths: trodden grey with a light dusting of snow, their edges fading into the snow
+    const ptex = canvasTex(128, 256, (g, w, h) => {
+      g.fillStyle = '#b7bcc4'; g.fillRect(0, 0, w, h);
+      const r = mulberry32(8);
+      g.filter = 'blur(3px)';
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(250,252,255,${0.2 + r() * 0.3})`; g.beginPath(); g.ellipse(r() * w, r() * h, 4 + r() * 12, 3 + r() * 7, r() * 3, 0, 7); g.fill(); }
+      g.filter = 'none';
+      for (let i = 0; i < 500; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * w, r() * h, 2, 2); }
+      const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(244,247,251,1)'); e.addColorStop(0.22, 'rgba(244,247,251,0.25)'); e.addColorStop(0.5, 'rgba(244,247,251,0)'); e.addColorStop(0.78, 'rgba(244,247,251,0.25)'); e.addColorStop(1, 'rgba(244,247,251,1)');
+      g.fillStyle = e; g.fillRect(0, 0, w, h);
+    });
+    ptex.wrapT = THREE.RepeatWrapping;
+    const pmat = lampify(new THREE.MeshStandardMaterial({ map: ptex, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     this.roadSamples.forEach((road, ri) => {
-      const { pts, closed } = road; const n = pts.length;
+      const { pts, closed } = road; const n = pts.length, HW = road.path || ROAD_W / 2, mat = road.path ? pmat : rmat;
       const posA = [], uvA = [], idx = []; let dist = 0;
       const get = (i) => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
       const cnt = closed ? n + 1 : n;
       for (let i = 0; i < cnt; i++) {
         const p = get(i), q = get(i + 3), o = get(i - 3); // a wide window keeps the edges from folding on bends
         const dx = q.x - o.x, dz = q.z - o.z, L = Math.hypot(dx, dz) || 1;
-        const px = -dz / L * ROAD_W / 2, pz = dx / L * ROAD_W / 2;
+        const px = -dz / L * HW, pz = dx / L * HW;
         if (i) dist += p.distanceTo(get(i - 1));
         // five vertices across so the surface follows the ground instead of letting it poke through
         for (let c = 0; c < ACROSS; c++) {
@@ -489,9 +506,9 @@ export class World {
       g.setAttribute('position', new THREE.Float32BufferAttribute(posA, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
       g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, rmat); m.receiveShadow = true; m.renderOrder = 1; this.scene.add(m);
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = road.path ? 0.9 : 1; this.scene.add(m); // a path tucks under the road it leaves
       // round ends, so a road that stops at another one meets it without square notches
-      if (!closed) for (const e of [pts[0], pts[n - 1]]) {
+      if (!closed && !road.path) for (const e of [pts[0], pts[n - 1]]) {
         const cg = new THREE.CircleGeometry(ROAD_W / 2, 20); cg.rotateX(-Math.PI / 2);
         const pa = cg.attributes.position;
         for (let v = 0; v < pa.count; v++) { const x = pa.getX(v) + e.x, z = pa.getZ(v) + e.z; pa.setXYZ(v, x, this.sampleGrid(x, z, this.roadB) + ROAD_LIFT, z); }
@@ -1373,6 +1390,7 @@ export class World {
   // ---------------- street lamps -----------------
   buildLamps() {
     for (const road of this.roadSamples) {
+      if (road.path) continue;
       let acc = 0, flip = 1;
       road.pts.forEach((p, i) => {
         if (i === 0) return;
