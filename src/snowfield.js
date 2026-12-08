@@ -57,7 +57,7 @@ export class SnowField {
       const y = top.y + top.r * SINK + r * SINK;
       const m = this.held.mesh; m.position.set(pile.x, y, pile.z);
       pile.balls.push({ r, mesh: m, y }); this.held = null;
-      if (pile.balls.length >= 3) { this.finish(pile, pl); return { msg: `눈사람 완성! 코인 +${REWARD}`, done: true, coins: REWARD }; }
+      if (pile.balls.length >= 3) { this.finish(pile, Math.atan2(pl.pos.x - pile.x, pl.pos.z - pile.z)); return { msg: `눈사람 완성! 코인 +${REWARD}`, done: true, coins: REWARD }; }
       return { msg: '하나 더 올리면 눈사람이 돼요!' };
     }
     if (r < 0.4) return { msg: '조금 더 굴려서 크게 만들어 보세요', no: true };
@@ -75,10 +75,10 @@ export class SnowField {
   // dropped without being set down (left the field, got into a vehicle, ...)
   breakHeld() { if (!this.held) return false; this.scene.remove(this.held.mesh); this.held = null; return true; }
 
-  // face, coal buttons, twig arms, a scarf and a hat, turned toward the player
-  finish(pile, pl) {
-    pile.done = true; this.made++;
-    const [b0, b1, b2] = pile.balls, P = [], k = this.made;
+  // face, coal buttons, twig arms, a scarf and a hat, turned to face rot (toward the player)
+  finish(pile, rot, k = ++this.made) {
+    pile.done = true; pile.k = k; pile.rot = rot;
+    const [b0, b1, b2] = pile.balls, P = [];
     const hr = b2.r, hy = b2.y, my = b1.y, mr = b1.r;
     P.push(part(cone(hr * 0.16, hr * 0.9, 8), 0xff8a2a, T(0, hy, hr + hr * 0.4, Math.PI / 2, 0, 0)));
     for (const sx of [-1, 1]) P.push(part(sph(hr * 0.1, 6, 4), 0x222222, T(sx * hr * 0.33, hy + hr * 0.28, hr * 0.88)));
@@ -97,7 +97,7 @@ export class SnowField {
     else if (hat === 1) { P.push(part(cone(hr * 0.8, hr * 1.5, 14), 0xd8322f, T(0, top + hr * 0.6, 0, -0.2, 0, 0.12)), part(cyl(hr * 0.85, hr * 0.85, hr * 0.25, 14), 0xffffff, T(0, top, 0)), part(sph(hr * 0.2, 8, 6), 0xffffff, T(hr * 0.2, top + hr * 1.3, -hr * 0.3))); }
     else { P.push(part(new THREE.SphereGeometry(hr * 0.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, top - hr * 0.3, 0)), part(cyl(hr * 1.0, hr * 1.0, hr * 0.22, 14), 0xffffff, T(0, top - hr * 0.28, 0)), part(sph(hr * 0.26, 8, 6), 0xffffff, T(0, top + hr * 0.62, 0))); }
     const deco = new THREE.Mesh(merge(P), this.decoMat); deco.castShadow = true;
-    deco.position.set(pile.x, 0, pile.z); deco.rotation.y = Math.atan2(pl.pos.x - pile.x, pl.pos.z - pile.z);
+    deco.position.set(pile.x, 0, pile.z); deco.rotation.y = rot;
     this.scene.add(deco); pile.deco = deco;
   }
 
@@ -110,6 +110,26 @@ export class SnowField {
       h.mesh.rotateOnWorldAxis(ax, dist / r1);
     }
     const s = this.heldSpot(pl); h.mesh.position.set(s.x, s.y, s.z);
+  }
+
+  // what is kept between visits: every ball set down, and the finished snowmen
+  saveState() { return this.piles.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: p.balls.map(b => +b.r.toFixed(3)), k: p.done ? p.k : 0, rot: p.done ? +p.rot.toFixed(2) : 0 })); }
+  loadState(list) {
+    if (!Array.isArray(list)) return;
+    for (const o of list.slice(-MAX_PILES)) {
+      if (!o || !Array.isArray(o.r) || !o.r.length || !inField(o.x, o.z, 1)) continue;
+      const pile = { x: o.x, z: o.z, balls: [], done: false };
+      let y = this.world.groundAt(o.x, o.z), prev = null;
+      for (const r0 of o.r.slice(0, 3)) {
+        const r = Math.min(RMAX, Math.max(R0, +r0 || R0));
+        y = prev ? prev.y + prev.r * SINK + r * SINK : y + r * SINK;
+        const m = this.ballMesh(r); m.position.set(o.x, y, o.z); m.rotation.set(o.x * 3.1, o.z * 1.7, 0);
+        prev = { r, mesh: m, y }; pile.balls.push(prev);
+      }
+      pile.col = this.world.addCircle(o.x, o.z, pile.balls[0].r * 0.9);
+      this.piles.push(pile);
+      if (pile.balls.length >= 3) { this.made = Math.max(this.made, o.k || 0); this.finish(pile, +o.rot || 0, o.k || ++this.made); }
+    }
   }
 
   get holding() { return !!this.held; }

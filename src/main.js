@@ -75,7 +75,7 @@ class Game {
     const step = async (msg, fn) => { progress(msg); await new Promise(r => setTimeout(r, 30)); fn(); };
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
-    await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); });
+    await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); this.snow.loadState(this.saved.snow); });
     await step('탈것을 주차하는 중…', () => {
       const W = this.world;
       this.player = new Player(this.scene, this.state.look);
@@ -206,14 +206,14 @@ class Game {
   snowAction() {
     const pl = this.player, r = this.snow.action(pl);
     if (!r) return;
-    if (r.coins) { this.state.coins += r.coins; this.ui.updateHud(); sfx.fanfare(); }
+    if (r.coins) { this.state.coins += r.coins; this.ui.updateHud(); sfx.fanfare(); this.save(); }
     else if (r.no) sfx.no(); else sfx.pick();
     this.ui.toast(r.msg);
   }
   save() {
     if (!this.player) return;
     const p = this.player.pos, s = this.state;
-    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
+    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
   }
 
   // ---------- look / day / wave ----------
