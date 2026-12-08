@@ -1,15 +1,14 @@
-// Snowman making on the snowfield (where the old lake was): press ⛄ to start a snowball, walk
-// across the field and it rolls along in front of you, growing as it goes; press again to set it
+// Snowman making anywhere there is snow: press ⛄ to start a snowball, walk across the snow and
+// it rolls along in front of you, growing as it goes (not over roads or the plaza); press again to set it
 // down. Set a smaller ball onto a bigger one to stack it; three balls make a snowman, which gets a
 // face, arms and a hat of its own and pays a coin reward.
 import * as THREE from 'three';
-import { inField } from './world.js';
 import { part, merge, T, box, cyl, sph, cone } from './geo.js';
 import { lampify } from './lamplight.js';
 
 const R0 = 0.22, RMAX = 1.05, GROW = 0.03; // starting radius, largest, metres of radius per metre rolled
 const SINK = 0.85;                          // how far each ball settles into the one below (x its radius)
-const MAX_PILES = 10, REWARD = 20;
+const MAX_PILES = 16, REWARD = 20;
 
 export class SnowField {
   constructor(scene, world) {
@@ -27,7 +26,8 @@ export class SnowField {
     this.made = 0;
   }
 
-  near(p) { return inField(p.x, p.z, 2); }
+  // snowy ground: not a road, the plaza, the ice, or under a house
+  near(p) { return this.world.isSnow(p.x, p.z); }
 
   ballMesh(r) { const m = new THREE.Mesh(this.geo, this.mat); m.scale.setScalar(r); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m; }
 
@@ -47,7 +47,7 @@ export class SnowField {
       if (!this.near(pl.pos)) return null;
       this.held = { r: R0, mesh: this.ballMesh(R0) };
       this.place(pl, 0);
-      return { msg: '눈밭을 걸으면 눈덩이가 커져요. ⛄를 다시 누르면 내려놓아요' };
+      return { msg: '눈 위를 걸으면 눈덩이가 커져요. ⛄를 다시 누르면 내려놓아요' };
     }
     const s = this.heldSpot(pl), r = this.held.r;
     const pile = this.pileAt(s.x, s.z, r);
@@ -61,6 +61,7 @@ export class SnowField {
       return { msg: '하나 더 올리면 눈사람이 돼요!' };
     }
     if (r < 0.4) return { msg: '조금 더 굴려서 크게 만들어 보세요', no: true };
+    if (!this.world.isSnow(s.x, s.z)) return { msg: '눈 위에만 내려놓을 수 있어요', no: true };
     if (this.world.blocked(s.x, s.z, r * 0.9)) return { msg: '여기엔 내려놓을 수 없어요', no: true };
     const m = this.held.mesh; m.position.set(s.x, s.y, s.z);
     const col = this.world.addCircle(s.x, s.z, r * 0.9);
@@ -104,7 +105,7 @@ export class SnowField {
   // keep the held ball in front of the character, rolling and growing with every metre walked
   place(pl, dist) {
     const h = this.held; if (!h) return;
-    if (dist > 0 && inField(pl.pos.x, pl.pos.z)) {
+    if (dist > 0 && this.near(pl.pos)) {
       const r1 = Math.min(RMAX, h.r + dist * GROW); h.r = r1; h.mesh.scale.setScalar(r1);
       const ax = new THREE.Vector3(Math.cos(pl.heading), 0, -Math.sin(pl.heading));
       h.mesh.rotateOnWorldAxis(ax, dist / r1);
@@ -117,7 +118,7 @@ export class SnowField {
   loadState(list) {
     if (!Array.isArray(list)) return;
     for (const o of list.slice(-MAX_PILES)) {
-      if (!o || !Array.isArray(o.r) || !o.r.length || !inField(o.x, o.z, 1)) continue;
+      if (!o || !Array.isArray(o.r) || !o.r.length) continue;
       const pile = { x: o.x, z: o.z, balls: [], done: false };
       let y = this.world.groundAt(o.x, o.z), prev = null;
       for (const r0 of o.r.slice(0, 3)) {

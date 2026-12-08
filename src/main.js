@@ -27,7 +27,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
 // landmarks: a white disc with a coloured rim and a picture in it
-const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'], snowman: ['⛄', '#5aa0d8'] };
+const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
 function mapMark(g, kind, x, y, r) {
   g.lineWidth = Math.max(1.5, r * 0.22); g.strokeStyle = '#fff';
   if (LANDMARKS[kind]) {
@@ -36,7 +36,8 @@ function mapMark(g, kind, x, y, r) {
     g.font = `${Math.round(R * 1.25)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pic, x, y + R * 0.08); return;
   }
   if (kind === 'car') {
-    const s = r * 0.86; g.fillStyle = '#12a594'; g.beginPath(); g.roundRect ? g.roundRect(x - s, y - s, s * 2, s * 2, r * 0.3) : g.rect(x - s, y - s, s * 2, s * 2); g.fill(); g.stroke(); return;
+    // the same size on the map as a material or coin dot
+    const s = r * 0.66; g.lineWidth = Math.max(1.2, r * 0.72 * 0.22); g.fillStyle = '#12a594'; g.beginPath(); g.roundRect ? g.roundRect(x - s, y - s, s * 2, s * 2, r * 0.3) : g.rect(x - s, y - s, s * 2, s * 2); g.fill(); g.stroke(); return;
   }
   if (kind === 'tree') {
     g.fillStyle = '#1f5e45'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r * 1.1, a = i / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke(); return;
@@ -709,12 +710,12 @@ class Game {
       this.ui.toast(`${MATERIALS[m.id].name} +1`, this.ui.icon(m.id)); this.ui.updateHud();
     }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
 
-    // snowman making: the held snowball rolls along in front, and breaks if taken off the field
+    // snowman making: the held snowball rolls along in front (growing only over snow)
     { const sn = this.snow, free = !pl.vehicle && !pl.bench, lp = this._snowP || (this._snowP = pl.pos.clone());
       const d = Math.hypot(pl.pos.x - lp.x, pl.pos.z - lp.z); lp.copy(pl.pos);
-      if (sn.holding && (!free || !sn.near(pl.pos))) { const s = sn.heldSpot(pl); sn.breakHeld(); this.puff(s.x, s.y, s.z, 1.6); this.ui.toast(free ? '눈밭을 벗어나서 눈덩이가 부서졌어요' : '눈덩이를 내려놓았어요'); }
+      if (sn.holding && !free) { const s = sn.heldSpot(pl); sn.breakHeld(); this.puff(s.x, s.y, s.z, 1.6); this.ui.toast('눈덩이를 두고 왔어요'); }
       else if (sn.holding) sn.place(pl, d < 2 ? d : 0);
-      const show = free && sn.near(pl.pos); const b = $('#bSnow');
+      const show = free && (sn.holding || sn.near(pl.pos)); const b = $('#bSnow');
       if (b.hidden === show) b.hidden = !show;
       b.classList.toggle('on', sn.holding); }
 
@@ -827,7 +828,7 @@ class Game {
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
     const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']],
-      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어'], ['snowman', '눈사람 만들기']]];
+      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
     const box = $('#mapLegend');
     for (const row of rows) {
       const r = document.createElement('div'); r.className = 'lgRow';
@@ -895,16 +896,15 @@ class Game {
     // gifts are gone once opened, vehicles while someone rides them
     const MR = big ? 11 * Math.pow(this.mapZoom, 0.35) : 9.5, rim = NV / 2 - MR;
     const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; mapMark(g, kind, qx, qy, MR); };
-    // landmarks first, so the things to pick up are drawn over them
-    if (W.santa) mark('santa', W.santa.x, W.santa.z);
-    if (W.fire) mark('fire', W.fire.x, W.fire.z);
-    for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
-    if (W.shopPos) mark('shop', W.shopPos.x, W.shopPos.z);
-    mark('snowman', FIELD.x, FIELD.z);
     for (const m of this.items.mats) if (m.on) mark('mat', m.x, m.z);
     for (const m of this.items.coins) if (m.on) mark('coin', m.x, m.z);
     for (const v of this.vehicles) if (!v.driver) mark('car', v.center.x, v.center.z);
     for (const b of this.gifts.list) if (!b.found) mark('gift', b.x, b.z);
+    // landmarks last, on top, so nothing to pick up ever hides them
+    if (W.santa) mark('santa', W.santa.x, W.santa.z);
+    if (W.fire) mark('fire', W.fire.x, W.fire.z);
+    for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
+    if (W.shopPos) mark('shop', W.shopPos.x, W.shopPos.z);
     mark('tree', W.plazaTree.x, W.plazaTree.z);
     // player arrow
     const [ax, ay] = P(focus.x, focus.z);

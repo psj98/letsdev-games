@@ -563,8 +563,10 @@ export class World {
   }
   // near a landmark drawn as a big icon on the map (Santa, the campfire, the rinks' trees, the shop),
   // where nothing to pick up is put, so the icon is never hidden under it
+  // (Santa's statue by the plaza gets a wider margin: on the small map its icon covers more ground)
   nearLandmark(x, z, r = 10) {
-    const L = [this.santa, this.fire, this.shopPos, ...(this.rinkTrees || [])];
+    if (this.santa && Math.hypot(x - this.santa.x, z - this.santa.z) < 15) return true;
+    const L = [this.fire, this.shopPos, ...(this.rinkTrees || [])];
     return L.some(o => o && Math.hypot(x - o.x, z - o.z) < r);
   }
   isReserved(x, z, pad = 0) { return inField(x, z, 3 + pad) || this.reserved.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad); }

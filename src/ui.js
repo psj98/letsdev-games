@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild } from './data.js';
+import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree } from './data.js';
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
@@ -247,7 +247,7 @@ export class UI {
     this.shownStyles = pick.slice(1).map(s => s.id);
     if (!pick.some(s => s.id === this.style)) this.style = DEFAULT_STYLE;
     const list = $('#styleList'); list.innerHTML = '';
-    const inv = canBuild(this.g.state.inv) ? this.g.state.inv : this.demoInv();
+    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
     pick.forEach(s => {
       const b = document.createElement('button'); b.className = 'style' + (s.id === this.style ? ' sel' : ''); b.dataset.id = s.id;
       const t = buildTree(inv, s.id, this.seed, this.leafF(), this.color || 'green');
@@ -282,7 +282,7 @@ export class UI {
     paint();
   }
   refreshStyleThumbs() {
-    const inv = canBuild(this.g.state.inv) ? this.g.state.inv : this.demoInv();
+    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
     $('#styleList').querySelectorAll('.style').forEach(b => {
       const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
       const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
@@ -293,7 +293,7 @@ export class UI {
   }
   demoInv() { return { pine: 9, twig: 4, rod: 2, ball: 3, bell: 1, cone: 2, star: 1, lights: 1, candy: 1, teddy: 1, sock: 1 }; }
   previewTree() {
-    const inv = canBuild(this.g.state.inv) ? this.g.state.inv : this.demoInv();
+    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
     this.studio.setTree(buildTree(inv, this.style, this.seed, this.leafF(), this.color || 'green'));
     this.studio.render(0);
   }
@@ -302,12 +302,12 @@ export class UI {
     $('#invList').innerHTML = Object.entries(CATS).map(([c, d]) => {
       const n = catCount(inv, c);
       const chips = Object.entries(MATERIALS).filter(([id, m]) => m.cat === c && (!m.hidden || inv[id])).map(([id, m]) => `<span class="chip${inv[id] ? '' : ' zero'}"><img src="${this.icon(id)}" alt="">${esc(m.name)} ${inv[id] || 0}</span>`).join('');
-      return `<div class="cat${n >= d.need ? ' ok' : ''}"><div class="ch"><h3 style="margin:0">${d.name} ${n}개</h3><span>${n >= d.need ? '충분해요' : `최소 ${d.need}개`}</span></div><div class="chips">${chips}</div></div>`;
+      return `<div class="cat${n >= d.need ? ' ok' : ''}"><div class="ch"><h3 style="margin:0">${d.name} ${n}개</h3><span>${n >= d.need ? '충분해요' : `필요 ${d.need}개`}</span></div><div class="chips">${chips}</div></div>`;
     }).join('');
   }
   build() {
     const inv = this.g.state.inv; if (!canBuild(inv)) return;
-    const used = { ...inv };
+    const used = pickForTree(inv); // only what the tree needs; the rest stays in the bag
     const name = $('#treeName').value.trim() || '나의 크리스마스 트리';
     const counts = { trunk: catCount(used, 'trunk'), branch: catCount(used, 'branch'), deco: catCount(used, 'deco') };
     const seed = this.seed; // exactly the arrangement shown in the preview
@@ -321,7 +321,7 @@ export class UI {
     this.photoCanvas = composePhoto(shot, { ...this.photoMeta, nick: $('#nick').value.trim() });
     this.treeShot = shot;
     this.g.placeTree({ inv: used, style: this.style, seed, name, leaf, color, wish });
-    for (const k in inv) inv[k] = 0;
+    for (const k in used) inv[k] = Math.max(0, (inv[k] || 0) - used[k]);
     this.g.save(); this.updateHud();
     sfx.fanfare();
     // local album

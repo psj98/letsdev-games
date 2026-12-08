@@ -42,7 +42,7 @@ export const HIDDEN_DECOS = ['heart', 'icicle', 'ginger', 'angel', 'nutcracker',
 
 export const CATS = {
   branch: { name: '가지', need: 10, hint: '솔가지·나뭇가지·막대·철사' },
-  deco:   { name: '장식', need: 6,  hint: '오너먼트·종·리본·전구…' },
+  deco:   { name: '장식', need: 10, hint: '오너먼트·종·리본·전구…' },
 };
 
 export const SHOP = [
@@ -264,6 +264,20 @@ export function emptyInventory() {
 
 export function catCount(inv, cat) {
   let n = 0; for (const [k, v] of Object.entries(inv)) if (MATERIALS[k]?.cat === cat) n += v; return n;
+}
+
+// the materials a tree takes: exactly what each category needs, no more. Taken round the kinds
+// in turn (gift-box decorations first, then the kinds there are most of), so the tree gets a mix
+// and the rest stays in the bag for the next one.
+export function pickForTree(inv) {
+  const used = {};
+  for (const [c, d] of Object.entries(CATS)) {
+    const ids = Object.keys(MATERIALS).filter(k => MATERIALS[k].cat === c && (inv[k] || 0) > 0)
+      .sort((a, b) => (HIDDEN_DECOS.includes(b) - HIDDEN_DECOS.includes(a)) || (inv[b] - inv[a]) || (a < b ? -1 : 1));
+    let left = d.need;
+    while (left > 0 && ids.some(k => (used[k] || 0) < inv[k])) for (const k of ids) { if (left <= 0) break; if ((used[k] || 0) < inv[k]) { used[k] = (used[k] || 0) + 1; left--; } }
+  }
+  return used;
 }
 
 export function canBuild(inv) {
