@@ -130,7 +130,7 @@ export const ROADS = [
   { id: 'south', pts: [[0, 26], [7, 40], [-3, 55], [4, 70], [3, 84], [3, 96]], amp: 0, village: true },
   // the north street runs straight up and meets the outer road (a T junction)
   { id: 'north', pts: [[0, -26], [-6, -40], [1, -54], [-3, -68], [3, -80], [8, -92]], amp: 0, village: true, raw: true, snap: [null, 'nring'] },
-  { id: 'west', pts: [[-26, 0], [-40, 7], [-54, -2], [-70, 9], [-86, 14]], amp: 0, village: true },
+  { id: 'west', pts: [[-26, 0], [-40, 7], [-54, -2], [-70, 9]], amp: 0, village: true },
   { id: 'east', pts: [[26, 0], [40, -5], [56, -2], [70, -6], [86, -11]], amp: 0, village: true, raw: true },
   // the rest are laid out directly in map metres (raw) and their ends are snapped onto the
   // road they join, so no road pokes out past another or stops just short of it
@@ -145,7 +145,7 @@ export const ROADS = [
   { id: 'nring', pts: [[-41, -81], [-27, -84], [-11, -96], [19, -98], [33, -96], NE_IN2, NE_IN], amp: 2, raw: true, snap: ['forest', null] },
   { id: 'nring2', pts: [NE_OUT, NE_OUT2, [87, -22], [94, -12]], amp: 0.8, raw: true, snap: [null, 'coast'] },
   // the west street bends south past the snowfield and runs on round the south-west to the coast road
-  { id: 'sw', pts: [[-79, 14], [-81, 22], [-80, 36], [-79, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['west', 'coast'] },
+  { id: 'sw', pts: [[-70, 9], [-76.5, 12.6], [-80.6, 20.5], [-81.4, 33], [-79, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['west', 'coast'] },
   { id: 'swloop', pts: [[-57, 93], [-47, 83], [-32, 79], [-18, 79], [-8, 88], [-6, 99]], amp: 1, raw: true, snap: ['sw', 'sw'] },
 ];
 // roads stop before the mountains
