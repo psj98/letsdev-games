@@ -2,11 +2,28 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>letsdev.games</title>
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18160f" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="letsdev">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="letsdev.games">
+<meta property="og:title" content="letsdev.games">
+<meta property="og:description" content="브라우저에서 바로 하는 작은 게임들. 설치 없이 폰과 PC에서 바로 플레이해요.">
+<meta property="og:url" content="https://letsdev-games.vercel.app/">
+<meta property="og:image" content="https://letsdev-games.vercel.app/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="브라우저에서 바로 하는 작은 웹 게임들을 모아 둔 개인 게임 사이트예요. 게임 카드를 골라 누르면 바로 플레이할 수 있고, 장르별로 걸러 보거나 최근에 한 게임을 다시 열 수 있어요. 밝은 흰 바탕에 굵은 테두리의 게임 카트리지 같은 카드들이 놓인 장난감 오락실 느낌이에요. 미니게임 포털, 게임 모음집, 아케이드 사이트.">
 <meta name="description" content="브라우저에서 바로 하는 작은 게임들">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +44,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1","A
 a{color:inherit}
 h1,h2,h3,.btn,.logo{font-family:Jua,"Gothic A1",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-header{padding-top:22px;padding-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-size:28px;letter-spacing:-.02em;text-decoration:none;line-height:1}
 .logo svg{width:44px;height:44px;flex:none}
 nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}

@@ -923,27 +923,15 @@ export class World {
   // each apartment block dressed its own way, dealt from a shuffled deck like the houses
   aptDeco(M, w, d, h, floors) {
     const r = this.decoRand || (this.decoRand = mulberry32(4242)), P = this.P;
-    const STYLES = ['roofline', 'balcony', 'curtain', 'rooftree', 'frames']; // (no decorations hung in the windows)
+    const STYLES = ['roofline', 'rooftree']; // only up on the roof: nothing on or round the windows
     if (!this.aptDeck || !this.aptDeck.length) { this.aptDeck = STYLES.slice(); for (let i = this.aptDeck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [this.aptDeck[i], this.aptDeck[j]] = [this.aptDeck[j], this.aptDeck[i]]; } }
     const style = this.aptDeck.pop();
     const D = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.deco.push(p); };
     const S = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.solid.push(p); };
     const ty = h + 0.95, ax = w / 2 + 0.15, az = d / 2 + 0.15;
     const top = (C, size = 0.14) => { this.bulbs(M, -ax, ty, az, ax, ty, az, 0.2, C, size); this.bulbs(M, -ax, ty, -az, ax, ty, -az, 0.2, C, size); this.bulbs(M, ax, ty, -az, ax, ty, az, 0.2, C, size); this.bulbs(M, -ax, ty, -az, -ax, ty, az, 0.2, C, size); };
-    const cols = [...Array(6)].map((_, c) => -w / 2 + (c + 0.5) * (w / 6));
-    const isDoor = (f, s, c) => f === 0 && s === 1 && (c === 2 || c === 3);
     switch (style) {
       case 'roofline': top(BULBS); break;
-      case 'balcony': // warm lights along every floor's ledge, with red bows between them
-        for (const s of [1, -1]) for (let f = 0; f < floors; f++) { const yy = 1.7 + f * 3 - 1.0, zz = s * (d / 2 + 0.3);
-          this.bulbs(M, -w / 2, yy, zz, w / 2, yy, zz, 0.08, [0xfff1c9, 0xffd88a], 0.1);
-          for (let c = 0; c <= 6; c++) { const xx = -w / 2 + c * w / 6; D(sph(0.12, 6, 4), 0xd8202a, T(xx - 0.12, yy + 0.05, zz, 0, 0, 0, 1.3, 0.8, 0.6)); D(sph(0.12, 6, 4), 0xd8202a, T(xx + 0.12, yy + 0.05, zz, 0, 0, 0, 1.3, 0.8, 0.6)); } }
-        top([0xfff1c9]); break;
-      case 'curtain': // a curtain of icy lights hanging down the front and back from the roof
-        for (const s of [1, -1]) { const zz = s * (d / 2 + 0.2), n = 22;
-          for (let i = 0; i <= n; i++) { const xx = -w / 2 + w * i / n, L = 2.2 + ((i * 5) % 7) * 0.45;
-            for (let k = 0; k * 0.42 < L; k++) D(sph(0.07, 5, 4), k % 3 ? 0xeaf8ff : 0x8fd8ff, T(xx, h - 0.1 - k * 0.42, zz)); } }
-        top([0xffffff, 0x8fd8ff], 0.12); break;
       case 'rooftree': { // a lit tree up on the roof with a star, and gold lights round the top
         const tx = -4, tz = 1; S(cyl(0.25, 0.3, 0.8, 6), 0x6b4428, T(tx, h + 0.9, tz));
         for (const [tr, th, tyy] of [[2.2, 2.4, 2.2], [1.7, 2.1, 3.5], [1.1, 1.8, 4.7]]) S(cone(tr, th, 10), 0x1f6b3e, T(tx, h + tyy, tz));
@@ -952,11 +940,6 @@ export class World {
         const sg = new THREE.ExtrudeGeometry(st, { depth: 0.12, bevelEnabled: false }); sg.translate(0, 0, -0.06);
         for (const ry of [0, Math.PI / 2]) D(sg, 0xffd84a, T(tx, h + 6.1, tz, 0, ry, 0));
         top([0xffd25a, 0xfff1c9]); break; }
-      case 'frames': // every window outlined in lights, each floor its own colour
-        for (const s of [1, -1]) for (let f = 0; f < floors; f++) { const C = [[0xff3b3b], [0x3bd46a], [0x4aa8ff], [0xffc93b]][f % 4];
-          for (let c = 0; c < 6; c++) { if (isDoor(f, s, c)) continue; const xx = cols[c], yy = 1.7 + f * 3, zz = s * (d / 2 + 0.12);
-            this.bulbs(M, xx - 1.0, yy + 0.95, zz, xx + 1.0, yy + 0.95, zz, 0.12, C, 0.08); for (const sx of [-1, 1]) this.bulbs(M, xx + sx * 1.0, yy + 0.95, zz, xx + sx * 1.0, yy - 0.9, zz, 0, C, 0.08); } }
-        break;
     }
   }
 

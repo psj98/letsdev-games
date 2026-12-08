@@ -7,6 +7,22 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1730">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="letsdev">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="letsdev.games">
+<meta property="og:title" content="letsdev.games — 게임 플레이">
+<meta property="og:description" content="브라우저에서 바로 하는 작은 게임들. 링크를 열면 바로 플레이해요.">
+<meta property="og:url" content="https://letsdev-games.vercel.app/play.html">
+<meta property="og:image" content="https://letsdev-games.vercel.app/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 왼쪽 위의 작은 버튼으로 게임 목록으로 돌아갈 수 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +55,8 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .float svg{width:16px;height:16px;flex:none}
 .float .ico,.float .ico svg{display:block;width:22px;height:22px}
 .float.corner .ico{display:none}
+.float{transition:opacity .15s}
+.float.away{opacity:0;visibility:hidden;pointer-events:none}
 .float a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 <script src="games.js"></script>
@@ -81,13 +99,17 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
   // On the game's start screen (#start) the button is a '‹ 목록' pill; once playing, a '<' back button.
   const float = document.querySelector('.float');
   let mo = null;
+  // While one of the game's own pop-up windows is open, the back button steps aside so it can't be hit by mistake.
   function watchStart(f) {
     mo?.disconnect();
     let doc = null; try { doc = f.contentDocument; } catch {}
     doc?.documentElement.classList.add('in-portal'); // the game makes room for the back button
-    const check = () => { const on = !!doc?.getElementById('start'); float.classList.toggle('corner', on); if (!on) mo?.disconnect(); };
+    const check = () => {
+      float.classList.toggle('corner', !!doc?.getElementById('start'));
+      float.classList.toggle('away', !!doc?.querySelector('.modal.open, #viewer.open'));
+    };
     check();
-    if (doc?.body && doc.getElementById('start')) { mo = new MutationObserver(check); mo.observe(doc.body, { childList: true, subtree: true }); }
+    if (doc?.body) { mo = new MutationObserver(check); mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
   }
   float.classList.add('corner');
   load();
