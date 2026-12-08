@@ -14,7 +14,7 @@
    PICTURE the game itself
    COLOUR translucent ink pill, white text, yellow focus ring
    TYPE Jua
-   LAYOUT the iframe fills the visible screen (100dvh); top left: a '‹ 목록' pill on the start screen, an emoji back button in the game (safe area aware) */
+   LAYOUT the iframe fills the visible screen (100dvh); top left: a '‹ 목록' pill on the start screen, a '<' back button in the game (safe area aware) */
 html,body{margin:0;height:100%;background:#0d1730;color:#fff6da;font:16px/1.4 Jua,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 *{box-sizing:border-box;min-width:0}
 /* the game fills the visible screen, with or without the browser's own bars */
@@ -24,7 +24,7 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .msg a{color:#ffd23f}
 /* back to the list, top left */
 .float{position:fixed;z-index:10;top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));display:flex}
-/* in the game: an emoji-only back button in the top left corner, matching the game's own white buttons
+/* in the game: a '<' back button in the top left corner, matching the game's own white buttons
    (the game moves its coin counter over to make room) */
 .float a{display:grid;place-items:center;width:44px;height:44px;border-radius:16px;font-size:22px;line-height:1;text-decoration:none;color:#1d2a33;background:rgba(251,253,255,.92);box-shadow:0 6px 18px rgba(10,20,40,.18),inset 0 -3px 0 rgba(29,42,51,.07);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent}
 .float .lbl{display:none}
@@ -33,8 +33,9 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .float.corner{top:calc(6px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px))}
 .float.corner a{display:inline-flex;align-items:center;gap:4px;width:auto;height:32px;padding:0 12px 0 8px;border-radius:16px;font-size:14px;color:#fff;background:rgba(18,16,10,.55);box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .float.corner .lbl{display:inline-flex;align-items:center;gap:4px}
-.float.corner .ico{display:none}
 .float svg{width:16px;height:16px;flex:none}
+.float .ico,.float .ico svg{display:block;width:22px;height:22px}
+.float.corner .ico{display:none}
 .float a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 <script src="games.js"></script>
@@ -42,7 +43,7 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 <body>
 <div id="app">
   <div class="float">
-    <a href="./#games" aria-label="게임 목록으로 돌아가기"><span class="ico" aria-hidden="true">⬅️</span><span class="lbl"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>목록</span></a>
+    <a href="./#games" aria-label="게임 목록으로 돌아가기"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="lbl"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>목록</span></a>
   </div>
 </div>
 <script>
@@ -74,7 +75,7 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
       localStorage.setItem('portal:recent', JSON.stringify(list.slice(0, 8)));
     } catch {}
   }
-  // On the game's start screen (#start) the button is a '‹ 목록' pill; once playing, an emoji-only back button.
+  // On the game's start screen (#start) the button is a '‹ 목록' pill; once playing, a '<' back button.
   const float = document.querySelector('.float');
   let mo = null;
   function watchStart(f) {
