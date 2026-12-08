@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World, BOUND, LAKE, SIZE, VILLAGE_R, wallT, WALL_STOP, SKATES, onIce, iceAt } from './world.js';
+import { World, BOUND, LAKE, SIZE, VILLAGE_R, wallT, WALL_STOP, SKATES, onIce, iceAt, FIELD, inField } from './world.js';
 import { Sky } from './sky.js';
 import { Input } from './input.js';
 import { Villagers, Skaters, setSkaterNight } from './npcs.js';
@@ -755,7 +755,7 @@ class Game {
     if (this.photo) this.photoCamera(dt); // selfie camera takes over completely
     else { this.camera.position.lerp(cp, ex(12)); this.camera.lookAt(tgt); }
     this.camera.updateMatrixWorld();
-    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : iceAt(pl.pos.x, pl.pos.z, 0.5));
+    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)));
 
     // minimap turns with the way you are heading
     const head = v ? v.riderHeading : pl.heading;

@@ -31,6 +31,16 @@ function ridged(x, y) { let a = 0, f = 1, amp = 1, s = 0; for (let i = 0; i < 4;
 const OLD_LAKE = { x: -205, z: 35, r: 52 }; // a little bigger than it first was
 const LK = warpPt([OLD_LAKE.x * K, OLD_LAKE.z * K]);
 export const LAKE = { x: LK[0], z: LK[1], r: OLD_LAKE.r * K * 0.62 };
+// the old lake is now a wide, level snowfield (for rolling snowballs into snowmen): nothing stands on
+// it, and floodlight towers round its edge light it at night. fieldD: how far (x,z) is from its middle,
+// in the old map's units, with the same wobbly shore the lake had
+export const FIELD = { x: LAKE.x, z: LAKE.z, r: 24, y: 1.8, field: true };
+const FIELD_IN = OLD_LAKE.r + 4; // fully level inside this; it blends back into the hills by FIELD_IN + 12
+function fieldD(x, z) {
+  const r0 = Math.hypot(x, z), u = r0 > WARP_R ? unwarpR(r0) / r0 : 1, X = x * u / K, Z = z * u / K;
+  return Math.hypot(X - OLD_LAKE.x, Z - OLD_LAKE.z) + nz2(X * 0.03, Z * 0.03) * 7;
+}
+export function inField(x, z, pad = 0) { return fieldD(x, z) < FIELD_IN + pad; }
 // a second, bigger lake in the south-east corner, frozen over for skating: a flat sheet of ice
 // with a wavy shore, fenced round with an entrance and an exit facing the village
 // two frozen skating lakes: south-east, and north-east where the outer road now stops at either side
@@ -83,10 +93,10 @@ function rawHeight(x, z) {
   // a wall of snowy mountains all round (north, south, east and west) closes the map off
   const rg = Math.pow(ridged(x * 0.022 + 5, z * 0.022), 2);
   h += smoothstep(WALL_A, WALL_B, d) * (26 + rg * 28) + smoothstep(BOUND + 6, SIZE / 2, d) * 20;
-  h = Math.max(h, 1.3); // no stray ponds: the lake is the only water
-  // lake
+  h = Math.max(h, 1.3); // no water anywhere
+  // the snowfield where the lake was: level ground
   const dl = Math.hypot(X - OLD_LAKE.x, Z - OLD_LAKE.z) + nz2(X * 0.03, Z * 0.03) * 7;
-  h = lerp(h, -5, 1 - smoothstep(OLD_LAKE.r - 14, OLD_LAKE.r + 12, dl));
+  h = lerp(h, FIELD.y, 1 - smoothstep(FIELD_IN, FIELD_IN + 12, dl));
   // the skating lake: ground flattened to the ice, rising gently to the shore
   // level ground between the south-east lake's gates and the coast road
   { const ax = 60, az = 82, bx = 88, bz = 67, vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
@@ -202,7 +212,6 @@ export class World {
     this.bound = BOUND;
     this.buildHeight();
     this.buildTerrain();
-    this.buildWater();
     this.buildRoads();
     this.buildVillage();
     this.levelUnderBuildings();
@@ -210,8 +219,8 @@ export class World {
     this.buildLamps();
     // no jetty on the lake any more
     // this.buildPier();
-    this.buildLakeFence();
     for (const k of SKATES) this.buildSkateLake(k);
+    this.buildSnowField();
     this.buildSmoke();
     this.buildSnowmen();
   }
@@ -384,6 +393,7 @@ export class World {
       const patch = fbm(nz3, x * 0.045, z * 0.045, 3);
       let snowAmt = clamp(0.8 + patch * 1.3, 0, 1);
       if (this.inVillage(x, z)) snowAmt = Math.max(snowAmt, 0.9);
+      if (inField(x, z, 8)) snowAmt = 1; // the snowfield is deep, clean snow all over
       c.copy(patch > 0.1 ? grass : dirt).lerp(grass, 0.5);
       if (h < 0.9) { c.copy(h < 0 ? wet : sand); snowAmt = h < 0 ? 0 : snowAmt * 0.45; }
       if (slope > 0.55) { c.copy(rock); snowAmt *= clamp(1.4 - slope, 0.15, 0.7); }
@@ -559,7 +569,7 @@ export class World {
     }
     return false;
   }
-  isReserved(x, z, pad = 0) { return this.reserved.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad); }
+  isReserved(x, z, pad = 0) { return inField(x, z, 3 + pad) || this.reserved.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad); }
 
   // can a rotated footprint go here? (clear of roads, other buildings, parks; not too steep)
   // houses on a slope stand at the lowest corner, so the uphill side used to sink into the snow:
@@ -1344,7 +1354,7 @@ export class World {
         const q = road.pts[(i + 1) % road.pts.length], dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1;
         const s = (flip = -flip) * (ROAD_W / 2 + 0.9);
         const x = p.x - dz / L * s, z = p.z + dx / L * s;
-        if (this.roadDist(x, z) < ROAD_W / 2 + 0.4 || this.blocked(x, z, 0.6) || this.onPlaza(x, z)) return;
+        if (this.roadDist(x, z) < ROAD_W / 2 + 0.4 || this.blocked(x, z, 0.6) || this.onPlaza(x, z) || inField(x, z, -1.5)) return;
         if (this.lamps.some(l => Math.hypot(l.x - x, l.z - z) < 9)) return;
         if (Math.abs(x) > BOUND || Math.abs(z) > BOUND) return;
         acc = 0;
@@ -1463,6 +1473,69 @@ export class World {
     if (!P.length) return;
     const m = new THREE.Mesh(merge(P), lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
     m.castShadow = m.receiveShadow = true; this.scene.add(m);
+  }
+
+  // a floodlight tower at (x,z), its two lamps tilted toward angle a's opposite (the middle of what it
+  // lights): a wooden pole wound with a red ribbon and warm lights, a big red bow, the heads in headMat
+  floodTower(D, DG, x, z, a, headMat) {
+    const wood = 0x8a5a36;
+    const gy = this.heightAt(x, z), H = 9.5, ry = Math.PI / 2 - a; // the head's back faces away from the ice
+    // a wooden pole wound with a red ribbon and a string of warm lights, a big red bow up top
+    D.push(part(cyl(0.18, 0.26, H, 8), wood, T(x, gy + H / 2, z)), part(cyl(0.42, 0.52, 0.4, 8), 0x6b4428, T(x, gy + 0.2, z)), part(cyl(0.3, 0.3, 0.12, 8), 0xf7f9fc, T(x, gy + 0.46, z)));
+    D.push(part(box(2.2, 0.14, 0.14), wood, T(x, gy + H, z, 0, ry, 0)));
+    for (let q = 0; q < 46; q++) { const t = q / 46, aa = t * Math.PI * 2 * 5, yy = gy + 0.9 + t * (H - 2.2), rp = 0.27 - t * 0.07;
+      D.push(part(box(0.2, 0.12, 0.06), 0xd8202a, T(x + Math.cos(aa) * rp, yy, z + Math.sin(aa) * rp, 0, -aa, 0.5)));
+      DG.push(part(sph(0.075, 6, 4), q % 2 ? 0xfff1c9 : 0xffd25a, T(x + Math.cos(aa + Math.PI) * (rp + 0.03), yy + 0.12, z + Math.sin(aa + Math.PI) * (rp + 0.03)))); }
+    { const bx = x - Math.cos(a) * 0.22, bz = z - Math.sin(a) * 0.22, by = gy + H - 0.9, Bm = (m) => new THREE.Matrix4().multiplyMatrices(T(bx, by, bz, 0, ry + Math.PI, 0, 1.5), m);
+      DG.push(part(sph(0.22, 8, 6), 0xd8202a, Bm(T(-0.28, 0.08, 0, 0, 0, 0.5, 1.4, 0.8, 0.6))), part(sph(0.22, 8, 6), 0xd8202a, Bm(T(0.28, 0.08, 0, 0, 0, -0.5, 1.4, 0.8, 0.6))), part(sph(0.12, 8, 6), 0xb5151f, Bm(T(0, 0.05, 0))),
+        part(box(0.12, 0.6, 0.05), 0xd8202a, Bm(T(-0.13, -0.28, 0, 0, 0, -0.25))), part(box(0.12, 0.6, 0.05), 0xd8202a, Bm(T(0.13, -0.28, 0, 0, 0, 0.25)))); }
+    for (const sx of [-0.7, 0.7]) { // two lamp heads on a cross-bar, tilted down toward the ice
+      const hx = x - Math.sin(a) * sx, hz = z + Math.cos(a) * sx, M2 = T(hx, gy + H + 0.15, hz, 0, Math.PI / 2 - a, 0);
+      const tilt = new THREE.Matrix4().multiplyMatrices(M2, T(0, 0, 0, 0.75, 0, 0));
+      const back = part(box(0.75, 0.55, 0.35), wood, null); back.applyMatrix4(tilt); D.push(back);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42), headMat);
+      face.applyMatrix4(new THREE.Matrix4().multiplyMatrices(tilt, T(0, 0, -0.18, 0, Math.PI, 0))); this.scene.add(face);
+    }
+    this.addCircle(x, z, 0.4);
+  }
+
+  // the snowfield where the lake was: open, level snow with nothing on it, ringed by floodlight towers
+  // (like the rinks') whose light stays on over the whole field while the player is on or near it
+  buildSnowField() {
+    const F = FIELD, D = [], DG = [];
+    // its shore, walking out from the middle in each direction
+    const edge = (a) => { let r = 2; while (r < 80 && inField(F.x + Math.cos(a) * r, F.z + Math.sin(a) * r)) r += 0.5; return r; };
+    let far = 0;
+    for (let i = 0; i < 48; i++) far = Math.max(far, edge(i / 48 * Math.PI * 2));
+    F.r = far;
+    F.headMat = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff1d0, emissiveIntensity: 0.1 });
+    const n = 7, towers = [];
+    for (let i = 0; i < n; i++) {
+      // just past the shore, clear of the road and of the other towers; nudged round if not
+      // (past the road that runs round it, if there is no room this side of it)
+      let done = false;
+      for (let t = 0; t < 12 && !done; t++) {
+        const a = (i + 0.5) / n * Math.PI * 2 + (t % 2 ? 1 : -1) * Math.ceil(t / 2) * 0.07, e = edge(a);
+        for (let dr = 1.5; dr < 16 && !done; dr += 0.5) {
+          const r = e + dr, x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r;
+          if (Math.abs(x) > BOUND - 6 || Math.abs(z) > BOUND - 6 || this.roadDist(x, z) < ROAD_W / 2 + 1 || this.blocked(x, z, 1.2) || inField(x, z, 0.5)) continue;
+          if (towers.some(o => Math.hypot(o.x - x, o.z - z) < 12)) break;
+          this.floodTower(D, DG, x, z, a, F.headMat); towers.push({ x, z }); done = true;
+        }
+      }
+    }
+    this.fieldTowers = towers;
+    this.scene.add(new THREE.Mesh(merge(D), lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 }))));
+    if (DG.length) this.scene.add(new THREE.Mesh(merge(DG), this.rinkMat));
+    // soft lamp points a few metres over the snow, spread across the whole field
+    const pts = [];
+    for (let gx = -F.r; gx <= F.r; gx += 12) for (let gz = -F.r; gz <= F.r; gz += 12) {
+      const x = F.x + gx + ((gz / 12) % 2 ? 6 : 0), z = F.z + gz;
+      if (inField(x, z, -6)) pts.push({ x, z });
+    }
+    pts.sort((p, q) => Math.hypot(p.x - F.x, p.z - F.z) - Math.hypot(q.x - F.x, q.z - F.z));
+    for (const p of pts.slice(0, 8)) this.lamps.push({ x: p.x, z: p.z, y: F.y - 1.0, virt: true, rink: F });
+    this.fieldLights = pts.length;
   }
 
   // the frozen skating lake: ice sheet, a fence round it with an entrance and an exit (an arch with a
@@ -1593,23 +1666,7 @@ export class World {
         for (let tries = 0; tries < 8 && k.gates.some(g => Math.abs(angDiff(a, g.a)) < 0.3); tries++) a += 0.12;
         const r = skateR(k, a) + 3.6, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
         if (Math.abs(x) > BOUND - 5 || Math.abs(z) > BOUND - 5 || this.roadDist(x, z) < ROAD_W / 2 + 0.8) continue;
-        const gy = this.heightAt(x, z), H = 9.5, ry = Math.PI / 2 - a; // the head's back faces away from the ice
-        // a wooden pole wound with a red ribbon and a string of warm lights, a big red bow up top
-        D.push(part(cyl(0.18, 0.26, H, 8), wood, T(x, gy + H / 2, z)), part(cyl(0.42, 0.52, 0.4, 8), 0x6b4428, T(x, gy + 0.2, z)), part(cyl(0.3, 0.3, 0.12, 8), 0xf7f9fc, T(x, gy + 0.46, z)));
-        D.push(part(box(2.2, 0.14, 0.14), wood, T(x, gy + H, z, 0, ry, 0)));
-        for (let q = 0; q < 46; q++) { const t = q / 46, aa = t * Math.PI * 2 * 5, yy = gy + 0.9 + t * (H - 2.2), rp = 0.27 - t * 0.07;
-          D.push(part(box(0.2, 0.12, 0.06), 0xd8202a, T(x + Math.cos(aa) * rp, yy, z + Math.sin(aa) * rp, 0, -aa, 0.5)));
-          DG.push(part(sph(0.075, 6, 4), q % 2 ? 0xfff1c9 : 0xffd25a, T(x + Math.cos(aa + Math.PI) * (rp + 0.03), yy + 0.12, z + Math.sin(aa + Math.PI) * (rp + 0.03)))); }
-        { const bx = x - Math.cos(a) * 0.22, bz = z - Math.sin(a) * 0.22, by = gy + H - 0.9, Bm = (m) => new THREE.Matrix4().multiplyMatrices(T(bx, by, bz, 0, ry + Math.PI, 0, 1.5), m);
-          DG.push(part(sph(0.22, 8, 6), 0xd8202a, Bm(T(-0.28, 0.08, 0, 0, 0, 0.5, 1.4, 0.8, 0.6))), part(sph(0.22, 8, 6), 0xd8202a, Bm(T(0.28, 0.08, 0, 0, 0, -0.5, 1.4, 0.8, 0.6))), part(sph(0.12, 8, 6), 0xb5151f, Bm(T(0, 0.05, 0))),
-            part(box(0.12, 0.6, 0.05), 0xd8202a, Bm(T(-0.13, -0.28, 0, 0, 0, -0.25))), part(box(0.12, 0.6, 0.05), 0xd8202a, Bm(T(0.13, -0.28, 0, 0, 0, 0.25)))); }
-        for (const sx of [-0.7, 0.7]) { // two lamp heads on a cross-bar, tilted down toward the ice
-          const hx = x - Math.sin(a) * sx, hz = z + Math.cos(a) * sx, M2 = T(hx, gy + H + 0.15, hz, 0, Math.PI / 2 - a, 0);
-          const tilt = new THREE.Matrix4().multiplyMatrices(M2, T(0, 0, 0, 0.75, 0, 0));
-          const back = part(box(0.75, 0.55, 0.35), wood, null); back.applyMatrix4(tilt); D.push(back);
-          const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.42), k.headMat);
-          face.applyMatrix4(new THREE.Matrix4().multiplyMatrices(tilt, T(0, 0, -0.18, 0, Math.PI, 0))); this.scene.add(face);
-        }
+        this.floodTower(D, DG, x, z, a, k.headMat);
         this.addCircle(x, z, 0.4);
       }
       this.scene.add(new THREE.Mesh(merge(D), lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 }))));
@@ -1658,6 +1715,7 @@ export class World {
   reachable(x, z, clear = 1) {
     if (Math.abs(x) > BOUND - 8 || Math.abs(z) > BOUND - 8) return false;
     if (onIce(x, z, 7)) return false; // keep the skating lake's shore and gates clear
+    if (inField(x, z, 3)) return false; // and the snowfield empty
     const h = this.heightAt(x, z);
     if (h < 0.6 || h > 30) return false;
     if (this.heightAt(x + 2, z) < 0.3 || this.heightAt(x - 2, z) < 0.3 || this.heightAt(x, z + 2) < 0.3 || this.heightAt(x, z - 2) < 0.3) return false;
@@ -1729,13 +1787,13 @@ export class World {
     this.updateFire(dt, t, night);
     if (this.plazaGlowMat) this.plazaGlowMat.emissiveIntensity = night * (1.3 + Math.sin(t * 1.6) * 0.15);
     if (this.iceMats) for (const m of this.iceMats) { m.emissive.setHex(0x13283a).lerp(this._iceN || (this._iceN = new THREE.Color(0x5d8fc0)), night); m.emissiveIntensity = 0.25 + night * 0.75; }
-    this.waterNormal.offset.x = t * 0.004; this.waterNormal.offset.y = t * 0.0025;
+    if (this.waterNormal) { this.waterNormal.offset.x = t * 0.004; this.waterNormal.offset.y = t * 0.0025; }
     this.windowMat.emissiveIntensity = night * 1.6;
     // roof lights: a gentle twinkle at night
     if (this.glowMat) this.glowMat.emissiveIntensity = night * 0.62;
     if (this.rinkTreeMat) this.rinkTreeMat.emissiveIntensity = night * 0.45;
     if (this.plazaDecoMat) this.plazaDecoMat.emissiveIntensity = 0.15 + night * (1.1 + Math.sin(t * 1.8) * 0.15);
-    for (const k of SKATES) if (k.headMat) k.headMat.emissiveIntensity = 0.1 + night * 2.2; // the floodlights burn all night
+    for (const k of [...SKATES, FIELD]) if (k.headMat) k.headMat.emissiveIntensity = 0.1 + night * 2.2; // the floodlights burn all night
     if (this.rinkMat) this.rinkMat.emissiveIntensity = 0.2 + night * (1.25 + Math.sin(t * 1.3) * 0.25);
     if (this.decoMat) this.decoMat.emissiveIntensity = 0.15 + night * (1.15 + Math.sin(t * 2.2) * 0.2);
     if (this.snowGlow) this.snowGlow.value = night * 0.42;
