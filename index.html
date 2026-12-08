@@ -76,6 +76,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #map{width:150px;height:150px;border-radius:50%;border:4px solid var(--snow);box-shadow:0 6px 18px rgba(10,20,40,.25);background:#cfe0ea;cursor:pointer}
 #mapClose{position:fixed;z-index:31;top:calc(50% - min(43vw,43vh) + 12px);left:calc(50% + min(43vw,43vh) - 60px);width:48px;height:48px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3);touch-action:manipulation}
 #mapClose[hidden]{display:none}
+#mapLegend{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:calc(50% + min(43vw,43vh) + 8px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#mapLegend[hidden]{display:none}
+#mapLegend .lgRow{display:flex;gap:10px;background:rgba(255,255,255,.94);border-radius:12px;padding:5px 10px;box-shadow:0 3px 10px rgba(0,0,0,.2);white-space:nowrap}
+#mapLegend span{display:flex;align-items:center;gap:3px;font:15px Jua,sans-serif;color:#1d2a33}
+#mapLegend canvas{width:20px;height:20px}
+@media (orientation:landscape){#mapLegend{left:calc(50% - min(43vw,43vh) - 10px);bottom:auto;top:50%;transform:translate(-100%,-50%);align-items:flex-end}#mapLegend .lgRow{flex-direction:column;gap:4px}}
 #map.big{touch-action:none;cursor:grab;position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(86vw,86vh);height:min(86vw,86vh);border-radius:24px;z-index:30}
 #mute{width:44px;height:44px;display:grid;place-items:center}
 /* menu */
@@ -362,6 +368,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
   </div>
   <canvas id="map" width="300" height="300" aria-label="미니맵 (눌러서 크게 보기)"></canvas>
   <button id="mapClose" aria-label="지도 닫기" hidden>✕</button>
+  <div id="mapLegend" hidden></div>
 </div>
 
 

@@ -188,7 +188,8 @@ class Game {
     // redraw the moment the map opens or closes (before the next paint), so the small
     // map's picture is never shown stretched to the big size
     $('#mapClose').onclick = (e) => { e.stopPropagation(); $('#map').classList.remove('big'); };
-    new MutationObserver(() => { $('#mapClose').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
+    this.buildMapLegend();
+    new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
     $('#bWave').addEventListener('click', () => this.wave());
     this.setupPhoto();
@@ -806,6 +807,21 @@ class Game {
   }
 
   // ---------- minimap ----------
+  // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
+  buildMapLegend() {
+    const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']],
+      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
+    const box = $('#mapLegend');
+    for (const row of rows) {
+      const r = document.createElement('div'); r.className = 'lgRow';
+      for (const [k, txt] of row) {
+        const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = c.height = 24 * d;
+        const g = c.getContext('2d'); g.scale(d, d); mapMark(g, k, 12, 12, LANDMARKS[k] ? 6.6 : 8);
+        const it = document.createElement('span'); it.append(c, txt); r.append(it);
+      }
+      box.append(r);
+    }
+  }
   buildMinimapBase() {
     const PX = 3, S = SIZE * PX, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); const W = this.world;
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
@@ -879,21 +895,6 @@ class Game {
     if (!big) { // north marker on the rim
       const a = -Math.PI / 2 + rot, R = NV / 2 - 22, nx = NV / 2 + Math.cos(a) * R, ny = NV / 2 + Math.sin(a) * R;
       g.fillStyle = '#d8322f'; g.beginPath(); g.arc(nx, ny, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
-    } else {
-      // legend, 1.5x the old size so it reads on a phone
-      g.font = '30px Jua, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      // each icon is drawn exactly like its marker on the map
-      const icon = (k, x, y) => { mapMark(g, k, x, y, 13); g.font = '30px Jua, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; };
-      const L = [['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']];
-      const IW = 30;
-      let w = 24; for (const [, txt] of L) w += IW + 8 + g.measureText(txt).width + 22;
-      g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.roundRect ? g.roundRect(12, 12, w, 60, 14) : g.rect(12, 12, w, 60); g.fill();
-      let x = 30; for (const [k, txt] of L) { icon(k, x + IW / 2, 42); x += IW + 8; g.fillStyle = '#1d2a33'; g.fillText(txt, x, 43); x += g.measureText(txt).width + 22; }
-      // a second row for the landmarks
-      const L2 = [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']];
-      let w2 = 24; for (const [, txt] of L2) w2 += IW + 8 + g.measureText(txt).width + 22;
-      g.fillStyle = 'rgba(255,255,255,0.94)'; g.beginPath(); g.roundRect ? g.roundRect(12, 80, w2, 60, 14) : g.rect(12, 80, w2, 60); g.fill();
-      x = 30; for (const [k, txt] of L2) { icon(k, x + IW / 2, 110); x += IW + 8; g.fillStyle = '#1d2a33'; g.fillText(txt, x, 111); x += g.measureText(txt).width + 22; }
     }
     g.restore();
   }
