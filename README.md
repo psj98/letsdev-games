@@ -46,6 +46,10 @@
 1. `main` 에 푸시하면 Vercel 이 사이트를 자동으로 다시 배포해요.
 2. 게임 소스(`projects/<게임id>/`)를 고쳐서 푸시하면 GitHub Actions 가 빌드해서 `games/<게임id>/index.html` 을 갱신하고 커밋해요. 그 커밋으로 사이트도 다시 배포돼요.
    - 지금은 스노우 트리 타운만 자동 빌드돼요 (`.github/workflows/build-snow-tree-town.yml`).
+3. **매일 자정(한국 시간)** 에도 사이트를 한 번 다시 배포해요 (`.github/workflows/nightly-redeploy.yml`).
+   - Vercel 의 Deploy Hook 주소가 저장소 Secrets 의 `VERCEL_DEPLOY_HOOK` 에 있어야 동작해요.
+   - 만드는 법: Vercel → 프로젝트 Settings → Git → **Deploy Hooks** 에서 이름(예: `nightly`)과 브랜치 `main` 으로 만들고, 나온 주소를 GitHub 저장소 Settings → Secrets and variables → Actions → **New repository secret** 에 `VERCEL_DEPLOY_HOOK` 이라는 이름으로 넣어요.
+   - 바로 시험하려면 GitHub → Actions → **매일 자정 재배포** → *Run workflow* 를 눌러요.
 
 ## ➕ 새 게임 올리기
 

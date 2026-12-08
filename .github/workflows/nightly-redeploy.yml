@@ -1,0 +1,25 @@
+# 매일 자정(한국 시간)에 Vercel 로 사이트를 다시 배포해요.
+# Vercel 의 Deploy Hook 주소를 저장소 Secrets 의 VERCEL_DEPLOY_HOOK 에 넣어 두어야 동작해요.
+# (Vercel → 프로젝트 Settings → Git → Deploy Hooks 에서 main 브랜치로 만든 주소)
+name: 매일 자정 재배포
+
+on:
+  schedule:
+    - cron: '0 15 * * *'   # UTC 15:00 = 한국 시간 00:00
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vercel 재배포 요청
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::저장소 Secrets 에 VERCEL_DEPLOY_HOOK 이 없어요. README 의 '매일 자정 재배포' 를 봐 주세요."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK"
+          echo
+          echo "재배포를 요청했어요."
