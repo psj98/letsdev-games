@@ -965,6 +965,17 @@ class Game {
 // snowflakes on the start screen, in a layer of their own that clips them: falling past the bottom
 // edge they no longer make the screen scrollable (a scrollbar that came and went on computers)
 const flakes = document.createElement('div'); flakes.id = 'flakes'; $('#start').prepend(flakes);
+// the start card always fits the screen, whatever the phone: no scrolling, scaled down when too tall
+function fitStart() {
+  const st = $('#start'), card = st && st.querySelector('.card0'); if (!card) return;
+  card.style.zoom = 1;
+  const cs = getComputedStyle(st), availH = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const availW = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const z = Math.min(1, availH / card.scrollHeight, availW / card.scrollWidth);
+  card.style.zoom = z < 0.995 ? z.toFixed(3) : 1;
+}
+fitStart(); addEventListener('resize', fitStart); document.fonts?.ready.then(fitStart);
+new MutationObserver(fitStart).observe($('#start'), { childList: true, subtree: true, characterData: true });
 for (let i = 0; i < 26; i++) { const f = document.createElement('div'); f.className = 'flake'; f.textContent = '❄'; Object.assign(f.style, { left: Math.random() * 100 + '%', top: -10 - Math.random() * 100 + 'vh', fontSize: 8 + Math.random() * 14 + 'px', animationDuration: 6 + Math.random() * 8 + 's' }); flakes.appendChild(f); }
 
 // Mobile-only: phones and tablets (touch as the main pointer). Computers get a notice instead of the game.

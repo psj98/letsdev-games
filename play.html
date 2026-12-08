@@ -4,48 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>게임 플레이</title>
-<meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 위쪽 얇은 막대에서 게임 목록으로 돌아가거나 전체 화면으로 바꿀 수 있어요.">
+<meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 위쪽 가운데 작은 버튼으로 게임 목록으로 돌아가거나, 지원하는 브라우저에서는 전체 화면으로 바꿀 수 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 /* VOICE quiet frame that gets out of the game's way
-   IDEA the bezel around an arcade screen: one thin bar, the game fills the rest
+   IDEA no frame at all: the game fills the screen, one small floating button leads back
    PICTURE the game itself
-   COLOUR ink bar, yellow title, coral for the back button
+   COLOUR translucent ink pill, white text, yellow focus ring
    TYPE Jua
-   LAYOUT 44px bar on top (with safe area), iframe fills the remaining height */
-html,body{margin:0;height:100%;background:#18160f;color:#fff6da;font:16px/1.4 Jua,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden}
+   LAYOUT the iframe fills the visible screen (100dvh); the pill floats top centre (safe area aware) */
+html,body{margin:0;height:100%;background:#0d1730;color:#fff6da;font:16px/1.4 Jua,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 *{box-sizing:border-box;min-width:0}
-#app{display:flex;flex-direction:column;height:100%}
-.bar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(4px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 4px max(8px,env(safe-area-inset-left,0px));background:#18160f;border-bottom:2px solid #000}
-.bar a,.bar button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;border:0;font:inherit;font-size:16px;color:inherit;text-decoration:none;cursor:pointer;background:transparent}
-.bar a{background:#ff4f3b;color:#fff}
-.bar button:hover{background:#2c2819}
-.bar a:focus-visible,.bar button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
-.bar h1{flex:1;margin:0;font-weight:400;font-size:18px;color:#ffd23f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-.bar svg{width:18px;height:18px}
-iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
+/* the game fills the visible screen, with or without the browser's own bars */
+#app{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .msg{flex:1;display:grid;place-items:center;text-align:center;padding:24px}
-/* full screen without the Fullscreen API (iPhone Safari): the bar steps aside, the game fills the
-   page, and a small button in the corner brings the bar back */
-#app.full .bar{display:none}
-#fsExit{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:12px;border:0;background:rgba(24,22,15,.55);color:#fff;display:none;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-#fsExit svg{width:18px;height:18px}
-#app.full #fsExit{display:grid}
-#fsExit:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .msg a{color:#ffd23f}
+/* back to the list (and full screen, where the browser can do it): small, top centre, out of the game's way */
+.float{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.float a,.float button{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:16px;border:0;font:inherit;font-size:14px;color:#fff;text-decoration:none;cursor:pointer;background:rgba(18,16,10,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.float button{width:32px;padding:0;justify-content:center}
+.float button[hidden]{display:none}
+.float svg{width:16px;height:16px;flex:none}
+.float a:focus-visible,.float button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 <script src="games.js"></script>
 </head>
 <body>
 <div id="app">
-  <div class="bar">
+  <div class="float">
     <a href="./#games" aria-label="게임 목록으로"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>목록</a>
-    <h1 id="title">게임</h1>
-    <button type="button" id="fs" aria-label="전체 화면"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+    <button type="button" id="fs" aria-label="전체 화면" hidden><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
   </div>
-  <button type="button" id="fsExit" aria-label="전체 화면 나가기"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg></button>
 </div>
 <script>
 {
@@ -60,10 +52,9 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
       m.className = 'msg';
       m.innerHTML = '<p>그런 게임을 찾지 못했어요.<br><a href="./#games">게임 목록 보기</a></p>';
       app.append(m);
-      document.getElementById('title').textContent = '게임';
+      document.title = '게임 · ' + (window.SITE?.name || '');
       return;
     }
-    document.getElementById('title').textContent = g.title;
     document.title = g.title + ' · ' + (window.SITE?.name || '');
     const f = document.createElement('iframe');
     f.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
@@ -79,31 +70,18 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
   }
   load();
   addEventListener('hashchange', load);
-  // Full screen. The Fullscreen API where the browser has it (standard or webkit-prefixed); where it
-  // has none (iPhone Safari) or refuses, the page itself goes full: bar hidden, game edge to edge.
+
+  // Full screen where the browser can do it (Android, computers). iPhone browsers can't, so the
+  // button only shows where it works; the page itself already fills the screen.
+  const fsBtn = document.getElementById('fs');
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const setFull = (on) => {
-    app.classList.toggle('full', on);
-    document.getElementById('fs').setAttribute('aria-label', on ? '전체 화면 나가기' : '전체 화면');
+  const req = app.requestFullscreen || app.webkitRequestFullscreen;
+  if (req && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled)) fsBtn.hidden = false;
+  fsBtn.addEventListener('click', async () => {
+    try { if (fsEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else await req.call(app); } catch {}
     setTimeout(() => { try { app.querySelector('iframe')?.contentWindow.focus(); } catch {} }, 50);
-  };
-  async function enter() {
-    const req = app.requestFullscreen || app.webkitRequestFullscreen;
-    const ok = (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) !== false;
-    if (req && ok) {
-      try { await req.call(app); if (fsEl()) return; } catch {}
-      if (fsEl()) return;
-    }
-    setFull(true); // no API, or it said no: fill the page instead
-  }
-  async function leave() {
-    if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
-    setFull(false);
-  }
-  document.getElementById('fs').addEventListener('click', () => (fsEl() || app.classList.contains('full') ? leave() : enter()));
-  document.getElementById('fsExit').addEventListener('click', leave);
-  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!fsEl()) setFull(false); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.classList.contains('full') && !fsEl()) leave(); });
+  });
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => fsBtn.setAttribute('aria-label', fsEl() ? '전체 화면 나가기' : '전체 화면'));
 }
 </script>
 </body>
