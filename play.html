@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="letsdev">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- share:start (game pages under g/<id>/ get their own title, text and cover here; see scripts/make-game-pages.mjs) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="letsdev.games">
 <meta property="og:title" content="letsdev.games — 게임 플레이">
@@ -23,6 +24,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
+<!-- share:end -->
 <meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 왼쪽 위의 작은 버튼으로 게임 목록으로 돌아갈 수 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,7 +74,7 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
   const app = document.getElementById('app');
   const GAMES = window.GAMES || [];
   function load() {
-    const id = decodeURIComponent(location.hash.slice(1));
+    const id = window.GAME_ID || decodeURIComponent(location.hash.slice(1)); // g/<id>/ pages name their game; play.html#<id> still works
     const g = GAMES.find(x => x.id === id && x.status === 'live');
     for (const el of app.querySelectorAll('iframe,.msg')) el.remove();
     if (!g) {

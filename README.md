@@ -19,7 +19,7 @@
 
 | | 게임 | 소개 |
 | --- | --- | --- |
-| <a href="https://letsdev-games.vercel.app/play.html#snow-tree-town"><img src="games/snow-tree-town/cover.jpg" width="280" alt="스노우 트리 타운"></a> | **[스노우 트리 타운](https://letsdev-games.vercel.app/play.html#snow-tree-town)**<br>3D · 오픈월드 · 크리스마스<br>모바일 · PC | 눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만드는 3D 오픈월드 게임이에요.<br>탈것, 스케이트장, 주민·동물과 인사하기, 사진 모드, 낮과 밤까지 담겨 있어요.<br>📂 소스와 자세한 설명: [`projects/snow-tree-town`](projects/snow-tree-town) |
+| <a href="https://letsdev-games.vercel.app/g/snow-tree-town/"><img src="games/snow-tree-town/cover.jpg" width="280" alt="스노우 트리 타운"></a> | **[스노우 트리 타운](https://letsdev-games.vercel.app/g/snow-tree-town/)**<br>3D · 오픈월드 · 크리스마스<br>모바일 · PC | 눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만드는 3D 오픈월드 게임이에요.<br>탈것, 스케이트장, 주민·동물과 인사하기, 사진 모드, 낮과 밤까지 담겨 있어요.<br>📂 소스와 자세한 설명: [`projects/snow-tree-town`](projects/snow-tree-town) |
 | 🎲 | **다음 게임** | 새 게임을 만들고 있어요. 곧 여기에서 만나요! |
 
 ## 📁 저장소 구조
@@ -27,6 +27,7 @@
 ```
 ├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임
 ├── play.html         # 플레이 화면: play.html#게임id 로 열면 게임을 화면 가득 실행
+├── g/<게임id>/       # 게임별 주소 (play.html 에 공유 미리보기를 붙여 자동 생성, scripts/make-game-pages.mjs)
 ├── 404.html          # 없는 주소로 들어왔을 때 보이는 안내 페이지
 ├── robots.txt · sitemap.xml # 검색엔진용 (sitemap 에 홈 주소)
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
@@ -77,6 +78,8 @@
   color: '#2a64f6',              // 표지가 뜨기 전 배경색
 }
 ```
+
+4. 푸시하면 GitHub Actions 가 게임 주소 `g/<게임id>/` 를 자동으로 만들어요 (`node scripts/make-game-pages.mjs` 로 직접 만들어도 돼요). 이 주소를 공유하면 카톡 등에서 그 게임의 제목·설명·표지가 미리보기로 떠요.
 
 ## 💻 로컬에서 보기
 
