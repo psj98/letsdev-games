@@ -4,7 +4,7 @@
 
 브라우저에서 바로 실행되고, 빌드 결과는 HTML 파일 하나로 묶여 어디서나 열 수 있어요.
 
-- 플레이: [letsdev.games](https://letsdev-games.vercel.app) → 스노우 트리 타운
+- 플레이: https://letsdev-games.vercel.app/play.html#snow-tree-town
 - 이 폴더는 게임의 **소스**예요. 사이트에 올라가는 빌드 결과는 저장소 루트의 `games/snow-tree-town/index.html` 이에요.
 - 예전 `psj98/christmas_town` 저장소에서 옮겨 왔어요. 커밋 기록도 그대로 이어져 있어요.
 

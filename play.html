@@ -27,6 +27,13 @@ html,body{margin:0;height:100%;background:#18160f;color:#fff6da;font:16px/1.4 Ju
 .bar svg{width:18px;height:18px}
 iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
 .msg{flex:1;display:grid;place-items:center;text-align:center;padding:24px}
+/* full screen without the Fullscreen API (iPhone Safari): the bar steps aside, the game fills the
+   page, and a small button in the corner brings the bar back */
+#app.full .bar{display:none}
+#fsExit{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:36px;height:36px;border-radius:12px;border:0;background:rgba(24,22,15,.55);color:#fff;display:none;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#fsExit svg{width:18px;height:18px}
+#app.full #fsExit{display:grid}
+#fsExit:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .msg a{color:#ffd23f}
 </style>
 <script src="games.js"></script>
@@ -38,6 +45,7 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
     <h1 id="title">게임</h1>
     <button type="button" id="fs" aria-label="전체 화면"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
   </div>
+  <button type="button" id="fsExit" aria-label="전체 화면 나가기"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg></button>
 </div>
 <script>
 {
@@ -71,12 +79,31 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
   }
   load();
   addEventListener('hashchange', load);
-  document.getElementById('fs').addEventListener('click', async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await (app.requestFullscreen?.() ?? app.webkitRequestFullscreen?.());
-    } catch {}
-  });
+  // Full screen. The Fullscreen API where the browser has it (standard or webkit-prefixed); where it
+  // has none (iPhone Safari) or refuses, the page itself goes full: bar hidden, game edge to edge.
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const setFull = (on) => {
+    app.classList.toggle('full', on);
+    document.getElementById('fs').setAttribute('aria-label', on ? '전체 화면 나가기' : '전체 화면');
+    setTimeout(() => { try { app.querySelector('iframe')?.contentWindow.focus(); } catch {} }, 50);
+  };
+  async function enter() {
+    const req = app.requestFullscreen || app.webkitRequestFullscreen;
+    const ok = (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) !== false;
+    if (req && ok) {
+      try { await req.call(app); if (fsEl()) return; } catch {}
+      if (fsEl()) return;
+    }
+    setFull(true); // no API, or it said no: fill the page instead
+  }
+  async function leave() {
+    if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
+    setFull(false);
+  }
+  document.getElementById('fs').addEventListener('click', () => (fsEl() || app.classList.contains('full') ? leave() : enter()));
+  document.getElementById('fsExit').addEventListener('click', leave);
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (!fsEl()) setFull(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.classList.contains('full') && !fsEl()) leave(); });
 }
 </script>
 </body>

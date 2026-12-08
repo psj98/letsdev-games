@@ -1,8 +1,28 @@
 # 🎮 letsdev.games
 
-브라우저에서 바로 하는 작은 게임들을 모아 둔 사이트예요. 빌드 도구 없이 정적 파일만으로 동작해서 GitHub Pages, Vercel, Netlify 어디든 그대로 올릴 수 있어요.
+**브라우저에서 바로 하는 작은 게임들을 모아 둔 개인 게임 사이트**예요.
+설치도 로그인도 없이, 게임 카드를 누르면 바로 플레이할 수 있어요. 휴대폰과 PC 모두에서 돌아가요.
 
-## 구조
+👉 **사이트 바로가기: https://letsdev-games.vercel.app**
+
+![letsdev.games 홈 화면](docs/home.png)
+
+## ✨ 사이트 소개
+
+- **바로 플레이** — 게임 카드를 누르면 플레이 화면이 열리고, 게임이 화면 가득 실행돼요.
+- **전체 화면** — 플레이 화면 위쪽 막대의 버튼으로 전체 화면으로 바꿔요. 아이폰처럼 전체 화면 기능이 없는 브라우저에서는 위쪽 막대를 숨겨 게임만 꽉 차게 보여줘요.
+- **장르 필터 · 검색** — 장르별로 걸러 보거나 이름으로 찾아요.
+- **최근에 한 게임** — 최근에 한 게임을 기억해 두었다가 다시 열기 쉽게 보여줘요.
+- **가벼운 정적 사이트** — 빌드 도구 없이 HTML·JS 파일만으로 동작하고, Vercel 에 자동으로 배포돼요.
+
+## 🕹 게임 목록
+
+| | 게임 | 소개 |
+| --- | --- | --- |
+| <a href="https://letsdev-games.vercel.app/play.html#snow-tree-town"><img src="games/snow-tree-town/cover.jpg" width="280" alt="스노우 트리 타운"></a> | **[스노우 트리 타운](https://letsdev-games.vercel.app/play.html#snow-tree-town)**<br>3D · 오픈월드 · 크리스마스<br>모바일 · PC | 눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만드는 3D 오픈월드 게임이에요.<br>탈것, 스케이트장, 주민·동물과 인사하기, 사진 모드, 낮과 밤까지 담겨 있어요.<br>📂 소스와 자세한 설명: [`projects/snow-tree-town`](projects/snow-tree-town) |
+| 🎲 | **다음 게임** | 새 게임을 만들고 있어요. 곧 여기에서 만나요! |
+
+## 📁 저장소 구조
 
 ```
 ├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임
@@ -15,14 +35,24 @@
 ├── projects/         # 게임 소스 (사이트에는 올라가지 않아요)
 │   └── snow-tree-town/  # 스노우 트리 타운 소스 · README
 ├── scripts/          # 로컬 빌드 스크립트
-└── .github/workflows/   # 소스가 바뀌면 자동으로 빌드해서 games/ 에 반영
+├── docs/             # README 이미지
+└── .github/workflows/   # 게임 소스가 바뀌면 자동으로 빌드해서 games/ 에 반영
 ```
 
-## 새 게임 올리기
+`projects/`, `scripts/`, `docs/`, `.github/` 는 `.vercelignore` 로 사이트 배포에서 빠져요.
+
+## 🚀 배포 흐름
+
+1. `main` 에 푸시하면 Vercel 이 사이트를 자동으로 다시 배포해요.
+2. 게임 소스(`projects/<게임id>/`)를 고쳐서 푸시하면 GitHub Actions 가 빌드해서 `games/<게임id>/index.html` 을 갱신하고 커밋해요. 그 커밋으로 사이트도 다시 배포돼요.
+   - 지금은 스노우 트리 타운만 자동 빌드돼요 (`.github/workflows/build-snow-tree-town.yml`).
+
+## ➕ 새 게임 올리기
 
 1. 게임을 빌드해서 `games/<게임id>/index.html` 로 넣어요. (여러 파일이어도 괜찮아요. 폴더째 넣으면 돼요.)
+   - 소스도 이 저장소에서 관리하려면 `projects/<게임id>/` 에 넣고, 자동 빌드 워크플로를 하나 복사해 경로만 바꿔요.
 2. 표지 이미지를 `games/<게임id>/cover.jpg` 로 넣어요.
-3. `games.js` 의 `GAMES` 배열에 항목을 하나 추가해요.
+3. `games.js` 의 `GAMES` 배열에 항목을 하나 추가해요. 이 README 의 게임 목록에도 한 줄 추가해 주세요.
 
 ```js
 {
@@ -39,18 +69,9 @@
 }
 ```
 
-### 스노우 트리 타운 고치기
-
-소스는 [`projects/snow-tree-town`](projects/snow-tree-town) 에 있어요. 고쳐서 `main` 에 푸시하면 GitHub Actions 가 빌드해서 `games/snow-tree-town/index.html` 을 갱신하고, Vercel 이 사이트를 다시 배포해요. 자세한 건 [그 폴더의 README](projects/snow-tree-town/README.md) 를 봐요.
+## 💻 로컬에서 보기
 
 ```bash
-./scripts/update-snow-tree-town.sh   # 로컬에서 미리 볼 때: 빌드해서 games/snow-tree-town 으로 복사
-```
-
-`projects/`, `scripts/`, `.github/` 는 `.vercelignore` 로 사이트 배포에서 빠져요.
-
-## 로컬에서 보기
-
-```bash
-python3 -m http.server 8000   # http://localhost:8000
+python3 -m http.server 8000          # http://localhost:8000
+./scripts/update-snow-tree-town.sh   # 스노우 트리 타운을 빌드해서 games/ 에 반영 (미리 볼 때)
 ```
