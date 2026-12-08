@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콩콩 게임즈</title>
+<meta name="claude:search" content="브라우저에서 바로 하는 작은 웹 게임들을 모아 둔 개인 게임 사이트예요. 게임 카드를 골라 누르면 바로 플레이할 수 있고, 장르별로 걸러 보거나 최근에 한 게임을 다시 열 수 있어요. 노란 바탕에 굵은 테두리의 게임 카트리지 같은 카드들이 놓인 장난감 오락실 느낌이에요. 미니게임 포털, 게임 모음집, 아케이드 사이트.">
+<meta name="description" content="브라우저에서 바로 하는 작은 게임들">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE playful toy arcade, warm and tidy, never loud
+   IDEA a shelf of game cartridges: each game is a chunky labelled cartridge with a printed cover
+   PICTURE the featured game's real screenshot, framed as a big cartridge label with a hard sticker shadow
+   COLOUR sunny yellow ground, ink black outlines, coral play buttons, blue for small links; night is ink ground with yellow
+   TYPE Jua for titles and buttons, Gothic A1 for body
+   LAYOUT laptop: header, featured cartridge (picture 60% + text), shelf grid; phone: header, picture, text, one-column shelf */
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#18160f);--ink:light-dark(#1c1a17,#fff6da);--card:light-dark(#fffaf0,#262219);--line:light-dark(#1c1a17,#fff6da);--mute:light-dark(#5a4f35,#c9bd99);--coral:#ff4f3b;--blue:light-dark(#1f4fd6,#8fb0ff);--shelf:light-dark(#f3bf1c,#2f2a1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3,.btn,.logo{font-family:Jua,"Gothic A1",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{padding-top:22px;padding-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-size:28px;text-decoration:none;line-height:1}
+.logo svg{width:44px;height:44px;flex:none}
+nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+nav a{font-weight:700;text-decoration:none;padding:10px 14px;border-radius:999px}
+nav a:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.feat{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center;padding-top:20px;padding-bottom:clamp(28px,4vw,56px)}
+.cart{position:relative;display:block;border:3px solid var(--line);border-radius:22px;background:var(--card);padding:12px;box-shadow:8px 8px 0 var(--line);text-decoration:none;transition:transform .15s,box-shadow .15s}
+.cart:hover{transform:translate(-2px,-2px);box-shadow:10px 10px 0 var(--line)}
+.cart:active{transform:translate(4px,4px);box-shadow:4px 4px 0 var(--line)}
+.shot{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;border:3px solid var(--line);background:var(--tone,#1f5e45)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;left:12px;top:12px;background:var(--coral);color:#fff;font-family:Jua,sans-serif;padding:4px 12px;border-radius:999px;border:2.5px solid #1c1a17;font-size:15px}
+.feat h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+.feat p{margin:0 0 16px;max-width:34em;font-size:17px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;padding:0;list-style:none}
+.tags li{font-size:13px;font-weight:700;padding:3px 10px;border:2px solid var(--line);border-radius:999px;background:var(--card)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin:0 0 22px}
+.meta b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;font-size:22px;color:#fff;background:var(--coral);border:3px solid #1c1a17;border-radius:16px;box-shadow:0 5px 0 #1c1a17;text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #1c1a17}
+.btn svg{width:20px;height:20px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.shelf{background:var(--shelf);border-top:3px solid var(--line);padding-top:clamp(28px,4vw,52px);padding-bottom:clamp(36px,5vw,64px)}
+.bar{display:flex;align-items:end;gap:14px 20px;flex-wrap:wrap;margin-bottom:22px}
+.bar h2{font-size:34px;line-height:1.05;margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{font:700 15px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.search{margin-left:auto;position:relative}
+.search input{font:16px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px}
+.card{display:flex;flex-direction:column;border:3px solid var(--line);border-radius:18px;background:var(--card);box-shadow:6px 6px 0 var(--line);text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
+.card .shot{border:0;border-bottom:3px solid var(--line);border-radius:0}
+.card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card h3{font-size:23px;line-height:1.15;margin:0}
+.card p{margin:0;font-size:14.5px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.card .go{font-family:Jua,sans-serif;font-size:17px;color:var(--coral)}
+.card.soon{border-style:dashed;box-shadow:none;background:transparent}
+.soonart{display:grid;place-items:center;height:100%;color:var(--ink);opacity:.55}
+.soonart svg{width:42%;height:auto}
+.empty{grid-column:1/-1;text-align:center;padding:40px 0;font-weight:700}
+.recent{margin-bottom:30px}
+.recent[hidden]{display:none}
+.recent h3{font-size:20px;margin:0 0 10px}
+.rrow{display:flex;gap:10px;flex-wrap:wrap}
+.rrow a{display:flex;align-items:center;gap:10px;background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:6px 14px 6px 6px;text-decoration:none;font-weight:700}
+.rrow img{width:54px;height:34px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
+.rrow small{font-weight:400;color:var(--mute)}
+footer{border-top:3px solid var(--line);padding-top:26px;padding-bottom:max(30px,env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px}
+footer p{margin:0}
+@media(max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}nav a{padding:8px 12px}.search{margin-left:0;width:100%}.search input{width:100%}}
+@media(prefers-reduced-motion:reduce){.cart,.card,.btn{transition:none}}
+</style>
+<script src="games.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <a class="logo" href="./" aria-label="홈">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="44" rx="15" ry="3" fill="currentColor" opacity=".18"/><path d="M24 5c10 0 17 8 17 18 0 11-7 18-17 18S7 34 7 23C7 13 14 5 24 5z" fill="#ff4f3b" stroke="currentColor" stroke-width="3"/><path d="M15 16c2-4 6-6 9-6" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/><circle cx="18" cy="24" r="2.6" fill="currentColor"/><circle cx="30" cy="24" r="2.6" fill="currentColor"/><path d="M20 30c2.5 2.5 5.5 2.5 8 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+    <span id="siteName">콩콩 게임즈</span>
+  </a>
+  <nav aria-label="바로가기"><a href="#games">모든 게임</a><a href="#about">소개</a></nav>
+</header>
+
+<main>
+  <section class="wrap feat" id="feat" aria-label="추천 게임"></section>
+
+  <section class="shelf" id="games">
+    <div class="wrap">
+      <div class="recent" id="recent" hidden>
+        <h3>최근에 한 게임</h3>
+        <div class="rrow" id="rrow"></div>
+      </div>
+      <div class="bar">
+        <h2>모든 게임</h2>
+        <div class="chips" id="chips" role="group" aria-label="장르"></div>
+        <label class="search"><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap" id="about">
+  <p><b id="footName">콩콩 게임즈</b> · <span id="footTag"></span></p>
+  <p>게임은 모두 무료예요. 진행 상황은 각자의 브라우저에 저장돼요.</p>
+</footer>
+
+<script>
+{
+  const SITE = window.SITE || { name: '게임', tagline: '' };
+  const GAMES = window.GAMES || [];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const playUrl = g => 'play.html#' + encodeURIComponent(g.id);
+  const cover = g => 'games/' + encodeURIComponent(g.id) + '/cover.jpg';
+  const ymd = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
+  const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>';
+  const soonIcon = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M18 28v10M13 33h10"/><circle cx="44" cy="30" r="2.5" fill="currentColor"/><circle cx="50" cy="36" r="2.5" fill="currentColor"/></svg>';
+
+  document.title = SITE.name;
+  for (const id of ['siteName', 'footName']) document.getElementById(id).textContent = SITE.name;
+  document.getElementById('footTag').textContent = SITE.tagline;
+
+  const live = GAMES.filter(g => g.status === 'live');
+  const feat = live.find(g => g.featured) || live[0];
+  if (feat) {
+    document.getElementById('feat').innerHTML = `
+      <a class="cart" href="${playUrl(feat)}" aria-label="${esc(feat.title)} 플레이">
+        <div class="shot" style="--tone:${esc(feat.color)}"><img src="${cover(feat)}" alt="${esc(feat.title)} 게임 화면"><span class="badge">새 게임</span></div>
+      </a>
+      <div>
+        <h1>${esc(feat.title)}</h1>
+        <p>${esc(feat.desc)}</p>
+        <ul class="tags">${feat.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+        <div class="meta"><span>장르 <b>${esc(feat.genre)}</b></span><span>기기 <b>${esc(feat.devices)}</b></span>${feat.added ? `<span>올린 날 <b>${esc(ymd(feat.added))}</b></span>` : ''}</div>
+        <a class="btn" href="${playUrl(feat)}">${playIcon}지금 플레이</a>
+      </div>`;
+  }
+
+  const genres = ['전체', ...new Set(live.map(g => g.genre))];
+  let genre = '전체', q = '';
+  const chips = document.getElementById('chips');
+  chips.innerHTML = genres.map(x => `<button type="button" aria-pressed="${x === genre}" data-g="${esc(x)}">${esc(x)}</button>`).join('');
+  chips.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    genre = b.dataset.g;
+    for (const c of chips.children) c.setAttribute('aria-pressed', c === b);
+    render();
+  });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+
+  function card(g) {
+    if (g.status !== 'live') return `
+      <div class="card soon"><div class="shot" style="background:transparent">${'<div class="soonart">' + soonIcon + '</div>'}</div>
+        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p><div class="foot"><span>${esc(g.genre)}</span></div></div></div>`;
+    return `
+      <a class="card" href="${playUrl(g)}">
+        <div class="shot" style="--tone:${esc(g.color)}"><img src="${cover(g)}" alt="" loading="lazy"></div>
+        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p>
+          <div class="foot"><span>${esc(g.genre)} · ${esc(g.devices)}</span><span class="go">플레이 ▶</span></div></div>
+      </a>`;
+  }
+
+  function render() {
+    const list = GAMES.filter(g => {
+      if (g.status !== 'live') return genre === '전체' && !q;
+      if (genre !== '전체' && g.genre !== genre) return false;
+      if (q && !(g.title + ' ' + g.tags.join(' ')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    document.getElementById('grid').innerHTML = list.length ? list.map(card).join('') : '<p class="empty">찾는 게임이 없어요.</p>';
+  }
+  render();
+
+  let recent = [];
+  try { recent = JSON.parse(localStorage.getItem('portal:recent') || '[]'); } catch {}
+  const rg = recent.map(r => ({ r, g: live.find(g => g.id === r.id) })).filter(x => x.g).slice(0, 4);
+  if (rg.length) {
+    document.getElementById('rrow').innerHTML = rg.map(({ r, g }) => `<a href="${playUrl(g)}"><img src="${cover(g)}" alt=""><span>${esc(g.title)}<br><small>${esc(ago(r.t))}</small></span></a>`).join('');
+    document.getElementById('recent').hidden = false;
+  }
+  function ago(t) {
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return '방금 전'; if (m < 60) return m + '분 전';
+    const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
+    return Math.round(h / 24) + '일 전';
+  }
+}
+</script>
+</body>
+</html>

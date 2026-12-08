@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>게임 플레이</title>
+<meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 위쪽 얇은 막대에서 게임 목록으로 돌아가거나 전체 화면으로 바꿀 수 있어요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet frame that gets out of the game's way
+   IDEA the bezel around an arcade screen: one thin bar, the game fills the rest
+   PICTURE the game itself
+   COLOUR ink bar, yellow title, coral for the back button
+   TYPE Jua
+   LAYOUT 44px bar on top (with safe area), iframe fills the remaining height */
+html,body{margin:0;height:100%;background:#18160f;color:#fff6da;font:16px/1.4 Jua,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden}
+*{box-sizing:border-box;min-width:0}
+#app{display:flex;flex-direction:column;height:100%}
+.bar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(4px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 4px max(8px,env(safe-area-inset-left,0px));background:#18160f;border-bottom:2px solid #000}
+.bar a,.bar button{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;border:0;font:inherit;font-size:16px;color:inherit;text-decoration:none;cursor:pointer;background:transparent}
+.bar a{background:#ff4f3b;color:#fff}
+.bar button:hover{background:#2c2819}
+.bar a:focus-visible,.bar button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.bar h1{flex:1;margin:0;font-weight:400;font-size:18px;color:#ffd23f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.bar svg{width:18px;height:18px}
+iframe{flex:1;width:100%;border:0;display:block;background:#0d1730}
+.msg{flex:1;display:grid;place-items:center;text-align:center;padding:24px}
+.msg a{color:#ffd23f}
+</style>
+<script src="games.js"></script>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <a href="./#games" aria-label="게임 목록으로"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>목록</a>
+    <h1 id="title">게임</h1>
+    <button type="button" id="fs" aria-label="전체 화면"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+  </div>
+</div>
+<script>
+{
+  const app = document.getElementById('app');
+  const GAMES = window.GAMES || [];
+  function load() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const g = GAMES.find(x => x.id === id && x.status === 'live');
+    for (const el of app.querySelectorAll('iframe,.msg')) el.remove();
+    if (!g) {
+      const m = document.createElement('div');
+      m.className = 'msg';
+      m.innerHTML = '<p>그런 게임을 찾지 못했어요.<br><a href="./#games">게임 목록 보기</a></p>';
+      app.append(m);
+      document.getElementById('title').textContent = '게임';
+      return;
+    }
+    document.getElementById('title').textContent = g.title;
+    document.title = g.title + ' · ' + (window.SITE?.name || '');
+    const f = document.createElement('iframe');
+    f.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
+    f.title = g.title;
+    f.allow = 'fullscreen; autoplay; gamepad';
+    app.append(f);
+    f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch {} });
+    try {
+      const list = JSON.parse(localStorage.getItem('portal:recent') || '[]').filter(r => r.id !== g.id);
+      list.unshift({ id: g.id, t: Date.now() });
+      localStorage.setItem('portal:recent', JSON.stringify(list.slice(0, 8)));
+    } catch {}
+  }
+  load();
+  addEventListener('hashchange', load);
+  document.getElementById('fs').addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await (app.requestFullscreen?.() ?? app.webkitRequestFullscreen?.());
+    } catch {}
+  });
+}
+</script>
+</body>
+</html>
