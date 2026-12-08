@@ -1,6 +1,6 @@
 // 사이트 이름과 게임 목록. 새 게임을 올릴 때는 이 파일만 고치면 돼요.
 window.SITE = {
-  name: '콩콩 게임즈',
+  name: 'letsdev.games',
   tagline: '브라우저에서 바로 하는 작은 게임들',
 };
 

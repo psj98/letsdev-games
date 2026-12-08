@@ -1,4 +1,4 @@
-# 🎮 콩콩 게임즈
+# 🎮 letsdev.games
 
 브라우저에서 바로 하는 작은 게임들을 모아 둔 사이트예요. 빌드 도구 없이 정적 파일만으로 동작해서 GitHub Pages, Vercel, Netlify 어디든 그대로 올릴 수 있어요.
 
