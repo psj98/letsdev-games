@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>스노우 트리 타운</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: cozy winter toy-town, playful and warm, never noisy.
+IDEA: a hand-made holiday diorama you wander through; UI pieces are paper gift tags and ornament buttons.
+PICTURE: the live 3D snowy town fills the screen; panels float like tags tied with red ribbon.
+COLOUR and TYPE: snow white tags, pine green #1f5e45, ribbon red #d8322f, gold #f2b632; Jua for all lettering.
+LAYOUT: status tag top-left, clock + map top-right, actions bottom; sheets slide up for build/shop/gallery.
+*/
+:root{--red:#d8322f;--red2:#b5241f;--pine:#1f5e45;--pine2:#174a36;--gold:#f2b632;--snow:#fbfdff;--ink:#1d2a33;--mute:#5d6b75;--line:rgba(29,42,51,.12);
+  --safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1730;color:var(--ink);font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.hud *{pointer-events:auto}
+.tag{background:rgba(251,253,255,.92);border-radius:16px;box-shadow:0 6px 18px rgba(10,20,40,.18),inset 0 -3px 0 rgba(29,42,51,.07);backdrop-filter:blur(6px)}
+/* status */
+#tl{top:calc(10px + var(--safeT));left:calc(10px + var(--safeL));width:220px;display:flex;flex-direction:column;gap:8px}
+#status{position:relative;padding:10px 12px 12px}
+#status[hidden]{display:none}
+#status .st{display:block;font-weight:400;font-size:15px;color:var(--pine);margin-bottom:2px}
+.tlrow{display:flex;gap:8px;align-items:center;position:relative}
+#invPop{position:absolute;top:calc(100% + 12px);z-index:7;padding:8px 12px 9px;min-width:150px;pointer-events:none;opacity:0;transform:translateY(-4px) scale(.96);transform-origin:22px 0;transition:opacity .18s,transform .18s}
+#invPop.show{opacity:1;transform:none}
+#invPop::before{content:'';position:absolute;top:-8px;left:var(--ax,22px);margin-left:-8px;border:8px solid transparent;border-top:0;border-bottom-color:#fff}
+#invPop .got{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;margin-bottom:5px}
+#invPop .got img{width:24px;height:24px}
+#invPop .pr{display:grid;grid-template-columns:32px 1fr 40px;align-items:center;gap:6px;font-size:13px;font-weight:700}
+#invPop .pr i{display:block;height:7px;border-radius:4px;background:#e3e9ef;overflow:hidden}
+#invPop .pr i b{display:block;height:100%;background:var(--pine);border-radius:4px}
+#invPop .pr.full span{color:var(--pine)}
+#invPop .ok{margin-top:5px;font-size:13px;font-weight:800;color:var(--red)}
+#saveOut,#saveIn{width:100%;box-sizing:border-box;font:13px/1.35 ui-monospace,monospace;padding:8px 10px;border-radius:12px;border:2px solid #d7e0e8;resize:vertical;word-break:break-all}
+.saveRow{display:flex;gap:10px;justify-content:flex-end;margin:8px 0 14px}
+#bStatus{position:relative}
+#bStatus.on{box-shadow:0 0 0 3px var(--pine),0 6px 18px rgba(10,20,40,.18)}
+#bStatus .dot{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--red);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);animation:dotPop 1.6s ease-in-out infinite}
+#bStatus .dot[hidden]{display:none}
+@keyframes dotPop{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+#menuPanel{position:absolute;top:52px;right:0;z-index:9;padding:8px;display:flex;flex-direction:column;gap:8px}
+#menuPanel[hidden]{display:none}
+#menuPanel .tag{box-shadow:0 2px 6px rgba(10,20,40,.14),inset 0 -3px 0 rgba(29,42,51,.07)}
+#bMenu path{transition:transform .2s,opacity .2s;transform-origin:12px 12px}
+#bMenu[aria-expanded="true"] .l1{transform:translateY(5px) rotate(45deg)}
+#bMenu[aria-expanded="true"] .l2{opacity:0}
+#bMenu[aria-expanded="true"] .l3{transform:translateY(-5px) rotate(-45deg)}
+#bBuild{justify-content:center}
+#bBuild.locked{background:#b9c3cb;box-shadow:0 5px 0 #98a3ad,0 8px 18px rgba(10,20,40,.2);color:#f4f7fa}
+#bBuild small{font-size:13px;opacity:.9}
+#coins{display:flex;align-items:center;gap:8px;font-size:22px;height:44px;padding:0 14px 0 9px;font-variant-numeric:tabular-nums}
+#coins i{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe590,#f2b632 55%,#b8800f);box-shadow:inset 0 0 0 3px #e3a21a;flex:none}
+.req{display:grid;grid-template-columns:44px 1fr 52px;align-items:center;gap:8px;font-size:15px;margin-top:5px}
+.req b{font-weight:400;color:var(--mute)}
+.req span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;border-radius:6px;background:#e3e9ef;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--pine);border-radius:6px;transition:width .3s}
+.req.ok .bar>i{background:var(--gold)}
+.req.ok span{color:var(--pine)}
+#status .hint{font-size:13px;color:var(--mute);margin-top:7px}
+#status.ready{box-shadow:0 0 0 3px var(--gold),0 6px 18px rgba(10,20,40,.18)}
+/* top right */
+#tr{top:calc(10px + var(--safeT));right:calc(10px + var(--safeR));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.trow{display:flex;gap:8px;position:relative}
+.ib{width:44px;height:44px;display:grid;place-items:center;font-size:22px;line-height:1;padding:0}
+.ib:active{transform:translateY(2px)}
+#dn{width:44px;height:44px;display:grid;place-items:center;padding:0}
+#dn svg{width:28px;height:28px}
+#music{width:44px;height:44px;display:grid;place-items:center}
+#music.on{box-shadow:0 0 0 3px var(--gold),0 6px 18px rgba(10,20,40,.18)}
+#musicMenu{position:absolute;top:52px;right:0;width:210px;padding:12px;z-index:8;display:flex;flex-direction:column;gap:6px}
+#musicMenu[hidden]{display:none}
+#musicMenu b{font-weight:400;font-size:17px}
+#musicList{display:flex;flex-direction:column;gap:4px}
+#musicList button{text-align:left;padding:8px 10px;border-radius:10px;min-height:40px;background:#eef3f7;font-size:15px}
+#musicList button.on{background:var(--pine);color:#fff}
+#musicMenu small{font-size:13px;color:var(--mute)}
+#map{width:150px;height:150px;border-radius:50%;border:4px solid var(--snow);box-shadow:0 6px 18px rgba(10,20,40,.25);background:#cfe0ea;cursor:pointer}
+#mapClose{position:fixed;z-index:31;top:calc(50% - min(43vw,43vh) + 12px);left:calc(50% + min(43vw,43vh) - 60px);width:48px;height:48px;border-radius:50%;border:3px solid #fff;background:var(--red);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.3);touch-action:manipulation}
+#mapClose[hidden]{display:none}
+#mapLegend{position:fixed;z-index:31;left:50%;transform:translateX(-50%);bottom:calc(50% + min(43vw,43vh) + 8px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#mapLegend[hidden]{display:none}
+#mapLegend .lgRow{display:flex;gap:10px;background:rgba(255,255,255,.94);border-radius:12px;padding:5px 10px;box-shadow:0 3px 10px rgba(0,0,0,.2);white-space:nowrap}
+#mapLegend span{display:flex;align-items:center;gap:3px;font:15px Jua,sans-serif;color:#1d2a33}
+#mapLegend canvas{width:20px;height:20px}
+@media (orientation:landscape){#mapLegend{left:calc(50% - min(43vw,43vh) - 10px);bottom:auto;top:50%;transform:translate(-100%,-50%);align-items:flex-end}#mapLegend .lgRow{flex-direction:column;gap:4px}}
+#map.big{touch-action:none;cursor:grab;position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(86vw,86vh);height:min(86vw,86vh);border-radius:24px;z-index:30}
+#mute{width:44px;height:44px;display:grid;place-items:center}
+/* menu */
+.mbtn{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:18px;min-height:48px;border-radius:24px;background:var(--snow);box-shadow:0 5px 0 #c9d3dc,0 8px 18px rgba(10,20,40,.2);transition:transform .08s}
+.mbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #c9d3dc}
+/* pressed: a little darker while the finger is down, back to normal on release */
+.cta,.item button,.outfit button,.slots button,.tabs button,#mapClose,.x,.hud button,#map:not(.big){transition:transform .08s,filter .08s}
+.press{filter:brightness(.84)}
+.cta.press,.item button.press,.outfit button.press{transform:translateY(2px)}
+.hud button.press,#mapClose.press,.x.press,.slots button.press,.tabs button.press{transform:scale(.9)}
+#map.press:not(.big){transform:scale(.94)}
+.mbtn.primary{background:var(--red);color:#fff;box-shadow:0 5px 0 var(--red2),0 8px 18px rgba(10,20,40,.2)}
+.mbtn svg{width:22px;height:22px;flex:none}
+#help{bottom:calc(16px + var(--safeB));left:calc(12px + var(--safeL));font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:230px;line-height:1.6}
+#help kbd{font:inherit;background:rgba(255,255,255,.22);padding:0 6px;border-radius:5px}
+#npcBubble{position:fixed;z-index:6;transform:translate(-50%,-100%);max-width:min(300px,70vw);background:#fffdf8;color:#24323c;border-radius:16px;padding:9px 14px 10px;font:16px/1.35 Jua,'Apple SD Gothic Neo',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.22);pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
+#npcBubble.on{opacity:1}
+#npcBubble b{display:block;font-weight:normal;font-size:13px;color:#c0392b;margin-bottom:2px}
+#npcBubble::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border:9px solid transparent;border-bottom:0;border-top-color:#fffdf8}
+#prompt{bottom:calc(86px + var(--safeB));left:50%;transform:translateX(-50%);padding:9px 16px;font-size:17px;display:none;white-space:nowrap}
+/* the prompt is itself the button: tap it to do what it says */
+#prompt.tap{pointer-events:auto;cursor:pointer;touch-action:manipulation;border:2px solid var(--pine);transition:transform .08s,filter .08s}
+#prompt.tap::after{content:' 👆';font-size:15px}
+#prompt.tap.press{filter:brightness(.88);transform:translateX(-50%) scale(.94)}
+#prompt kbd{font:inherit;background:var(--pine);color:#fff;padding:1px 8px;border-radius:7px;margin-right:6px}
+#toasts{top:calc(66px + var(--safeT));left:calc(10px + var(--safeL));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;font-size:15px;animation:tin .25s ease-out;pointer-events:none}
+.toast img{width:30px;height:30px}
+body.touch .toast{max-width:calc(100vw - 150px);font-size:14px}
+@keyframes tin{from{transform:translateX(-20px);opacity:0}}
+#speed{bottom:calc(86px + var(--safeB));right:calc(14px + var(--safeR));padding:6px 12px;font-size:15px;display:none}
+/* touch controls */
+#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;opacity:0;transition:opacity .15s}
+#joy.on{opacity:1}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.9);transform:translate(-50%,-50%);box-shadow:0 3px 8px rgba(0,0,0,.25)}
+#pad{bottom:calc(18px + var(--safeB));right:calc(16px + var(--safeR));display:flex;gap:12px;align-items:flex-end}
+.padCol{display:flex;flex-direction:column;gap:12px;align-items:center}
+#bCam{font-size:28px}
+body.photo .hud,body.photo #joy,body.photo #npcBubble,body.photo #prompt{display:none!important}
+#photoUI{position:fixed;inset:0;z-index:15;touch-action:none}
+#photoUI[hidden]{display:none}
+#photoUI .drag{position:absolute;inset:0}
+#photoUI .pTop{position:absolute;top:calc(12px + var(--safeT));left:calc(12px + var(--safeL));right:calc(12px + var(--safeR));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+#photoUI .pTop>*{pointer-events:auto}
+#photoUI .pHint{background:rgba(10,20,40,.5);color:#fff;border-radius:12px;padding:6px 12px;font-size:14px;line-height:1.35;pointer-events:none!important}
+#photoUI .pBottom{position:absolute;left:0;right:0;bottom:calc(22px + var(--safeB));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 calc(14px + var(--safeR)) 0 calc(14px + var(--safeL));pointer-events:none}
+#photoUI .pBottom>*{pointer-events:auto}
+.pBtn{min-width:48px;height:48px;border-radius:24px;border:0;background:rgba(251,253,255,.92);box-shadow:0 4px 12px rgba(0,0,0,.25);font:inherit;font-size:20px;color:var(--ink);display:grid;place-items:center;padding:0 14px}
+.pBtn.wide{font-size:15px;justify-self:start}
+.pBtn[aria-pressed="true"]{background:var(--gold);color:#3a2a08}
+#pShot{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-items:center;padding:0}
+#pShot i{width:58px;height:58px;border-radius:50%;background:#fff;transition:transform .1s}
+#pShot:active i{transform:scale(.86)}
+#pFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#pFlash.on{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+.selfieActs{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.selfieActs .cta{width:100%}
+#bWave,#bSnow{font-size:28px}
+#bSnow[hidden]{display:none}
+#bSnow.on{background:#cfe8ff;box-shadow:0 4px 0 #7fb2e0,0 6px 14px rgba(0,0,0,.25)}
+body:not(.touch) #btnJump{display:none}
+#btnJump.exit{background:var(--red);color:#fff;box-shadow:0 4px 0 var(--red2),0 6px 14px rgba(0,0,0,.25)}
+.round{width:64px;height:64px;border-radius:50%;background:rgba(251,253,255,.92);box-shadow:0 4px 0 #c9d3dc,0 6px 14px rgba(0,0,0,.25);font-size:15px;display:grid;place-items:center;touch-action:none}
+.round.down{transform:translateY(3px);box-shadow:0 1px 0 #c9d3dc}
+body.touch #help{display:none}
+body.touch .mbtn{padding:8px 12px;font-size:15px;min-height:44px}
+body.touch #prompt{bottom:calc(110px + var(--safeB))}
+body.touch #speed{bottom:calc(110px + var(--safeB));right:auto;left:calc(14px + var(--safeL))}
+@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(62px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
+@media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
+/* modals */
+.modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(8,16,34,.55);padding:calc(12px + var(--safeT)) 12px calc(12px + var(--safeB))}
+.modal.open{display:flex}
+.sheet{background:var(--snow);border-radius:24px;width:min(1040px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--pine);color:#fff;position:relative}
+.sheet header::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:repeating-linear-gradient(90deg,var(--red) 0 18px,#fff 18px 36px)}
+.sheet header h2{margin:0;font-weight:400;font-size:24px;flex:1}
+.x{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:22px;color:#fff}
+.body{padding:20px 18px 18px;overflow:auto}
+.cols{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.cols>div:last-child{order:-1}}
+h3{font-weight:400;font-size:18px;margin:0 0 8px}
+.inv{display:flex;flex-direction:column;gap:12px}
+.cat{border:1px solid var(--line);border-radius:14px;padding:10px}
+.cat .ch{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.cat .ch span{font-size:14px;color:var(--mute)}
+.cat.ok .ch span{color:var(--pine)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:4px;padding:2px 9px 2px 3px;border-radius:14px;background:#eef3f7;font-size:14px;white-space:nowrap}
+.chip img{width:26px;height:26px}
+.chip.zero{opacity:.38}
+.prev{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#2a3f7a 0%,#13204a 60%,#0c1534 100%);aspect-ratio:4/3;min-height:260px}
+.prev canvas{position:absolute;inset:0;width:100%;height:100%}
+.prev .lock{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:#fff;padding:24px;font-size:18px;background:rgba(8,16,34,.55)}
+.prev.locked .lock{display:flex}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.buildActs{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:8px}.buildActs .cta{width:100%;white-space:nowrap}
+.style b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:-.3px}
+.style{border:2px solid var(--line);border-radius:14px;padding:6px;text-align:center;align-items:center;background:#fff;display:flex;flex-direction:column;gap:4px;min-height:44px}
+.style img{width:100%;aspect-ratio:1;border-radius:10px;background:#16244f;object-fit:cover}
+.style b{font-weight:400;font-size:16px}
+.style small{font-size:12px;color:var(--mute);line-height:1.35}
+.style.sel{border-color:var(--red);box-shadow:0 0 0 3px rgba(216,50,47,.18)}
+@media (max-width:520px){.style small{display:none}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.row input{flex:1 1 160px;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;min-height:46px}
+.cta{padding:12px 20px;border-radius:14px;background:var(--red);color:#fff;font-size:18px;box-shadow:0 4px 0 var(--red2);min-height:48px}
+.cta:disabled{background:#b8c2ca;box-shadow:0 4px 0 #9aa5ae;cursor:not-allowed}
+.cta.alt{background:var(--pine);box-shadow:0 4px 0 var(--pine2)}
+.cta.ghost{background:#eef3f7;color:var(--ink);box-shadow:0 4px 0 #cfd8df}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+/* shop */
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.item{border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:#fff}
+.item img{width:72px;height:72px}
+.item .own{font-size:13px;color:var(--mute)}
+.item button{width:100%;padding:8px;border-radius:12px;background:var(--gold);box-shadow:0 3px 0 #c98f12;font-size:16px;display:flex;justify-content:center;gap:6px;align-items:center;min-height:44px}
+.item button:disabled{background:#dfe5ea;box-shadow:0 3px 0 #c5ced5;color:#8c99a3}
+.coin{display:inline-block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe590,#f2b632 55%,#b8800f);box-shadow:inset 0 0 0 2px #e3a21a;vertical-align:-2px}
+.shopbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:18px}
+/* gift reveal */
+.gifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.gifts .g{border:2px solid var(--line);border-radius:16px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:#fff;animation:giftIn .45s cubic-bezier(.2,1.6,.4,1) both}
+.gifts .g img{width:84px;height:84px;border-radius:12px;background:#eef3f8}
+.gifts .g small{color:var(--mute);font-size:13px}
+.gifts .g.cloth{border-color:#b89ae0;background:#faf6ff}
+@keyframes giftIn{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.gifts .g{animation:none}}
+/* outfits */
+/* wardrobe: character (top left) and slot buttons (top right) stay put; only the list scrolls */
+#mWardrobe .sheet{height:min(760px,100%)}
+.wardBody{display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:0;padding-bottom:0}
+.wardTop{display:flex;gap:16px;align-items:flex-start;flex:none;padding-bottom:12px;border-bottom:2px dashed var(--line)}
+.wardPrev{display:flex;flex-direction:column;gap:4px;width:170px;flex:none}
+.wardPrev img{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:18px;background:radial-gradient(120% 90% at 50% 0%,#dbe8f6 0%,#b9cde4 70%)}
+#wardTabs{flex:1;min-width:0}
+#wardTabs .slots{margin:0;justify-content:flex-start}
+.wardList{flex:1;min-height:0;overflow:auto;padding:12px 2px 18px;overscroll-behavior:contain}
+@media (max-width:640px){.wardPrev{width:104px}.wardTop{gap:10px}#wardTabs .slots button{padding:6px 11px;min-height:40px;font-size:15px}}
+.slots{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.slots button{padding:8px 14px;border-radius:20px;background:#eef3f7;min-height:44px}
+.slots button.on{background:var(--pine);color:#fff}
+.outfits{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.outfit{border:2px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;background:#fff}
+.outfit img{width:84px;height:84px;border-radius:12px;background:#e8f0f8}
+.outfit.wear{border-color:var(--pine);box-shadow:0 0 0 3px rgba(31,94,69,.15)}
+.outfit button{width:100%;padding:7px;border-radius:12px;min-height:44px;font-size:15px;display:flex;justify-content:center;gap:6px;align-items:center;background:#eef3f7}
+.outfit button.buy{background:var(--gold);box-shadow:0 3px 0 #c98f12}
+.outfit button.buy:disabled{background:#dfe5ea;box-shadow:0 3px 0 #c5ced5;color:#8c99a3}
+.outfit button.on{background:var(--pine);color:#fff}
+.outfit.secret img{filter:brightness(0) opacity(.28)}
+.outfit button.secret{font-size:13px;background:#f4ecff;color:#6b4fa0;box-shadow:none}
+/* photo */
+.photo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px;align-items:start}
+@media (max-width:760px){.photo{grid-template-columns:minmax(0,1fr)}}
+.photo img{width:100%;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-height:70vh;object-fit:contain;background:#13204a}
+.acts{display:flex;flex-direction:column;gap:10px}
+/* gallery */
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{padding:8px 16px;border-radius:20px;background:#eef3f7;min-height:44px}
+.tabs button.on{background:var(--pine);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--line);text-align:left;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:4/5;object-fit:cover;background:#13204a}
+.card div{padding:8px 10px}
+.card b{font-weight:400;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--mute);font-size:13px}
+.empty{padding:40px 10px;text-align:center;color:var(--mute)}
+#viewer{position:fixed;inset:0;z-index:40;background:rgba(5,10,24,.9);display:none;align-items:center;justify-content:center;padding:20px}
+#viewer.open{display:flex}
+#viewer img{max-width:100%;max-height:100%;border-radius:12px}
+/* start */
+#start{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(130% 100% at 50% 0%,#2c4687 0%,#14204a 55%,#0b1330 100%);color:#fff;overflow:auto}
+#start .card0{max-width:560px;width:100%;text-align:center}
+#pcOnly{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(130% 100% at 50% 0%,#2c4687 0%,#14204a 55%,#0b1330 100%);color:#fff;text-align:center}
+#pcOnly[hidden]{display:none}
+.pcHint{margin:26px 0 0;font-size:14px;line-height:1.5;display:flex;justify-content:center;align-items:center;gap:10px;white-space:nowrap}
+.pcHint b{font-weight:400;font-size:15px;color:var(--gold);flex:none}
+.pcHint .keys{display:flex;flex-wrap:nowrap;justify-content:center;gap:12px;opacity:.92}
+.pcHint .keys span{flex:none}
+#start .card0:has(.pcHint){max-width:900px}
+#start .card0:has(.pcHint)>:not(.pcHint){max-width:560px;margin-left:auto;margin-right:auto}
+#start p,#start .rules{word-break:keep-all}
+@media (max-width:860px){.pcHint{font-size:12px;gap:6px}.pcHint .keys{gap:7px}.pcHint kbd{font-size:11px;padding:0 5px;margin-right:4px}}
+.pcHint kbd{font:inherit;font-size:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:6px;padding:1px 7px;margin-right:6px}
+#pad .round{position:relative}
+.kb{position:absolute;right:-3px;bottom:-3px;font:700 11px/1 system-ui,sans-serif;background:#1d2a33;color:#fff;border-radius:6px;padding:3px 5px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.outfit.fresh{animation:freshGlow 1.2s ease-in-out 3}
+@keyframes freshGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,182,50,0)}50%{box-shadow:0 0 0 5px rgba(242,182,50,.9)}}
+.leafRow{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:8px 12px;background:#eef6f0;border:2px solid #cfe5d6;border-radius:14px}
+.row textarea{flex:1 1 100%;font:inherit;font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid #f2d68a;background:#fffbef;resize:none;line-height:1.35}
+.wishRow{margin-top:8px}
+.colorBox{margin:8px 0 2px;padding:8px 12px 10px;background:#eef6f0;border:2px solid #cfe5d6;border-radius:14px}
+.colorBox .ch{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.colorBox .lt{font-size:16px;color:var(--pine)}
+.colorBox b{font-weight:400;color:#fff;background:var(--pine);border-radius:999px;padding:2px 10px;font-size:14px}
+.sws{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;justify-items:center}
+.sw{width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:linear-gradient(135deg,var(--c) 50%,var(--d) 50%);box-shadow:0 0 0 1.5px rgba(0,0,0,.15);padding:0;cursor:pointer;touch-action:manipulation}
+.sw.sel{box-shadow:0 0 0 3px var(--pine);transform:scale(1.12)}
+.leafRow .lt{font-size:16px;color:var(--pine);white-space:nowrap}
+.leafRow small{font-size:13px;color:#6b7a86;white-space:nowrap}
+.leafRow b{font-weight:400;min-width:64px;text-align:center;color:#fff;background:var(--pine);border-radius:999px;padding:2px 8px;font-size:14px;white-space:nowrap}
+#leafAmt{flex:1;min-width:60px;-webkit-appearance:none;appearance:none;height:10px;border-radius:999px;background:linear-gradient(90deg,#2f8f5a var(--p,50%),#d5e2d9 var(--p,50%));outline:none;touch-action:pan-x}
+#leafAmt::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #2f8f5a;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#leafAmt::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #2f8f5a}
+#pcOnly .card0{max-width:520px}
+#pcOnly h1{font-weight:400;font-size:clamp(34px,6vw,52px);line-height:1.1;margin:8px 0 10px}
+#pcOnly h1 em{font-style:normal;color:var(--gold)}
+#pcOnly .phone{font-size:84px;line-height:1;margin-bottom:6px}
+#pcOnly p{font-size:18px;opacity:.92;margin:0 0 10px;text-wrap:balance}
+#pcOnly .pill{display:inline-block;margin-top:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 18px;font-size:16px;color:var(--gold)}
+#start h1{font-weight:400;font-size:clamp(38px,8vw,60px);line-height:1.05;margin:10px 0 8px;text-wrap:balance}
+#start h1 em{font-style:normal;color:var(--gold)}
+#start p{font-size:17px;opacity:.9;margin:0 0 18px}
+#start .rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 22px;text-align:left}
+#start .rules div{background:rgba(255,255,255,.08);border-radius:14px;padding:12px;font-size:14px;line-height:1.45}
+#start .rules b{display:block;font-weight:400;font-size:17px;color:var(--gold);margin-bottom:2px}
+@media (max-width:520px){#start .rules{grid-template-columns:minmax(0,1fr)}}
+#go{font-size:22px;padding:14px 40px;border-radius:30px;background:var(--red);color:#fff;box-shadow:0 5px 0 var(--red2);min-height:56px}
+#go:disabled{opacity:.6}
+#load{margin-top:12px;font-size:14px;opacity:.75;min-height:20px}
+#start svg.logo{width:120px;height:120px}
+#flakes{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#start .card0{position:relative}
+.flake{position:absolute;color:#fff;opacity:.6;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh)}}
+@media (prefers-reduced-motion:reduce){.flake{display:none}.sheet{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="게임 화면"></canvas>
+
+<div id="pcOnly" hidden role="alert">
+  <div class="card0">
+    <div class="phone" aria-hidden="true">📱</div>
+    <h1>스노우 <em>트리</em> 타운은<br>모바일 전용이에요</h1>
+    <p>휴대폰이나 태블릿의 터치 화면으로만 즐길 수 있어요.</p>
+    <p>이 페이지 링크를 휴대폰에서 열어 주세요.</p>
+    <div class="pill">조이스틱으로 걷고, 손가락으로 둘러보는 눈 마을 🎄</div>
+  </div>
+</div>
+<div id="start">
+  <div class="card0">
+    <svg class="logo" viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="56" fill="#1f5e45"/>
+      <path d="M60 18 L84 58 H72 L92 88 H28 L48 58 H36 Z" fill="#2f8f5a"/>
+      <path d="M60 18 L72 38 H48 Z" fill="#fbfdff"/>
+      <rect x="54" y="88" width="12" height="12" rx="2" fill="#8a5a33"/>
+      <circle cx="50" cy="66" r="4" fill="#d8322f"/><circle cx="70" cy="74" r="4" fill="#f2b632"/><circle cx="62" cy="52" r="3.5" fill="#d8322f"/><circle cx="46" cy="82" r="3.5" fill="#f2b632"/><circle cx="76" cy="84" r="3.5" fill="#fbfdff"/>
+      <path d="M60 6 l3.5 7.2 7.9 1.1 -5.7 5.6 1.3 7.9 -7-3.7 -7 3.7 1.3-7.9 -5.7-5.6 7.9-1.1z" fill="#f2b632"/>
+    </svg>
+    <h1>스노우 <em>트리</em> 타운</h1>
+    <p>눈 내리는 마을을 누비며 버블 속 재료를 모으고, 나만의 크리스마스 트리를 완성해 보세요.</p>
+    <div class="rules">
+      <div><b>모으기</b>투명 버블 속 재료와 코인을 마을 곳곳에서 주워요.</div>
+      <div><b>만들기</b>가지 10 · 장식 10개를 모으면 트리 디자인 3가지 중 골라 완성!</div>
+      <div><b>나누기</b>완성한 트리를 사진으로 저장하고 모두의 갤러리에 공유해요.</div>
+    </div>
+    <button id="go" disabled>준비 중…</button>
+    <div id="load">마을을 짓는 중…</div>
+  </div>
+</div>
+
+<div id="tl" class="hud">
+<div class="tlrow">
+  <div id="coins" class="tag" aria-label="코인"><i></i><span id="coinN">0</span></div>
+  <button id="bStatus" data-pd class="tag ib" aria-label="모은 재료 현황" aria-expanded="false" aria-controls="status">📦<span class="dot" hidden></span></button>
+  <div id="invPop" class="tag" aria-hidden="true"></div>
+</div>
+<div id="status" class="tag" aria-live="polite" hidden>
+  <b class="st">모은 재료</b>
+  <div class="req" data-cat="branch"><b>가지</b><div class="bar"><i></i></div><span>0/10</span></div>
+  <div class="req" data-cat="deco"><b>장식</b><div class="bar"><i></i></div><span>0/10</span></div>
+  <div class="hint" id="hint">버블을 찾아 재료를 모아요</div>
+  <button style="margin-top:10px;width:100%" class="mbtn primary locked" id="bBuild" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M12 2l5 8h-3l4 7H6l4-7H7z" fill="#fff"/><rect x="10.5" y="17" width="3" height="4" fill="#fff"/></svg>트리 만들기</button>
+</div>
+</div>
+
+<div id="tr" class="hud">
+  <button id="bMenu" class="tag ib" aria-label="메뉴 열기" aria-expanded="false" aria-controls="menuPanel"><svg width="24" height="24" viewBox="0 0 24 24" stroke="#1d2a33" stroke-width="2.6" stroke-linecap="round"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg></button>
+  <div id="menuPanel" class="tag" hidden>
+  <div class="trow">
+    <button id="bShop" class="tag ib" aria-label="상점" title="상점">🎄</button>
+    <button id="bWardrobe" class="tag ib" aria-label="옷장 · 캐릭터 꾸미기" title="옷장">👕</button>
+    <button id="bGallery" class="tag ib" aria-label="트리 갤러리" title="트리 갤러리">🖼️</button>
+    <button id="bSave" class="tag ib" aria-label="저장 옮기기 (다른 기기에서 이어 하기)" title="저장 옮기기">💾</button>
+  </div>
+  <div class="trow">
+    <button id="music" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
+    <button id="mute" class="tag" aria-label="소리 켜기/끄기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#1d2a33"/><path id="muteWave" d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/></svg></button>
+    <button id="dn" class="tag" aria-label="낮/밤 바꾸기"></button>
+    <div id="musicMenu" class="tag" hidden>
+      <b>배경음</b>
+      <div id="musicList"></div>
+      <small id="nowPlaying"></small>
+    </div>
+  </div>
+  </div>
+  <canvas id="map" width="300" height="300" aria-label="미니맵 (눌러서 크게 보기)"></canvas>
+  <button id="mapClose" aria-label="지도 닫기" hidden>✕</button>
+  <div id="mapLegend" hidden></div>
+</div>
+
+
+<div id="prompt" class="hud tag"></div>
+<div id="speed" class="hud tag"></div>
+<div id="toasts" class="hud"></div>
+
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="pad" class="hud">
+  <button class="round" id="bSnow" aria-label="눈덩이 굴리기" title="눈덩이 굴리기" hidden>⛄</button>
+  <button class="round" id="bWave" aria-label="손 흔들기" title="손 흔들기">👋</button>
+  <div class="padCol">
+    <button class="round" id="bCam" aria-label="사진 찍기 (셀카 모드)">📷</button>
+    <button class="round" id="btnJump">점프</button>
+  </div>
+</div>
+
+<!-- selfie / photo mode -->
+<div id="photoUI" hidden>
+  <div class="drag" aria-label="밀어서 방향 바꾸기"></div>
+  <div class="pTop"><button id="pClose" class="pBtn" aria-label="촬영 모드 끝내기">✕</button><div class="pHint">화면을 밀어 방향을 바꾸고<br>두 손가락으로 가까이·멀리</div></div>
+  <div class="pBottom">
+    <button id="pLook" class="pBtn wide" aria-pressed="false">👀 다 같이 보기</button>
+    <button id="pShot" aria-label="찍기"><i></i></button>
+    <span class="pSpacer"></span>
+  </div>
+  <div id="pFlash"></div>
+</div>
+
+<div class="modal" id="mSelfie" role="dialog" aria-modal="true" aria-labelledby="tSelfie">
+  <div class="sheet" style="width:min(520px,100%)">
+    <header><h2 id="tSelfie">찰칵! 사진을 찍었어요</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <img id="selfieImg" alt="찍은 사진" style="display:block;width:100%;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.18)">
+      <div class="selfieActs">
+        <button class="cta" id="selfieSave">💾 사진 저장</button>
+      </div>
+      <button class="cta ghost" id="selfieAgain" data-close style="width:100%;margin-top:8px">다시 찍기</button>
+      <p class="note" id="selfieNote" style="text-align:center"></p>
+    </div>
+  </div>
+</div>
+
+<!-- build -->
+<div class="modal" id="mBuild" role="dialog" aria-modal="true" aria-labelledby="tBuild">
+  <div class="sheet">
+    <header><h2 id="tBuild">트리 만들기</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <div class="cols">
+        <div>
+          <h3>모은 재료</h3>
+          <div class="inv" id="invList"></div>
+          <p class="note">트리에는 가지 10개·장식 10개만 쓰이고 남은 재료는 그대로 남아요. 트리는 마을 광장 한가운데에 세워져요.</p>
+        </div>
+        <div>
+          <div class="prev" id="prevBox"><canvas id="prevCanvas"></canvas><div class="lock" id="lockMsg"></div></div>
+          <div class="leafRow"><span class="lt">🌿 나뭇잎</span><small>적게</small><input type="range" id="leafAmt" min="0" max="100" step="5" value="50" aria-label="나뭇잎 양"><small>많게</small><b id="leafVal">보통</b></div>
+          <div class="colorBox"><div class="ch"><span class="lt">🎨 트리 색</span><b id="colorVal">초록</b></div><div class="sws" id="colorRow" role="group" aria-label="트리 색"></div></div>
+          <div class="styles" id="styleList"></div>
+          <div class="row">
+            <input id="treeName" maxlength="24" placeholder="트리 이름 (예: 우리 집 첫 트리)" aria-label="트리 이름">
+          </div>
+          <div class="row wishRow">
+            <textarea id="treeWish" maxlength="50" rows="2" placeholder="🌟 소원을 적어 보세요 (예: 가족 모두 건강하게!)" aria-label="소원"></textarea>
+          </div>
+          <div class="buildActs">
+            <button class="cta alt" id="styleDice" aria-label="다른 트리 모양 추천받기">🎲 랜덤 추천</button>
+            <button class="cta" id="doBuild">이 디자인으로 완성!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- photo -->
+<div class="modal" id="mPhoto" role="dialog" aria-modal="true" aria-labelledby="tPhoto">
+  <div class="sheet">
+    <header><h2 id="tPhoto">트리 완성!</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <div class="photo">
+        <img id="photoImg" alt="완성한 트리 사진">
+        <div class="acts">
+          <p style="margin:0" id="photoMsg">멋진 트리가 광장에 세워졌어요.</p>
+          <div class="row" style="margin:0"><input id="nick" maxlength="16" placeholder="닉네임 (갤러리에 표시)" aria-label="닉네임"></div>
+          <button class="cta alt" id="shareGallery">모두의 갤러리에 공유</button>
+          <button class="cta" id="savePhoto">사진 저장</button>
+          <button class="cta ghost" id="shareNative" hidden>다른 앱으로 보내기</button>
+          <button class="cta ghost" id="goSee">광장으로 보러 가기</button>
+          <p class="note" id="shareNote"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- shop -->
+<div class="modal" id="mShop" role="dialog" aria-modal="true" aria-labelledby="tShop">
+  <div class="sheet" style="width:min(820px,100%)">
+    <header><h2 id="tShop">상점</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <div class="shopbar"><span>마을 곳곳의 코인으로 트리 장식을 사요</span><span><span class="coin"></span> <span id="shopCoins">0</span></span></div>
+      <div class="shop" id="shopList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- gift box reveal -->
+<div class="modal" id="mGift" role="dialog" aria-modal="true" aria-labelledby="tGift">
+  <div class="sheet" style="width:min(560px,100%)">
+    <header><h2 id="tGift">선물 상자를 열었어요!</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <div class="gifts" id="giftList"></div>
+      <p class="note" id="giftNote" style="text-align:center;margin:12px 0 4px"></p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+        <button class="mbtn primary" data-close>좋아요!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- move the save to another device -->
+<div class="modal" id="mSave" role="dialog" aria-modal="true" aria-labelledby="tSave">
+  <div class="sheet" style="width:min(520px,100%)">
+    <header><h2 id="tSave">저장 옮기기</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <p class="note" style="margin:0 0 12px">저장은 기기마다 따로 돼요. 이 기기의 코인·재료·트리·옷·눈사람을 코드로 만들어 다른 기기에 붙여 넣으면 이어서 할 수 있어요.</p>
+      <b>이 기기의 저장 코드</b>
+      <textarea id="saveOut" rows="4" readonly aria-label="이 기기의 저장 코드"></textarea>
+      <div class="saveRow"><button class="mbtn primary" id="bSaveCopy">코드 복사</button></div>
+      <b>다른 기기의 코드 불러오기</b>
+      <textarea id="saveIn" rows="4" placeholder="여기에 저장 코드를 붙여 넣어요" aria-label="불러올 저장 코드"></textarea>
+      <p class="note" id="saveMsg" aria-live="polite"></p>
+      <div class="saveRow"><button class="mbtn" id="bSaveLoad">불러오기</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- wardrobe -->
+<div class="modal" id="mWardrobe" role="dialog" aria-modal="true" aria-labelledby="tWard">
+  <div class="sheet" style="width:min(900px,100%)">
+    <header><h2 id="tWard">옷장 · 캐릭터 꾸미기</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body wardBody">
+      <div class="wardTop">
+        <div class="wardPrev"><img id="wardPrev" alt="지금 내 캐릭터"><div class="note" style="text-align:center"><span class="coin"></span> <span id="wardCoins">0</span></div></div>
+        <div id="wardTabs"></div>
+      </div>
+      <div id="wardPanel" class="wardList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- gallery -->
+<div class="modal" id="mGallery" role="dialog" aria-modal="true" aria-labelledby="tGal">
+  <div class="sheet">
+    <header><h2 id="tGal">트리 갤러리</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body">
+      <div class="tabs"><button class="on" data-tab="all">모두의 트리</button><button data-tab="mine">내 앨범</button></div>
+      <div class="grid" id="galGrid"></div>
+      <p class="note" id="galNote"></p>
+    </div>
+  </div>
+</div>
+<div id="viewer"><img alt="트리 사진 크게 보기"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
