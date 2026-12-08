@@ -272,7 +272,12 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 #start .card0{max-width:560px;width:100%;text-align:center}
 #pcOnly{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(130% 100% at 50% 0%,#2c4687 0%,#14204a 55%,#0b1330 100%);color:#fff;text-align:center}
 #pcOnly[hidden]{display:none}
-.pcHint{margin:12px auto 0;max-width:340px;font-size:14px;line-height:1.5;opacity:.85;text-align:center}
+.pcHint{margin:24px auto 0;max-width:520px;font-size:14px;line-height:1.5;text-align:center;clear:both}
+.pcHint b{display:block;font-weight:400;font-size:16px;color:var(--gold);margin-bottom:8px}
+.pcHint .keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;opacity:.92}
+.pcHint kbd{font:inherit;font-size:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:6px;padding:1px 7px;margin-right:6px}
+#pad .round{position:relative}
+.kb{position:absolute;right:-3px;bottom:-3px;font:700 11px/1 system-ui,sans-serif;background:#1d2a33;color:#fff;border-radius:6px;padding:3px 5px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .outfit.fresh{animation:freshGlow 1.2s ease-in-out 3}
 @keyframes freshGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,182,50,0)}50%{box-shadow:0 0 0 5px rgba(242,182,50,.9)}}
 .leafRow{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:8px 12px;background:#eef6f0;border:2px solid #cfe5d6;border-radius:14px}
