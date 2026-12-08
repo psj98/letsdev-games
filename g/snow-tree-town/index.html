@@ -28,9 +28,7 @@
 <link rel="canonical" href="https://letsdev-games.vercel.app/g/snow-tree-town/">
 <!-- share:end -->
 <meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 왼쪽 위의 작은 버튼으로 게임 목록으로 돌아갈 수 있어요.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* VOICE quiet frame that gets out of the game's way
    IDEA no frame at all: the game fills the screen, one small floating button leads back
@@ -62,20 +60,39 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .float{transition:opacity .15s}
 .float.away{opacity:0;visibility:hidden;pointer-events:none}
 .float a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+/* share pill: top right, only on the game's start screen */
+.sharepill{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));display:none;align-items:center;gap:5px;height:32px;padding:0 12px 0 10px;border:0;border-radius:16px;font:14px Jua,"Apple SD Gothic Neo",system-ui,sans-serif;color:#fff;background:rgba(18,16,10,.55);box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);cursor:pointer}
+.sharepill svg{width:15px;height:15px}
+.sharepill:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+body.on-start .sharepill{display:inline-flex}
+/* loading cover while the game file downloads */
+#loader{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#0d1730;transition:opacity .3s}
+#loader.done{opacity:0;pointer-events:none}
+#loader svg{width:84px;height:84px;animation:bob 1.2s ease-in-out infinite}
+#loader b{font-weight:400;font-size:20px}
+#loader small{font-size:14px;color:#c9d3ea;min-height:1.4em}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:#7ee07a;animation:blink 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#loader svg,.dots i{animation:none}}
 </style>
 <script>window.GAME_ID = "snow-tree-town";</script>
 <script src="games.js"></script>
+<script src="share.js"></script>
 </head>
 <body>
 <div id="app">
   <div class="float">
     <a href="./#games" aria-label="게임 목록으로 돌아가기"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="lbl"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>목록</span></a>
   </div>
+  <button type="button" class="sharepill" id="shareBtn" aria-label="이 게임 링크 공유하기"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M4 11v5h12v-5"/></svg>공유</button>
 </div>
 <script>
 {
   const app = document.getElementById('app');
   const GAMES = window.GAMES || [];
+  let current = null;
+  document.getElementById('shareBtn').addEventListener('click', () => current && window.shareGame?.(current));
   function load() {
     const id = window.GAME_ID || decodeURIComponent(location.hash.slice(1)); // g/<id>/ pages name their game; play.html#<id> still works
     const g = GAMES.find(x => x.id === id && x.status === 'live');
@@ -86,15 +103,32 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
       m.innerHTML = '<p>그런 게임을 찾지 못했어요.<br><a href="./#games">게임 목록 보기</a></p>';
       app.append(m);
       document.title = '게임 · ' + (window.SITE?.name || '');
+      current = null;
+      document.body.classList.remove('on-start');
       return;
     }
     document.title = g.title + ' · ' + (window.SITE?.name || '');
+    app.querySelector('#loader')?.remove();
+    const ld = document.createElement('div');
+    ld.id = 'loader';
+    ld.setAttribute('role', 'status');
+    ld.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><rect x="4" y="4" width="40" height="40" rx="11" fill="#1f4fd6" shape-rendering="geometricPrecision"/><g fill="#7ee07a"><rect x="22" y="9" width="4" height="4"/><rect x="26" y="7" width="4" height="4"/></g><g fill="#fff"><rect x="18" y="13" width="12" height="4"/><rect x="14" y="17" width="20" height="4"/><rect x="10" y="21" width="28" height="12"/><rect x="12" y="33" width="24" height="3"/></g><rect x="16" y="24" width="4" height="5" fill="#1c1a17"/><rect x="28" y="24" width="4" height="5" fill="#1c1a17"/><rect x="21" y="29" width="6" height="2" fill="#ff4f3b"/></svg><b></b><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><small></small>';
+    ld.querySelector('b').textContent = g.title + ' 불러오는 중';
+    app.append(ld);
+    const slow = setTimeout(() => { ld.querySelector('small').textContent = '인터넷이 느리면 조금 더 걸릴 수 있어요.'; }, 8000);
+    current = g;
     const f = document.createElement('iframe');
     f.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
     f.title = g.title;
     f.allow = 'fullscreen; autoplay; gamepad';
     app.append(f);
-    f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch {} watchStart(f); });
+    f.addEventListener('load', () => {
+      clearTimeout(slow);
+      ld.classList.add('done');
+      setTimeout(() => ld.remove(), 350);
+      try { f.contentWindow.focus(); } catch {}
+      watchStart(f);
+    });
     try {
       const list = JSON.parse(localStorage.getItem('portal:recent') || '[]').filter(r => r.id !== g.id);
       list.unshift({ id: g.id, t: Date.now() });
@@ -110,7 +144,9 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
     let doc = null; try { doc = f.contentDocument; } catch {}
     doc?.documentElement.classList.add('in-portal'); // the game makes room for the back button
     const check = () => {
-      float.classList.toggle('corner', !!doc?.getElementById('start'));
+      const onStart = !!doc?.getElementById('start');
+      float.classList.toggle('corner', onStart);
+      document.body.classList.toggle('on-start', onStart && !doc?.querySelector('.modal.open, #viewer.open'));
       float.classList.toggle('away', !!doc?.querySelector('.modal.open, #viewer.open'));
     };
     check();

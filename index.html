@@ -27,9 +27,7 @@
 <meta name="claude:search" content="브라우저에서 바로 하는 작은 웹 게임들을 모아 둔 개인 게임 사이트예요. 게임 카드를 골라 누르면 바로 플레이할 수 있고, 장르별로 걸러 보거나 최근에 한 게임을 다시 열 수 있어요. 밝은 흰 바탕에 굵은 테두리의 게임 카트리지 같은 카드들이 놓인 장난감 오락실 느낌이에요. 미니게임 포털, 게임 모음집, 아케이드 사이트.">
 <link rel="canonical" href="https://letsdev-games.vercel.app/">
 <meta name="description" content="브라우저에서 바로 하는 작은 게임들">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* VOICE playful toy arcade, warm and tidy, never loud
    IDEA a shelf of game cartridges: each game is a chunky labelled cartridge with a printed cover
@@ -98,12 +96,30 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .rrow a{display:flex;align-items:center;gap:10px;background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:6px 14px 6px 6px;text-decoration:none;font-weight:700}
 .rrow img{width:54px;height:34px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
 .rrow small{font-weight:400;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,"Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
+.btn2:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+.btn2 svg{width:20px;height:20px}
+.card.soon{flex-direction:row;align-items:center;gap:14px;padding:16px;grid-column:1/-1;max-width:560px}
+.card.soon .soonart{flex:none;width:64px;height:64px;display:grid;place-items:center;opacity:.55}
+.card.soon .soonart svg{width:100%}
+.card.soon .body{padding:0;gap:2px}
+.card.soon h3{font-size:20px}
+.card.soon p{-webkit-line-clamp:3}
+.about{padding-top:clamp(28px,4vw,52px);padding-bottom:clamp(28px,4vw,52px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px 40px;align-items:start}
+.about h2{font-size:34px;line-height:1.05;margin:0}
+.about ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.about li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.about li svg{width:28px;height:28px}
+.about a{color:var(--blue);font-weight:700}
+@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}}
 footer{border-top:3px solid var(--line);padding-top:26px;padding-bottom:max(30px,env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px}
 footer p{margin:0}
 @media(max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}nav a{padding:8px 12px}.search{margin-left:0;width:100%}.search input{width:100%}}
 @media(prefers-reduced-motion:reduce){.cart,.card,.btn{transition:none}}
 </style>
 <script src="games.js"></script>
+<script src="share.js"></script>
 </head>
 <body>
 <header class="wrap">
@@ -133,9 +149,19 @@ footer p{margin:0}
   </section>
 </main>
 
-<footer class="wrap" id="about">
+<section class="wrap about" id="about" aria-labelledby="aboutT">
+  <h2 id="aboutT">letsdev.games는</h2>
+  <ul>
+    <li><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="5" width="22" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 25h8M14 21v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 10v6l5-3z" fill="#ff4f3b"/></svg><span>직접 만든 작은 게임들을 모아 두는 곳이에요. 설치나 가입 없이 휴대폰과 PC 브라우저에서 바로 플레이해요.</span></li>
+    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 4h13l4 4v16H6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 4v6h8V4M10 24v-7h9v7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span>게임 진행 상황은 지금 쓰는 브라우저에 저장돼요. 다른 기기에서 이어 하려면 게임 안의 저장 옮기기를 써 주세요.</span></li>
+    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3l3 7 7 .6-5.3 4.7 1.6 7.2L14 18.8 7.7 22.5l1.6-7.2L4 10.6l7-.6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>새 게임은 다 만들어지는 대로 하나씩 올라와요.</span></li>
+    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M10 9l-5 5 5 5M18 9l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>사이트와 게임 코드는 <a href="https://github.com/psj98/letsdev-games">GitHub</a>에서 볼 수 있어요.</span></li>
+  </ul>
+</section>
+
+<footer class="wrap">
   <p><b id="footName">letsdev.games</b> · <span id="footTag"></span></p>
-  <p>게임은 모두 무료예요. 진행 상황은 각자의 브라우저에 저장돼요.</p>
+  <p>게임은 모두 무료예요.</p>
 </footer>
 
 <script>
@@ -149,6 +175,11 @@ footer p{margin:0}
   const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>';
   const soonIcon = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M18 28v10M13 33h10"/><circle cx="44" cy="30" r="2.5" fill="currentColor"/><circle cx="50" cy="36" r="2.5" fill="currentColor"/></svg>';
 
+  const shareIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M4 11v5h12v-5"/></svg>';
+  // '새 게임' 딱지는 올린 날부터 이 기간 동안만 보여요.
+  const NEW_DAYS = 14;
+  const isNew = g => { if (!g.added) return false; const [y, m, d] = g.added.split('-').map(Number); return (Date.now() - new Date(y, m - 1, d).getTime()) / 864e5 < NEW_DAYS; };
+
   document.title = SITE.name;
   for (const id of ['siteName', 'footName']) document.getElementById(id).textContent = SITE.name;
   document.getElementById('footTag').textContent = SITE.tagline;
@@ -158,16 +189,18 @@ footer p{margin:0}
   if (feat) {
     document.getElementById('feat').innerHTML = `
       <a class="cart" href="${playUrl(feat)}" aria-label="${esc(feat.title)} 플레이">
-        <div class="shot" style="--tone:${esc(feat.color)}"><img src="${cover(feat)}" alt="${esc(feat.title)} 게임 화면"><span class="badge">새 게임</span></div>
+        <div class="shot" style="--tone:${esc(feat.color)}"><img src="${cover(feat)}" alt="${esc(feat.title)} 게임 화면">${isNew(feat) ? '<span class="badge">새 게임</span>' : ''}</div>
       </a>
       <div>
         <h1>${esc(feat.title)}</h1>
         <p>${esc(feat.desc)}</p>
         <ul class="tags">${feat.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
         <div class="meta"><span>장르 <b>${esc(feat.genre)}</b></span><span>기기 <b>${esc(feat.devices)}</b></span>${feat.added ? `<span>올린 날 <b>${esc(ymd(feat.added))}</b></span>` : ''}</div>
-        <a class="btn" href="${playUrl(feat)}">${playIcon}지금 플레이</a>
+        <div class="acts"><a class="btn" href="${playUrl(feat)}">${playIcon}지금 플레이</a><button type="button" class="btn2" id="shareFeat">${shareIcon}공유하기</button></div>
       </div>`;
   }
+
+  document.getElementById('shareFeat')?.addEventListener('click', () => window.shareGame?.(feat));
 
   const genres = ['전체', ...new Set(live.map(g => g.genre))];
   let genre = '전체', q = '';
@@ -188,8 +221,8 @@ footer p{margin:0}
 
   function card(g) {
     if (g.status !== 'live') return `
-      <div class="card soon"><div class="shot" style="background:transparent">${'<div class="soonart">' + soonIcon + '</div>'}</div>
-        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p><div class="foot"><span>${esc(g.genre)}</span></div></div></div>`;
+      <div class="card soon"><div class="soonart">${soonIcon}</div>
+        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p></div></div>`;
     return `
       <a class="card" href="${playUrl(g)}">
         <div class="shot" style="--tone:${esc(g.color)}"><img src="${cover(g)}" alt="" loading="lazy"></div>
@@ -212,7 +245,7 @@ footer p{margin:0}
   let recent = [];
   try { recent = JSON.parse(localStorage.getItem('portal:recent') || '[]'); } catch {}
   const rg = recent.map(r => ({ r, g: live.find(g => g.id === r.id) })).filter(x => x.g).slice(0, 4);
-  if (rg.length) {
+  if (rg.length && live.length >= 2) { // 게임이 하나뿐이면 바로 아래 카드와 겹쳐서 숨겨요
     document.getElementById('rrow').innerHTML = rg.map(({ r, g }) => `<a href="${playUrl(g)}"><img src="${cover(g)}" alt=""><span>${esc(g.title)}<br><small>${esc(ago(r.t))}</small></span></a>`).join('');
     document.getElementById('recent').hidden = false;
   }
