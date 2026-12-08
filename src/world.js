@@ -34,13 +34,15 @@ export const LAKE = { x: LK[0], z: LK[1], r: OLD_LAKE.r * K * 0.62 };
 // the old lake is now a wide, level snowfield (for rolling snowballs into snowmen): nothing stands on
 // it, and floodlight towers round its edge light it at night. fieldD: how far (x,z) is from its middle,
 // in the old map's units, with the same wobbly shore the lake had
-export const FIELD = { x: LAKE.x, z: LAKE.z, r: 24, y: 1.8, field: true };
-const FIELD_IN = OLD_LAKE.r + 4; // fully level inside this; it blends back into the hills by FIELD_IN + 12
+// a long oval running north-south, from just below the forest road down past where the lake was
+const FA = [-95, -30], FB = [-101, 30], FR = 14;
+export const FIELD = { x: (FA[0] + FB[0]) / 2, z: (FA[1] + FB[1]) / 2, r: 46, y: 1.8, field: true };
+// how far (x,z) is outside the field's edge, in metres (negative inside), with a softly wavy edge
 function fieldD(x, z) {
-  const r0 = Math.hypot(x, z), u = r0 > WARP_R ? unwarpR(r0) / r0 : 1, X = x * u / K, Z = z * u / K;
-  return Math.hypot(X - OLD_LAKE.x, Z - OLD_LAKE.z) + nz2(X * 0.03, Z * 0.03) * 7;
+  const vx = FB[0] - FA[0], vz = FB[1] - FA[1], t = clamp(((x - FA[0]) * vx + (z - FA[1]) * vz) / (vx * vx + vz * vz), 0, 1);
+  return Math.hypot(x - FA[0] - vx * t, z - FA[1] - vz * t) - FR + nz2(x * 0.05, z * 0.05) * 2.5;
 }
-export function inField(x, z, pad = 0) { return fieldD(x, z) < FIELD_IN + pad; }
+export function inField(x, z, pad = 0) { return fieldD(x, z) < pad; }
 // a second, bigger lake in the south-east corner, frozen over for skating: a flat sheet of ice
 // with a wavy shore, fenced round with an entrance and an exit facing the village
 // two frozen skating lakes: south-east, and north-east where the outer road now stops at either side
@@ -94,9 +96,8 @@ function rawHeight(x, z) {
   const rg = Math.pow(ridged(x * 0.022 + 5, z * 0.022), 2);
   h += smoothstep(WALL_A, WALL_B, d) * (26 + rg * 28) + smoothstep(BOUND + 6, SIZE / 2, d) * 20;
   h = Math.max(h, 1.3); // no water anywhere
-  // the snowfield where the lake was: level ground
-  const dl = Math.hypot(X - OLD_LAKE.x, Z - OLD_LAKE.z) + nz2(X * 0.03, Z * 0.03) * 7;
-  h = lerp(h, FIELD.y, 1 - smoothstep(FIELD_IN, FIELD_IN + 12, dl));
+  // the snowfield where the lake was: level ground, blending back into the hills over 12 m
+  h = lerp(h, FIELD.y, 1 - smoothstep(0, 12, fieldD(x, z)));
   // the skating lake: ground flattened to the ice, rising gently to the shore
   // level ground between the south-east lake's gates and the coast road
   { const ax = 60, az = 82, bx = 88, bz = 67, vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
@@ -129,9 +130,8 @@ export const ROADS = [
   { id: 'south', pts: [[0, 26], [7, 40], [-3, 55], [4, 70], [3, 84], [3, 96]], amp: 0, village: true },
   // the north street runs straight up and meets the outer road (a T junction)
   { id: 'north', pts: [[0, -26], [-6, -40], [1, -54], [-3, -68], [3, -80], [8, -92]], amp: 0, village: true, raw: true, snap: [null, 'nring'] },
-  { id: 'west', pts: [[-26, 0], [-40, 7], [-54, -2], [-70, 9], [-86, 14], [-95, 21]], amp: 0, village: true },
+  { id: 'west', pts: [[-26, 0], [-40, 7], [-54, -2], [-70, 9], [-86, 14]], amp: 0, village: true },
   { id: 'east', pts: [[26, 0], [40, -5], [56, -2], [70, -6], [86, -11]], amp: 0, village: true, raw: true },
-  { id: 'lake', pts: [[-95, 21], [-100, -5], [-119, -16], [-142, -6], [-160, 19], [-156, 47], [-134, 57], [-109, 51], [-95, 21]], amp: 3 },
   // the rest are laid out directly in map metres (raw) and their ends are snapped onto the
   // road they join, so no road pokes out past another or stops just short of it
   { id: 'forest', pts: [[-24, -51], [-29, -64], [-39, -76], [-54, -85], [-70, -85], [-82, -75], [-85, -60], [-75, -46], [-50, -33]], amp: 2.5, raw: true, snap: ['loop', 'loop'] },
@@ -144,9 +144,8 @@ export const ROADS = [
   // the north-east outer road runs up to the skating lake from both sides and stops at its gates
   { id: 'nring', pts: [[-41, -81], [-27, -84], [-11, -96], [19, -98], [33, -96], NE_IN2, NE_IN], amp: 2, raw: true, snap: ['forest', null] },
   { id: 'nring2', pts: [NE_OUT, NE_OUT2, [87, -22], [94, -12]], amp: 0.8, raw: true, snap: [null, 'coast'] },
-  // a lane from the forest loop down to the top of the lake road
-  { id: 'wlink', pts: [[-75, -46], [-84, -34], [-93, -14]], amp: 1, raw: true, snap: ['forest', 'lake'] },
-  { id: 'sw', pts: [[-84, 39], [-80, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['lake', 'coast'] },
+  // the west street bends south past the snowfield and runs on round the south-west to the coast road
+  { id: 'sw', pts: [[-79, 14], [-81, 22], [-80, 36], [-79, 60], [-70, 79], [-57, 93], [-33, 103], [-13, 101], [9, 88]], amp: 2, raw: true, snap: ['west', 'coast'] },
   { id: 'swloop', pts: [[-57, 93], [-47, 83], [-32, 79], [-18, 79], [-8, 88], [-6, 99]], amp: 1, raw: true, snap: ['sw', 'sw'] },
 ];
 // roads stop before the mountains
@@ -568,6 +567,12 @@ export class World {
       }
     }
     return false;
+  }
+  // near a landmark drawn as a big icon on the map (Santa, the campfire, the rinks' trees, the shop),
+  // where nothing to pick up is put, so the icon is never hidden under it
+  nearLandmark(x, z, r = 10) {
+    const L = [this.santa, this.fire, this.shopPos, ...(this.rinkTrees || [])];
+    return L.some(o => o && Math.hypot(x - o.x, z - o.z) < r);
   }
   isReserved(x, z, pad = 0) { return inField(x, z, 3 + pad) || this.reserved.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad); }
 
@@ -1509,7 +1514,7 @@ export class World {
     for (let i = 0; i < 48; i++) far = Math.max(far, edge(i / 48 * Math.PI * 2));
     F.r = far;
     F.headMat = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff1d0, emissiveIntensity: 0.1 });
-    const n = 7, towers = [];
+    const n = 9, towers = [];
     for (let i = 0; i < n; i++) {
       // just past the shore, clear of the road and of the other towers; nudged round if not
       // (past the road that runs round it, if there is no room this side of it)

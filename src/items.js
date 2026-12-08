@@ -38,7 +38,7 @@ export class Items {
         if (inner) { const a = r() * Math.PI * 2, d = RIN * Math.sqrt(r()); x = Math.cos(a) * d; z = Math.sin(a) * d; }
         else { x = (r() * 2 - 1) * R; z = (r() * 2 - 1) * R; if (Math.hypot(x, z) < RIN) continue; }
         // only where the character can walk to, and not right next to another item
-        if (!world.reachable(x, z, 1.0) || !world.awayFromEdge(x, z)) continue;
+        if (!world.reachable(x, z, 1.0) || !world.awayFromEdge(x, z) || world.nearLandmark(x, z)) continue;
         const gap = tries < 300 ? 5 : 2;
         if (placed.some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < gap * gap)) continue;
         const s = { x, z, y: world.walkHeight(x, z) }; placed.push(s); return s;
