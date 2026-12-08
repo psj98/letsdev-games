@@ -1,4 +1,7 @@
 # 매일 자정(한국 시간)에 Vercel 로 사이트를 다시 배포해요.
+# 그날(지난 24시간) main 에 올라온 커밋이 없으면 배포하지 않아요.
+# Actions 에서 직접 Run workflow 를 누르면 커밋 여부와 상관없이 바로 배포해요.
+# (main 에 push 해도 바로 배포되지 않도록 vercel.json 에서 자동 배포를 꺼 두었어요.)
 # Vercel 의 Deploy Hook 주소를 저장소 Secrets 의 VERCEL_DEPLOY_HOOK 에 넣어 두어야 동작해요.
 # (Vercel → 프로젝트 Settings → Git → Deploy Hooks 에서 main 브랜치로 만든 주소)
 name: 매일 자정 재배포
@@ -11,8 +14,29 @@ on:
 jobs:
   redeploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - name: 오늘 올라온 커밋 확인
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "직접 실행 — 커밋 확인 없이 배포해요."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/${{ github.repository }}/commits?sha=main&since=$since&per_page=1" --jq 'length')
+          if [ "$n" -gt 0 ]; then
+            echo "지난 24시간 동안 커밋이 있어요 — 배포해요."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "지난 24시간 동안 커밋이 없어요 — 배포를 건너뛰어요."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Vercel 재배포 요청
+        if: steps.check.outputs.deploy == 'true'
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
