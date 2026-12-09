@@ -762,7 +762,7 @@ class Game {
       else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; }
       else if (nearTree) {
         if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; }
-        else label = '재료를 더 모으면 여기에 트리를 만들 수 있어요';
+        else label = '재료를 더 모아야 해요';
       }
       if (label) prompt = label;
       if (ev.action && act) act();

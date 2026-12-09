@@ -216,7 +216,9 @@ export class UI {
     pop.innerHTML = `<div class="got">${img ? `<img src="${img}" alt="">` : ''}${esc(MATERIALS[id].name)} +1</div>${rows}${canBuild(inv) ? '<div class="ok">🎄 트리를 만들 수 있어요!</div>' : ''}`;
     pop.style.left = '0px'; pop.style.setProperty('--ax', (b.offsetLeft + b.offsetWidth / 2) + 'px');
     pop.classList.add('show');
-    clearTimeout(this._popT); this._popT = setTimeout(() => pop.classList.remove('show'), 1000);
+    // messages in the top-left corner step down below the bubble while it shows, so the two never overlap
+    const ts = $('#toasts'); ts.style.top = (pop.getBoundingClientRect().bottom + 12) + 'px';
+    clearTimeout(this._popT); this._popT = setTimeout(() => { pop.classList.remove('show'); if ($('#status').hidden) ts.style.top = ''; }, 1000);
   }
 
   show(id) { this.close(); $('#' + id).classList.add('open'); this.open = id; this.g.input.enabled = false; }
