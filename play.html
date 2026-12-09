@@ -117,7 +117,7 @@ body.on-start .sharepill{display:inline-flex}
     const f = document.createElement('iframe');
     f.src = 'games/' + encodeURIComponent(g.id) + '/index.html';
     f.title = g.title;
-    f.allow = 'fullscreen; autoplay; gamepad';
+    f.allow = 'fullscreen; autoplay; gamepad; clipboard-write; web-share';
     app.append(f);
     f.addEventListener('load', () => {
       clearTimeout(slow);
