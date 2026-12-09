@@ -83,6 +83,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .ib{width:44px;height:44px;display:grid;place-items:center;font-size:22px;line-height:1;padding:0}
 .ib:active{transform:translateY(2px)}
 #dn{width:44px;height:44px;display:grid;place-items:center;padding:0}
+#gfx{width:44px;height:44px;display:grid;place-items:center;padding:0;font:800 13px/1 system-ui,sans-serif;color:#8a949c;letter-spacing:.02em}#gfx.on{color:#d8322f}
 #dn svg{width:28px;height:28px}
 #music{width:44px;height:44px;display:grid;place-items:center}
 #music.on{box-shadow:0 0 0 3px var(--gold),0 6px 18px rgba(10,20,40,.18)}
@@ -210,7 +211,7 @@ body.touch #coach{bottom:calc(176px + var(--safeB))}
 #joyGhost i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.25);animation:ghostDrag 2.2s ease-in-out infinite}
 @keyframes ghostDrag{0%,15%{transform:none}45%,60%{transform:translate(0,-30px)}85%,100%{transform:translate(26px,-12px)}}
 #bSnow.hint{animation:freshGlow 1s ease-in-out 4}
-@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(72px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
+@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#gfx,#music,#mute{width:40px;height:40px;font-size:20px}#gfx{font-size:13px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(72px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
 @media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
 /* modals */
 .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(8,16,34,.55);padding:calc(12px + var(--safeT)) 12px calc(12px + var(--safeB))}
@@ -451,6 +452,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
     <button id="music" data-l="배경음" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
     <button id="mute" data-l="소리" class="tag" aria-label="소리 켜기/끄기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#1d2a33"/><path id="muteWave" d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/></svg></button>
     <button id="dn" data-l="낮·밤" class="tag" aria-label="낮/밤 바꾸기"></button>
+    <button id="gfx" data-l="화질 보통" class="tag" aria-label="화질 바꾸기 (보통/높음)">SD</button>
     <div id="musicMenu" class="tag" hidden>
       <b>배경음</b>
       <div id="musicList"></div>

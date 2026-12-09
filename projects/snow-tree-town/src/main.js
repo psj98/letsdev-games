@@ -54,10 +54,12 @@ class Game {
     this.canvas = $('#game');
     const touch = true; // mobile-only
     document.body.classList.add('touch');
-    this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4) };
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.q.low, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(devicePixelRatio, this.q.low ? 1.5 : 2));
-    r.shadowMap.enabled = true; r.shadowMap.type = this.q.low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    // 화질 "높음" (chosen in the menu): smooth edges, finer shadows and a sharper picture, even on phones
+    this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4), hq: store('snowtown:hq') === true };
+    const crisp = !this.q.low || this.q.hq;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: crisp, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(devicePixelRatio, crisp ? 2 : 1.5));
+    r.shadowMap.enabled = true; r.shadowMap.type = crisp ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false; this._shF = 0; // shadows are redrawn every other frame (see loop)
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.88; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
@@ -205,6 +207,9 @@ class Game {
     this.buildMapLegend();
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
+    // picture quality: the drawing setup is fixed when the game starts, so the switch saves and reloads
+    { const g = $('#gfx'), show = () => { g.dataset.l = this.q.hq ? '화질 높음' : '화질 보통'; g.textContent = this.q.hq ? 'HD' : 'SD'; g.classList.toggle('on', this.q.hq); };
+      show(); g.onclick = () => { store('snowtown:hq', !this.q.hq); this.q.hq = !this.q.hq; show(); this.save(); this.ui.toast(this.q.hq ? '화질 높음: 다시 불러오는 중…' : '화질 보통: 다시 불러오는 중…'); setTimeout(() => location.reload(), 600); }; }
     $('#bSnow').addEventListener('click', () => this.snowAction());
     // smash: turn to it and punch; it bursts as the fist lands
     $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
@@ -1223,7 +1228,7 @@ class Game {
     if (document.hidden || raw > 0.4 || document.getElementById('start')) { this._fr = null; return; }
     const F = this._fr || (this._fr = { n: 0, t: 0, good: 0, downs: this._fr0 || 0 });
     F.n++; F.t += raw; if (F.t < 2) return;
-    const fps = F.n / F.t, r = this.renderer, pr = r.getPixelRatio(), max = Math.min(devicePixelRatio || 1, this.q.low ? 1.5 : 2);
+    const fps = F.n / F.t, r = this.renderer, pr = r.getPixelRatio(), max = Math.min(devicePixelRatio || 1, this.q.low && !this.q.hq ? 1.5 : 2);
     let next = pr;
     if (fps < 40 && pr > 1) { next = Math.max(1, pr - 0.25); F.good = 0; F.downs++; this._fr0 = F.downs; }
     else if (fps > 56) { F.good += F.t; if (F.good >= 8 && pr < max && F.downs < 3) { next = Math.min(max, pr + 0.25); F.good = 0; } }
