@@ -861,12 +861,13 @@ class Game {
       let snow = null, sd = 4;
       for (const s of W.snowmen) { const d = Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z); if (d < sd) { sd = d; snow = s; } }
       let label = '';
+      const petting = pl.patT > 0 || !!this.patWalk; // mid-stroke: no 쓰다듬기 prompt
       const gift = this.gifts.nearest(pl.pos.x, pl.pos.z);
       const npc = this.villagers.nearest(pl.pos.x, pl.pos.z);
       if (gift) { act = () => this.openGift(gift); label = '선물 상자 열기'; btn = '열기'; ico = '🎁'; at = [gift.x, null, gift.z, 1.6]; }
       else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; ico = '🚗'; at = [v.center.x, v.mesh?.position.y, v.center.z, 2.6]; }
       else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; ico = '💬'; at = [npc.x, npc.mesh?.position.y, npc.z, 2.7]; }
-      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = ANIMAL_ICO[h.a.kind] || '🐾'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
+      else if (!petting && this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = ANIMAL_ICO[h.a.kind] || '🐾'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
       else if (W.carousel && Math.hypot(pl.pos.x - W.carousel.x, pl.pos.z - W.carousel.z) < W.carousel.R + 2.3) { const C = W.carousel; act = () => this.rideCarousel(); label = '회전목마 타기'; btn = '타기'; ico = '🎠'; at = [C.x, C.y, C.z, 6.9]; }
       else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; ico = '🪑'; at = [bench.x, bench.y, bench.z, 1.7]; }
       else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; ico = '👋'; at = [snow.x, snow.y, snow.z, (snow.h || 2.6) + 0.4]; }
@@ -876,7 +877,7 @@ class Game {
         at = [W.plazaTree.x, W.plazaTree.y, W.plazaTree.z, 4.5]; // the bubble floats on the tree itself
       }
       // a villager out walking an animal: the animal can be stroked too, from its own bubble
-      if (npc && !gift && !v) { const h = this.nearestAnimal(); if (h) { act2 = () => this.pat(h); ico2 = ANIMAL_ICO[h.a.kind] || '🐾'; at2 = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; } }
+      if (npc && !gift && !v && !petting) { const h = this.nearestAnimal(); if (h) { act2 = () => this.pat(h); ico2 = ANIMAL_ICO[h.a.kind] || '🐾'; at2 = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; } }
       // mid-conversation the speech bubble itself is what you tap for the next line
       talking = !!(npc && this.villagers.active === npc && act);
       if (talking) act2 = null; // no petting bubble while the conversation is open

@@ -72,7 +72,14 @@ export const sfx = {
   enter() { tone(330, 0, 0.12, 'triangle', 0.3); tone(495, 0.08, 0.15, 'triangle', 0.3); },
   fanfare() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.35)); [1568, 2093].forEach((f, i) => tone(f, 0.75 + i * 0.1, 0.6, 'sine', 0.2)); },
   talk() { tone(660, 0, 0.07, 'sine', 0.2); tone(880, 0.07, 0.09, 'sine', 0.16); },
-  jump() { tone(440, 0, 0.1, 'sine', 0.2); tone(660, 0.04, 0.1, 'sine', 0.15); },
+  // a soft springy 'boing' that rises as the character leaves the ground
+  jump() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.14);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.22);
+  },
   // footstep, played the moment a foot lands: a granular crunch on snow (lots of tiny packed-snow
   // crackles), a firm heel tap with a little scuff on roads and paving
   // a snowball bursting: a deep soft thump and a long crumbly crunch
@@ -94,9 +101,9 @@ export const sfx = {
   skateKick(v = 1) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = crunchBuf(); s.playbackRate.value = 1.6 + Math.random() * 0.3;
-    f.type = 'bandpass'; f.frequency.value = 3400 + Math.random() * 600; f.Q.value = 1.1;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * v, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    s.buffer = crunchBuf(); s.playbackRate.value = 1.2 + Math.random() * 0.2;
+    f.type = 'lowpass'; f.frequency.value = 1700 + Math.random() * 300; f.Q.value = 0.5;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 * v, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
     s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.3);
   },
   step(snow) {
@@ -165,7 +172,7 @@ export const engine = {
     if (kind === 'sleigh' || kind === 'skate') {
       const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
-      if (kind === 'skate') { f.frequency.value = 2600; f.Q.value = 1.4; }
+      if (kind === 'skate') { f.type = 'lowpass'; f.frequency.value = 1300; f.Q.value = 0.4; }
       s.connect(f); f.connect(out); s.start(); srcs.push(s);
       this.nodes = { out, srcs, f };
     } else {
@@ -183,7 +190,7 @@ export const engine = {
     if (this.kind !== kind || this.g !== gen || !this.nodes) this.start(kind);
     const n = this.nodes, t = ctx.currentTime, sp = Math.abs(speed);
     if (kind === 'skate') { // blades hissing over the ice, louder and brighter with speed
-      n.out.gain.setTargetAtTime(Math.min(0.13, sp * 0.02), t, 0.1); n.f.frequency.setTargetAtTime(2200 + sp * 160, t, 0.1);
+      n.out.gain.setTargetAtTime(Math.min(0.045, sp * 0.008), t, 0.25); n.f.frequency.setTargetAtTime(1100 + sp * 60, t, 0.25);
       return;
     }
     if (kind === 'sleigh') {

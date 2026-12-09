@@ -1438,7 +1438,11 @@ export class World {
     // big gift sacks heaped on the roof round the tree, the smaller ones tucked under its branches
     // (each sack is placed by hand so that all of it stays on the roof: |x| + r < 9, |z| + r < 6.5)
     const SACKS = [[-6.6, -2.4, 4.0, 0xc8262b], [6.6, -2.6, 4.0, 0x2f8f5a], [-3.7, -5.0, 2.7, 0xd9b07a], [3.8, -5.0, 2.7, 0x8a5a36],
-      [-7.6, -5.3, 2.3, 0x3f7fb0], [7.6, -5.3, 2.3, 0xc8262b], [0, -5.5, 1.9, 0x2f8f5a]];
+      [-7.6, -5.3, 2.3, 0x3f7fb0], [7.6, -5.3, 2.3, 0xc8262b], [0, -5.5, 1.9, 0x2f8f5a],
+      // more sacks scattered round the front and sides of the roof, all different sizes
+      [-5.7, 0.2, 1.5, 0xd9b07a], [5.3, 1.5, 1.25, 0x7a4fd0], [8.2, -0.9, 1.1, 0xd8322f], [0.7, 4.9, 1.3, 0xf2c14e],
+      [-3.9, 4.6, 1.45, 0x2f8f5a], [4.3, 5.9, 0.85, 0x3f7fb0], [-8.2, -1.6, 1.0, 0x8a5a36], [-8.3, 3.1, 0.9, 0xf2c14e],
+      [2.9, -6.1, 0.8, 0xd9b07a], [-6.8, 5.7, 0.95, 0xc8262b]];
     for (const [sx, sz, ss] of SACKS) console.assert(Math.abs(sx) + 0.5 * ss < 9 && Math.abs(sz) + 0.5 * ss < 6.5, 'roof sack off the roof');
     this.roofSacks = SACKS.map(([sx, sz, ss]) => ({ x: sx, z: sz, r: 0.5 * ss }));
     SACKS.forEach(([sx, sz, ss, sc], i) => {
@@ -1463,24 +1467,6 @@ export class World {
     for (const gx of [-6.2, 6.2, -8.6]) { const q = new THREE.Vector3(gx, 0, d / 2 + 1.8).applyMatrix4(M); this.addCircle(q.x, q.z, 1.6); }
     this.addOBox(x, z, rot, w / 2 + 0.3, d / 2 + 0.3);
     this.buildings.push({ x, y, z, rot, hw: w / 2, hd: d / 2, c: '#3f6f8f' });
-    // shop sign in a clean modern Korean face (Do Hyeon), redrawn once the web font has loaded
-    const drawSign = (g, W, H) => {
-      g.clearRect(0, 0, W, H);
-      g.fillStyle = '#fffaf2'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#d8322f'; g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14);
-      g.fillStyle = '#1f5e45'; g.font = '150px "Do Hyeon", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if ('letterSpacing' in g) g.letterSpacing = '24px';
-      g.fillText('상점', W / 2 + 12, H / 2 + 4);
-      // a little gold star either side
-      const star = (cx, cy, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); g.fill(); };
-      g.fillStyle = '#f2b632'; star(W / 2 - 230, H / 2, 38); star(W / 2 + 230, H / 2, 38);
-    };
-    const tex = canvasTex(1024, 192, drawSign);
-    document.fonts?.load('150px "Do Hyeon"').then(() => { drawSign(tex.image.getContext('2d'), 1024, 192); tex.needsUpdate = true; }).catch(() => {});
-    this.signTex = tex;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25 }));
-    sign.position.copy(new THREE.Vector3(0, 5.4, d / 2 + 0.08).applyMatrix4(M)); sign.rotation.y = rot;
-    this.scene.add(sign);
     this.shopPos = new THREE.Vector3(0, 0, d / 2 + 3).applyMatrix4(M); this.shopPos.y = y;
   }
 
