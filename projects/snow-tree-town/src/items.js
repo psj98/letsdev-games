@@ -62,7 +62,10 @@ export class Items {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
         totalEmissiveRadiance += vec3(0.7, 0.88, 1.0) * fr * 0.9;
-        diffuseColor.a = mix(diffuseColor.a, 0.55, fr); // a softer rim: a hard opaque edge shimmered and looked broken`);
+        diffuseColor.a = mix(diffuseColor.a, 0.55, fr); // a softer rim: a hard opaque edge shimmered and looked broken`)
+        // the rim is always a pale icy white: on the side away from the sun the lighting turned it into a dark outline
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.94, 1.0), clamp(fr * 1.1, 0.0, 0.9));`);
     };
     this.bubbleMat = bubbleMat;
     this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 28, 18), bubbleMat, this.mats.length);
