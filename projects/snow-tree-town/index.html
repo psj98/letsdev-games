@@ -133,8 +133,10 @@ body.mapOpen #prompt,body.mapOpen #prompt2{display:none!important} /* the big ma
 #pad{width:170px;height:170px;display:block}
 #pad .round{position:absolute!important;width:58px;height:58px}
 #pad #btnJump{right:0;bottom:0;width:78px;height:78px;font-size:18px}
-#pad #bSnow{right:42px;bottom:99px}
-#pad #bCam{right:99px;bottom:42px;font-size:26px}
+#pad #bSnow{right:10px;bottom:110px}
+#pad #bSmash{right:81px;bottom:81px;font-size:26px}
+#pad #bSmash:disabled{opacity:.38;filter:grayscale(1)}
+#pad #bCam{right:110px;bottom:10px;font-size:26px}
 /* what you can do here floats over the thing itself, as a speech bubble you tap */
 #prompt.float,#prompt2.float{bottom:auto!important;left:0;top:0;transform:translate(-50%,-100%);font-size:16px;padding:7px 13px}
 #prompt.float::before,#prompt2.float::before{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-top-color:var(--pine);border-bottom:0}
@@ -472,6 +474,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 <div id="joyGhost" aria-hidden="true" hidden><i></i></div>
 <div id="pad" class="hud">
   <button class="round" id="bSnow" aria-label="눈덩이 굴리기" title="눈덩이 굴리기" hidden>⛄</button>
+  <button class="round" id="bSmash" aria-label="눈사람·눈덩이 부수기" title="부수기" disabled>💥</button>
   <button class="round" id="bCam" aria-label="사진 찍기 (셀카 모드)">📷</button>
   <button class="round" id="btnJump">점프</button>
 </div>

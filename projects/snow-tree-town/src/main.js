@@ -205,6 +205,7 @@ class Game {
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
     $('#bSnow').addEventListener('click', () => this.snowAction());
+    $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (t) t.pile ? this.smashPile(t.pile) : this.smashSnowman(t.sm); });
     this.setupPhoto();
     this.paintDayButton();
     this.buildMinimapBase();
@@ -642,6 +643,14 @@ class Game {
     else { const h = v.heading, fx = Math.sin(h), fz = Math.cos(h), k = Math.max(0, v.def.L / 2 - v.def.W / 2); for (const s of [-1, 0, 1]) pts.push({ x: c.x + fx * k * s, z: c.z + fz * k * s }); }
     return { x: c.x, y: c.y, z: c.z, pts };
   }
+  // the snowman or snowball (a pile not yet made into a snowman) right by the player, if any
+  smashTarget() {
+    const pl = this.player; if (pl.vehicle || pl.bench) return null;
+    let best = null, bd = 1e9;
+    for (const sp of this.snow.piles) { if (sp.sm) continue; const r = sp.balls.reduce((m, b) => Math.max(m, b.r), 0.4), d = Math.hypot(sp.x - pl.pos.x, sp.z - pl.pos.z) - r; if (d < 1.4 && d < bd) { bd = d; best = { pile: sp }; } }
+    for (const sm of this.world.snowmen) { const d = Math.hypot(sm.x - pl.pos.x, sm.z - pl.pos.z) - 0.9; if (d < 1.4 && d < bd) { bd = d; best = { sm }; } }
+    return best;
+  }
   smashPile(sp) {
     const y = sp.y ?? this.world.heightAt(sp.x, sp.z), r = sp.balls.reduce((m, b) => Math.max(m, b.r), 0.4);
     this.snow.piles.splice(this.snow.piles.indexOf(sp), 1); this.snow.remove(sp); this.save();
@@ -910,7 +919,8 @@ class Game {
         sn.place(pl, d < 2 ? d : 0);
         // the ball rolls only on snow: onto a road, the plaza or the ice, or into anything, and it bursts
         const s = sn.heldSpot(pl), off = !W.isSnow(s.x, s.z) || !W.isSnow(pl.pos.x, pl.pos.z);
-        if (off || this.snowballHits(s.x, s.z, sn.size * 0.85, pl.pos.y)) {
+        // ... and jumping with it bursts it too
+        if (off || !pl.grounded || this.snowballHits(s.x, s.z, sn.size * 0.85, pl.pos.y)) {
           const b = sn.shatter(); sfx.burst();
           for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.puff(b.x + Math.cos(a) * b.r * 0.7, b.y - b.r * 0.3, b.z + Math.sin(a) * b.r * 0.7, 1 + b.r); }
           this.puff(b.x, b.y, b.z, 1.4 + b.r * 1.5);
@@ -933,7 +943,9 @@ class Game {
         if (!seen) { try { localStorage.setItem('snowtown:snowhint', '1'); } catch {}
           this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
           b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 4200); } }
-      b.classList.toggle('on', sn.holding); }
+      b.classList.toggle('on', sn.holding);
+      // the smash button wakes up only next to a snowman or a snowball
+      $('#bSmash').disabled = !(free && !sn.holding && this.smashTarget()); }
 
     // sky / world
     const env = this.sky.update(dt, t, focus);
@@ -1207,12 +1219,12 @@ if (!IS_MOBILE) {
   const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['E', '타기·상호작용'], ['F', '눈덩이'], ['Q', '손 흔들기'], ['C', '사진']];
   $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
   // the key for each on-screen button, shown on its corner
-  for (const [id, k] of [['bSnow', 'F'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
+  for (const [id, k] of [['bSnow', 'F'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
   // F / Q / C press the snowball, wave and camera buttons (C takes the picture once in photo mode)
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
     const g = window.__game; if (!g || document.getElementById('start')) return;
-    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyC: 'bCam' }[e.code] : null;
+    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyX: 'bSmash', KeyC: 'bCam' }[e.code] : null;
     const b = id && document.getElementById(id); if (!b || b.hidden || !b.offsetParent) return;
     e.preventDefault(); b.click(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120);
   });
