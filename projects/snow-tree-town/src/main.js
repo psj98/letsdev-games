@@ -195,7 +195,6 @@ class Game {
     this.buildMapLegend();
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
-    $('#bWave').addEventListener('click', () => this.wave());
     $('#bSnow').addEventListener('click', () => this.snowAction());
     this.setupPhoto();
     this.paintDayButton();
@@ -1086,12 +1085,12 @@ if (!IS_MOBILE) {
   const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['E', '타기·상호작용'], ['F', '눈덩이'], ['Q', '손 흔들기'], ['C', '사진']];
   $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
   // the key for each on-screen button, shown on its corner
-  for (const [id, k] of [['bSnow', 'F'], ['bWave', 'Q'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
+  for (const [id, k] of [['bSnow', 'F'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
   // F / Q / C press the snowball, wave and camera buttons (C takes the picture once in photo mode)
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
     const g = window.__game; if (!g || document.getElementById('start')) return;
-    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyQ: 'bWave', KeyC: 'bCam' }[e.code] : null;
+    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyC: 'bCam' }[e.code] : null;
     const b = id && document.getElementById(id); if (!b || b.hidden || !b.offsetParent) return;
     e.preventDefault(); b.click(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120);
   });
