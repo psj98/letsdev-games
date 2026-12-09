@@ -260,6 +260,9 @@ class Game {
   // stroke an animal: both stand still; it shuts its eyes happily and hearts float up
   pat(hit) {
     const pl = this.player, a = hit.a;
+    // a little way off: walk up to the animal first (it waits), then crouch and stroke it
+    if (!pl.vehicle && !pl.bench && Math.hypot(a.x - pl.pos.x, a.z - pl.pos.z) > 1.35) { this.patWalk = { hit, t: 0 }; a.patT = 4; return; }
+    this.patWalk = null;
     pl.heading = Math.atan2(a.x - pl.pos.x, a.z - pl.pos.z); pl.waveT = 0; pl.patT = 2.8; this.patting = a; this.heartT = 0;
     if (pl.skate) { pl.skate.x = pl.skate.z = 0; }
     a.patT = 2.8;
@@ -720,7 +723,14 @@ class Game {
       const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
       if (this.waveStill && (Math.hypot(inp.x, inp.y) < 0.05 || !(pl.waveT > 0.3 || pl.patT > 0))) this.waveStill = false;
       const still = this.waveStill ? 0 : 1;
-      let mx = (fx * inp.y + rx * inp.x) * still, mz = (fz * inp.y + rz * inp.x) * still; const ml = Math.hypot(mx, mz);
+      let auto = null;
+      if (this.patWalk) { // on the way to stroke an animal: stopped by the joystick, a jump, or after a few seconds
+        const w = this.patWalk, a = w.hit.a, dx = a.x - pl.pos.x, dz = a.z - pl.pos.z, d = Math.hypot(dx, dz); w.t += dt;
+        if (Math.hypot(inp.x, inp.y) > 0.05 || ev.jump) { this.patWalk = null; a.patT = 0; }
+        else if (d < 1.3 || w.t > 3.5) { this.patWalk = null; if (d < 3) this.pat(w.hit); else a.patT = 0; }
+        else auto = [dx / d * 0.6, dz / d * 0.6];
+      }
+      let mx = auto ? auto[0] : (fx * inp.y + rx * inp.x) * still, mz = auto ? auto[1] : (fz * inp.y + rz * inp.x) * still; const ml = Math.hypot(mx, mz);
       const target = ml > 0.05 ? 6 * Math.min(1, ml) : 0;
       pl.speed = lerp(pl.speed, target, Math.min(1, dt * 10));
       // jumping ends any interaction: stroking, waving (and talking, below)
