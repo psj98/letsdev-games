@@ -43,7 +43,7 @@ export class Sky {
     this.sun = new THREE.DirectionalLight(0xffffff, 2);
     this.sun.castShadow = true;
     const ss = quality.low ? 1024 : 2048; this.sun.shadow.mapSize.set(ss, ss);
-    const sc = this.sun.shadow.camera; sc.left = -55; sc.right = 55; sc.top = 55; sc.bottom = -55; sc.near = 1; sc.far = 260;
+    const sc = this.sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; // shadows only round the player sc.near = 1; sc.far = 260;
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04;
     scene.add(this.sun, this.sun.target);
     scene.fog = new THREE.Fog(0xdde6ee, 60, 420);

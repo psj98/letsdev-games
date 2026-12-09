@@ -12,6 +12,12 @@ const WARP_R = 72, WARP_F = 0.45;
 const unwarpR = (r) => r <= WARP_R ? r : WARP_R + (r - WARP_R) / WARP_F;   // new → old distance
 const warpR = (r) => r <= WARP_R ? r : WARP_R + (r - WARP_R) * WARP_F;     // old → new distance
 const warpPt = ([x, z]) => { const r = Math.hypot(x, z); if (r <= WARP_R) return [x, z]; const k = warpR(r) / r; return [Math.round(x * k * 10) / 10, Math.round(z * k * 10) / 10]; };
+// split merged parts into blocks of the map (by each part's centre)
+function cells(parts, size) {
+  const m = new Map();
+  for (const p of parts) { if (!p) continue; p.computeBoundingBox(); const b = p.boundingBox, k = Math.floor((b.min.x + b.max.x) / 2 / size) * 1000 + Math.floor((b.min.z + b.max.z) / 2 / size); (m.get(k) || m.set(k, []).get(k)).push(p); }
+  return [...m.values()];
+}
 export const BOUND = Math.round(warpR(168)) + 7; // playable bound: snowy mountains rise from just inside it
 const N = 256;                    // terrain segments
 const RES = SIZE / N;
@@ -750,7 +756,8 @@ export class World {
       if (made.length < 4) console.warn('hamlet houses placed', made.length); }
 
     const solidMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
-    const m = new THREE.Mesh(merge(P.solid), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m);
+    // in blocks of the map, so that only the blocks in view (and near the player, for shadows) are drawn
+    for (const list of cells(P.solid, 48)) { const m = new THREE.Mesh(merge(list), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m); }
     this.windowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xffc46b, emissiveIntensity: 0 });
     const lit = new THREE.Mesh(merge(P.lit), this.windowMat); this.scene.add(lit);
     // the roof lights glow in their own colours at night
@@ -811,7 +818,7 @@ export class World {
   // a string of coloured Christmas bulbs between two points (in the building's own frame), sagging a little
   bulbs(M, ax, ay, az, bx, by, bz, sag = 0.12, C = BULBS, size = 0.14) {
     const L = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(2, Math.round(L / 0.55));
-    const g = new THREE.SphereGeometry(size, 6, 4);
+    const g = this._bulbGeo?.size === size ? this._bulbGeo.g : (this._bulbGeo = { size, g: new THREE.OctahedronGeometry(size * 1.12) }).g; // 8 triangles a bulb: at this size nobody sees the facets
     for (let i = 0; i <= n; i++) {
       const t = i / n, c = C[(this.bulbI = (this.bulbI || 0) + 1) % C.length];
       const p = part(g, c, T(ax + (bx - ax) * t, ay + (by - ay) * t - Math.sin(t * Math.PI) * sag, az + (bz - az) * t)); p.applyMatrix4(M); this.P.deco.push(p);
@@ -1415,10 +1422,14 @@ export class World {
       if (s > 0.6) this.addCircle(x, z, 0.85 * s);
     }
     const inst = (geo, list, cast = true) => {
-      const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length;
+      // one instanced mesh per block of the map, so blocks out of view (or out of the shadow's reach) are skipped
+      const blocks = new Map(); for (const it of list) { const k = Math.floor(it[0] / 48) * 1000 + Math.floor(it[2] / 48); (blocks.get(k) || blocks.set(k, []).get(k)).push(it); }
       const o = new THREE.Object3D();
-      list.forEach(([x, y, z, s, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-      m.castShadow = cast; m.receiveShadow = true; this.scene.add(m); return m;
+      for (const part of blocks.values()) {
+        const m = new THREE.InstancedMesh(geo, mat, part.length);
+        part.forEach(([x, y, z, s, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+        m.computeBoundingSphere(); m.castShadow = cast; m.receiveShadow = true; this.scene.add(m);
+      }
     };
     inst(pineGeo, trees); inst(bushGeo, bushes); inst(rockGeo, rocks);
     this.trees = trees;
