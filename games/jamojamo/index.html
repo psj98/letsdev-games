@@ -414,7 +414,7 @@ function submit() {
   busy = true;
   const row = rows()[r];
   [...row.children].slice(0, 6).forEach((t, i) => {
-    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, i * 230);
+    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, 0); // 여섯 칸을 한 번에 뒤집어요
   });
   setTimeout(() => {
     row.querySelector('.word').textContent = compose([...g]);
@@ -425,7 +425,7 @@ function submit() {
       else toast('아쉬워요! 정답은 ' + answer);
       setTimeout(() => openResult(), win ? 1300 : 1700);
     }
-  }, 6 * 230 + 260);
+  }, 480);
 }
 kb.addEventListener('click', e => { const b = e.target.closest('.k'); if (b) { press(b.dataset.k); b.blur(); } });
 
