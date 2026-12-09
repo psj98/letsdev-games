@@ -759,16 +759,17 @@ export class World {
     // in blocks of the map, so that only the blocks in view (and near the player, for shadows) are drawn
     for (const list of cells(P.solid, 48)) { const m = new THREE.Mesh(merge(list), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m); }
     this.windowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xffc46b, emissiveIntensity: 0 });
-    const lit = new THREE.Mesh(merge(P.lit), this.windowMat); this.scene.add(lit);
+    for (const l of cells(P.lit, 48)) this.scene.add(new THREE.Mesh(merge(l), this.windowMat));
     // the roof lights glow in their own colours at night
     if (P.deco.length) {
       this.decoMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.1 });
       this.decoMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
       this.decoMat.customProgramCacheKey = () => 'roof-bulbs';
-      this.scene.add(new THREE.Mesh(merge(P.deco), this.decoMat));
+      for (const l of cells(P.deco, 48)) this.scene.add(new THREE.Mesh(merge(l), this.decoMat));
     }
     if (P.glow.length) { const g = new THREE.Mesh(merge(P.glow), this.glowMat); g.castShadow = true; g.receiveShadow = true; this.scene.add(g); }
-    const dark = new THREE.Mesh(merge(P.dark), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.2 })); this.scene.add(dark);
+    const darkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.2 });
+    for (const l of cells(P.dark, 48)) this.scene.add(new THREE.Mesh(merge(l), darkMat));
   }
 
   // search around (radius, angle) for a free spot facing the plaza
@@ -1024,7 +1025,7 @@ export class World {
     const white = 0xfafcff, coal = 0x222222;
     const two = design === 2;
     const balls = two ? [[0.82, 0.72], [0.56, 1.9]] : [[0.75, 0.65], [0.55, 1.65], [0.4, 2.4]];
-    for (const [r, by] of balls) add(sph(r, 14, 10), white, T(0, by, 0));
+    for (const [r, by] of balls) add(sph(r, 11, 8), white, T(0, by, 0));
     const [hr, hy] = balls[balls.length - 1];
     const neckY = two ? 1.42 : 2.02, armY = two ? 1.25 : 1.8, armX = two ? 0.72 : 0.5;
     // face
@@ -1189,7 +1190,8 @@ export class World {
     const embers = new THREE.Points(eg, new THREE.PointsMaterial({ color: 0xffb347, size: 0.16, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     embers.position.copy(fl.position); embers.frustumCulled = false; this.scene.add(embers);
     const eSt = Array.from({ length: NE }, () => ({ t: r() * 2.4, x: 0, z: 0, vx: 0, vz: 0 }));
-    const light = new THREE.PointLight(0xff8a3a, 0, 18, 1.6); light.position.set(x, y + 1.8 * S, z); this.scene.add(light);
+    // its glow goes through the shared lamp lights (no real PointLight: every material would pay for it)
+    const light = { x, y, z, h: 1.8 * S, k: 0 };
     this.fire = { flames, embers, eSt, light, x, z };
     this.addCircle(x, z, 1.6 * S);
     this.reserved.push({ x, z, r: 7 });
@@ -1202,7 +1204,7 @@ export class World {
     F.eSt.forEach((e, i) => { e.t += dt; if (e.t > 2.4) { e.t = 0; e.x = (Math.random() - 0.5) * 0.8; e.z = (Math.random() - 0.5) * 0.8; e.vx = (Math.random() - 0.5) * 0.5; e.vz = (Math.random() - 0.5) * 0.5; }
       ep.setXYZ(i, e.x + e.vx * e.t + Math.sin(t * 3 + i) * 0.1, 0.8 + e.t * 1.6, e.z + e.vz * e.t); });
     ep.needsUpdate = true;
-    F.light.intensity = (0.6 + night * 3.2) * (0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07) * 6;
+    F.light.k = 2.4 * (0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07);
   }
 
   santaStatue(x, y, z, rot) {
@@ -1267,7 +1269,7 @@ export class World {
     const n = 3 + Math.floor(r() * 2);
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2 + r(), rr = 0.7 + r() * 0.4, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, s = 1.05 + r() * 0.5, c = cols[Math.floor(r() * cols.length)];
-      add(sph(0.5 * s, 12, 9), c, T(x, 0.42 * s, z, 0, 0, 0, 1, 1.05, 1));
+      add(sph(0.5 * s, 9, 6), c, T(x, 0.42 * s, z, 0, 0, 0, 1, 1.05, 1));
       add(cyl(0.1 * s, 0.18 * s, 0.2 * s, 8), c, T(x, 0.92 * s, z));
       add(cyl(0.16 * s, 0.16 * s, 0.06, 8), ribbon[Math.floor(r() * 3)], T(x, 0.86 * s, z));
       add(cone(0.2 * s, 0.22 * s, 8), c, T(x, 1.1 * s, z, Math.PI, 0, 0));
@@ -1327,7 +1329,7 @@ export class World {
     this.roofSacks = SACKS.map(([sx, sz, ss]) => ({ x: sx, z: sz, r: 0.5 * ss }));
     SACKS.forEach(([sx, sz, ss, sc], i) => {
       const cord = [0xf2c14e, 0xffffff, 0xd8322f][i % 3];
-      add(P.glow, sph(0.5 * ss, 14, 10), sc, T(sx, rb + 0.42 * ss, sz, 0, 0, 0, 1, 1.05, 1));
+      add(P.glow, sph(0.5 * ss, 10, 7), sc, T(sx, rb + 0.42 * ss, sz, 0, 0, 0, 1, 1.05, 1));
       add(P.glow, cyl(0.1 * ss, 0.18 * ss, 0.2 * ss, 8), sc, T(sx, rb + 0.92 * ss, sz));
       add(P.glow, cyl(0.16 * ss, 0.16 * ss, 0.07 * ss, 8), cord, T(sx, rb + 0.86 * ss, sz));
       add(P.glow, cone(0.2 * ss, 0.22 * ss, 8), sc, T(sx, rb + 1.1 * ss, sz, Math.PI, 0, 0));
@@ -1338,7 +1340,12 @@ export class World {
       add(P.glow, sph(0.2, 6, 4), ribc, T(bx, rb + bs + 0.08, bz));
     }
     // gift sacks piled up in front, either side of the door
-    this.giftPile(M, -6.2, d / 2 + 1.6, 11); this.giftPile(M, 6.2, d / 2 + 1.6, 23); this.giftPile(M, -8.6, d / 2 + 1.3, 37);
+    // each pile on the ground right where it stands (the lowest point under it)
+    for (const [cx, cz, sd] of [[-6.2, d / 2 + 1.6, 11], [6.2, d / 2 + 1.6, 23], [-8.6, d / 2 + 1.3, 37]]) {
+      const c = new THREE.Vector3(cx, 0, cz).applyMatrix4(M); let gy = Infinity;
+      for (let k = 0; k < 9; k++) { const a = k / 8 * Math.PI * 2, rr = k === 8 ? 0 : 1.6; gy = Math.min(gy, this.groundAt(c.x + Math.cos(a) * rr, c.z + Math.sin(a) * rr)); }
+      this.giftPile(T(c.x, Math.min(gy, y + 0.3) - 0.05, c.z, 0, rot, 0), 0, 0, sd);
+    }
     for (const gx of [-6.2, 6.2, -8.6]) { const q = new THREE.Vector3(gx, 0, d / 2 + 1.8).applyMatrix4(M); this.addCircle(q.x, q.z, 1.6); }
     this.addOBox(x, z, rot, w / 2 + 0.3, d / 2 + 0.3);
     this.buildings.push({ x, y, z, rot, hw: w / 2, hd: d / 2, c: '#3f6f8f' });
@@ -1505,7 +1512,7 @@ export class World {
     }
     // each light pool is draped over the ground under its lamp (a flat square would sink into
     // the slope on one side and only half of it would show)
-    const G = 12, pPos = [], pUv = [], pIdx = [], pLc = [];
+    const G = 6, pPos = [], pUv = [], pIdx = [], pLc = [];
     for (const l of list) {
       const b = pPos.length / 3;
       for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
@@ -1532,6 +1539,7 @@ export class World {
     post.castShadow = head.castShadow = true;
     pool.renderOrder = 2; cones.renderOrder = 3;
     this.scene.add(post, head, bulb, pool, cones);
+    (this.nightOnly || (this.nightOnly = [])).push(pool, cones); // not drawn at all by day
   }
 
   // a floodlight tower at (x,z), its two lamps tilted toward angle a's opposite (the middle of what it
@@ -1842,6 +1850,7 @@ export class World {
     this.bulbMat.emissiveIntensity = 0.2 + night * 3.5;
     this.poolMat.opacity = night * 0.85;
     this.coneMat.opacity = night * 0.16;
+    if (this.nightOnly) for (const m of this.nightOnly) m.visible = night > 0.02;
     // snowmen wave back
     for (const s of this.snowmen) {
       const d = Math.atan2(Math.sin(s.face - s.holder.rotation.y), Math.cos(s.face - s.holder.rotation.y));

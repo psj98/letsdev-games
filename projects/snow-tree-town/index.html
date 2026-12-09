@@ -150,7 +150,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .toast{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;font-size:15px;animation:tin .25s ease-out;pointer-events:none}
 .toast img{width:30px;height:30px}
 .toast span{white-space:pre-line}
-body.touch .toast{max-width:calc(100vw - 150px);font-size:14px}
+body.touch .toast{max-width:calc(100vw - 168px);font-size:14px}
 @keyframes tin{from{transform:translateX(-20px);opacity:0}}
 #speed{bottom:calc(86px + var(--safeB));right:calc(14px + var(--safeR));padding:6px 12px;font-size:15px;display:none}
 /* touch controls */
@@ -207,7 +207,7 @@ body.touch #coach{bottom:calc(176px + var(--safeB))}
 #joyGhost i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.25);animation:ghostDrag 2.2s ease-in-out infinite}
 @keyframes ghostDrag{0%,15%{transform:none}45%,60%{transform:translate(0,-30px)}85%,100%{transform:translate(26px,-12px)}}
 #bSnow.hint{animation:freshGlow 1s ease-in-out 4}
-@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(62px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
+@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#music,#mute{width:40px;height:40px;font-size:20px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(72px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
 @media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
 /* modals */
 .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(8,16,34,.55);padding:calc(12px + var(--safeT)) 12px calc(12px + var(--safeB))}
