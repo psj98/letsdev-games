@@ -377,7 +377,7 @@ export class Vehicle {
     // (pushed along its own line, turning with the team), instead of being shoved about
     if (!snap && this.speed < -0.05) {
       let dd = this.heading - this.sledHeading; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
-      const MAXR = 0.52; // never more than 30° off the team's line while backing up
+      const MAXR = 1.31; // never more than 75° off the team's line while backing up
       let sh = this.sledHeading + dd * Math.min(1, dt * 3);
       let off = sh - this.heading; off = Math.atan2(Math.sin(off), Math.cos(off));
       if (Math.abs(off) > MAXR) sh = this.heading + Math.sign(off) * MAXR;
@@ -386,7 +386,7 @@ export class Vehicle {
     // the deer may swing only so far round off the sled's line (no folding back onto it, however
     // sharply they turn), and never come closer to it than this
     if (!snap) {
-      const L = Math.max(ROPE * 0.85, Math.hypot(hx - sx, hz - sz)), LIM = 0.95;
+      const L = Math.max(ROPE * 0.85, Math.hypot(hx - sx, hz - sz)), LIM = this.speed < -0.05 ? 1.31 : 0.95;
       let rel = Math.atan2(hx - sx, hz - sz) - this.heading; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
       if (Math.abs(rel) > LIM) { const a2 = this.heading + Math.sign(rel) * LIM; sx = hx - Math.sin(a2) * L; sz = hz - Math.cos(a2) * L; }
       const ex = sx - this.pos.x, ez = sz - this.pos.z, ed = Math.hypot(ex, ez) || 1, MIN = 3.2;
