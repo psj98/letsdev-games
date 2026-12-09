@@ -782,6 +782,19 @@ export class World {
       this.hamlet = made;
       if (made.length < 4) console.warn('hamlet houses placed', made.length); }
 
+    // every part that belongs to a building carries that building's number (1, 2, …; 0 = none), so a
+    // building standing between the camera and the player can be faded out whole; each building's top
+    // is noted too, so one the camera looks down over is left alone
+    { const B = this.buildings; for (const b of B) b.top = b.y;
+      const owner = (cx, cz) => { for (let i = 0; i < B.length; i++) { const b = B[i], dx = cx - b.x, dz = cz - b.z, cs = Math.cos(b.rot), sn = Math.sin(b.rot);
+        if (Math.abs(dx * cs - dz * sn) < b.hw + 1.0 && Math.abs(dx * sn + dz * cs) < b.hd + 1.0) return i + 1; } return 0; };
+      for (const list of [P.solid, P.lit, P.dark, P.deco, P.glow]) for (const g of list) {
+        if (!g) continue; g.computeBoundingBox(); const bb = g.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        // only parts up off the ground and not bigger than a house (no yard trees, sacks, lamps or ground decals)
+        let id = owner(cx, cz); if (id && (bb.max.x - bb.min.x > 40 || bb.max.y < B[id - 1].y + 0.6)) id = 0;
+        if (id) B[id - 1].top = Math.max(B[id - 1].top, bb.max.y);
+        g.setAttribute('bld', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1));
+      } }
     const solidMat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
     // in blocks of the map, so that only the blocks in view (and near the player, for shadows) are drawn
     for (const list of cells(P.solid, 48)) { const m = new THREE.Mesh(merge(list), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m); }

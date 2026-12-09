@@ -88,7 +88,7 @@ export const rinkLight = (k) => rinkFade.get(k) || 0;
 // See-through: when a building, a tree or a lamp post stands between the camera and the player,
 // the part of it over the player on screen dissolves away (a soft dithered hole), so the player
 // never vanishes behind it. The hole is set each frame from the player's spot on screen.
-export const SEE = { uSeeP: { value: new THREE.Vector2(-1e5, -1e5) }, uSeeD: { value: 0 }, uSeeR: { value: 0 } };
+export const SEE = { uSeeP: { value: new THREE.Vector2(-1e5, -1e5) }, uSeeD: { value: 0 }, uSeeR: { value: 0 }, uOcc: { value: [0, 0, 0, 0] }, uOccA: { value: [0, 0, 0, 0] } };
 export function seeThrough(mat) {
   if (!mat || mat.userData.seeThrough) return mat;
   mat.userData.seeThrough = true;
@@ -96,7 +96,19 @@ export function seeThrough(mat) {
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
     Object.assign(sh.uniforms, SEE);
-    sh.fragmentShader = 'uniform vec2 uSeeP; uniform float uSeeD; uniform float uSeeR;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    sh.vertexShader = 'attribute float bld; varying float vBld;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBld = bld;');
+    sh.fragmentShader = 'uniform vec2 uSeeP; uniform float uSeeD; uniform float uSeeR; uniform float uOcc[4]; uniform float uOccA[4]; varying float vBld;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  // a whole building in the way: it turns see-through (a fine even dither, about four fifths clear; the player's own spot is cleared fully below)
+  if (vBld > 0.5) {
+    float fa = 0.0;
+    for (int i = 0; i < 4; i++) if (abs(vBld - uOcc[i]) < 0.5) fa = max(fa, uOccA[i]);
+    if (fa > 0.0) {
+      const float B4[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+      ivec2 q = ivec2(mod(floor(gl_FragCoord.xy), 4.0));
+      float bay = (B4[q.x + q.y * 4] + 0.5) / 16.0;
+      if (fa * 0.8 > bay) discard;
+    }
+  }
   if (uSeeR > 0.0 && -vViewPosition.z < uSeeD) {
     float sd = length(gl_FragCoord.xy - uSeeP);
     float k = (1.0 - smoothstep(uSeeR * 0.55, uSeeR, sd)) * smoothstep(0.0, 2.0, uSeeD - (-vViewPosition.z));

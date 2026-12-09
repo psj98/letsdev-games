@@ -1240,7 +1240,7 @@ class Game {
   // the see-through hole: where the player is on screen, how far, and how big (off in photos)
   updateSeeThrough() {
     const pl = this.player, c = this.camera, r = this.renderer;
-    if (!pl || this.photo) { SEE.uSeeR.value = 0; return; }
+    if (!pl || this.photo) { SEE.uSeeR.value = 0; SEE.uOccA.value.fill(0); return; }
     const o = pl.vehicle ? pl.vehicle.center : pl.bench ? pl.mesh.position : pl.pos;
     const p = this._seeV || (this._seeV = new THREE.Vector3());
     p.set(o.x, o.y + (pl.vehicle ? 1.0 : 0.9), o.z).applyMatrix4(c.matrixWorldInverse);
@@ -1252,13 +1252,27 @@ class Game {
     // about a 1.8 m (2.8 m in a vehicle) circle round the player, in pixels at that distance
     const rad = (pl.vehicle ? 2.8 : 1.8) / (depth * Math.tan(c.fov * Math.PI / 360)) * b.y / 2;
     SEE.uSeeR.value = Math.max(60, rad);
+    // buildings between the camera and the player fade to see-through as a whole (and back again)
+    const W = this.world, B = W.buildings, cp = c.position, occ = this._occ || (this._occ = new Map()), dtS = this._seeDt || 0.016;
+    const hit = new Set(), py = o.y + 0.9;
+    for (let k = 1; k <= 24; k++) {
+      const f = k / 25, x = cp.x + (o.x - cp.x) * f, y = cp.y + (py - cp.y) * f, z = cp.z + (o.z - cp.z) * f;
+      for (let i = 0; i < B.length; i++) { const b = B[i]; if (y > b.top + 0.3) continue;
+        const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.hw + b.hd + 1 || Math.abs(dz) > b.hw + b.hd + 1) continue;
+        const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
+        if (Math.abs(dx * cs - dz * sn) < b.hw + 0.4 && Math.abs(dx * sn + dz * cs) < b.hd + 0.4) hit.add(i + 1); }
+    }
+    for (const id of hit) if (!occ.has(id)) occ.set(id, 0);
+    for (const [id, a] of occ) { const na = a + (hit.has(id) ? 1 : -1) * dtS * 4; if (na <= 0) occ.delete(id); else occ.set(id, Math.min(1, na)); }
+    const ids = [...occ.entries()].sort((p, q) => q[1] - p[1]).slice(0, 4);
+    for (let i = 0; i < 4; i++) { SEE.uOcc.value[i] = ids[i] ? ids[i][0] : 0; SEE.uOccA.value[i] = ids[i] ? ids[i][1] : 0; }
   }
   loop() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
     if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
-    this.updateSeeThrough();
+    this._seeDt = dt; this.updateSeeThrough();
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
   }
