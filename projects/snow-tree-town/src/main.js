@@ -6,6 +6,7 @@ import { Villagers, Skaters, setSkaterNight } from './npcs.js';
 import { PlayerPet, WildAnimals, Hearts } from './pets.js';
 import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
 import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
+import { SEE } from './lamplight.js';
 import { Decals, footTex, tyreTex, rollTex, pawTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
@@ -1236,11 +1237,28 @@ class Game {
     F.n = 0; F.t = 0;
     if (next !== pr) { r.setPixelRatio(next); this.resize(); }
   }
+  // the see-through hole: where the player is on screen, how far, and how big (off in photos)
+  updateSeeThrough() {
+    const pl = this.player, c = this.camera, r = this.renderer;
+    if (!pl || this.photo) { SEE.uSeeR.value = 0; return; }
+    const o = pl.vehicle ? pl.vehicle.center : pl.bench ? pl.mesh.position : pl.pos;
+    const p = this._seeV || (this._seeV = new THREE.Vector3());
+    p.set(o.x, o.y + (pl.vehicle ? 1.0 : 0.9), o.z).applyMatrix4(c.matrixWorldInverse);
+    const depth = -p.z; if (depth < 0.5) { SEE.uSeeR.value = 0; return; }
+    p.applyMatrix4(c.projectionMatrix);
+    const b = r.getDrawingBufferSize(this._seeS || (this._seeS = new THREE.Vector2()));
+    SEE.uSeeP.value.set((p.x + 1) / 2 * b.x, (p.y + 1) / 2 * b.y);
+    SEE.uSeeD.value = depth - (pl.vehicle ? 2.2 : 1.2);
+    // about a 1.8 m (2.8 m in a vehicle) circle round the player, in pixels at that distance
+    const rad = (pl.vehicle ? 2.8 : 1.8) / (depth * Math.tan(c.fov * Math.PI / 360)) * b.y / 2;
+    SEE.uSeeR.value = Math.max(60, rad);
+  }
   loop() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
     if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
+    this.updateSeeThrough();
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
   }
