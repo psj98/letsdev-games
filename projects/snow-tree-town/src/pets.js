@@ -184,11 +184,11 @@ export class PlayerPet {
     if (idle && !look) { this.sniff -= dt; if (this.sniff <= 0) { const a = Math.random() * Math.PI * 2, r = 0.9 + Math.random() * 1.1; this.sx = px + Math.sin(a) * r; this.sz = pz + Math.cos(a) * r; this.sniff = 1.6 + Math.random() * 2.4; } tx = this.sx; tz = this.sz; }
     if (look) { tx = this.x; tz = this.z; }
     const far = Math.hypot(px - this.x, pz - this.z);
-    if (far > 16) this.place(pl);
+    if (far > 40) this.place(pl); // (only when truly lost far away; otherwise it always walks back)
     // the player's footsteps: where they walked is always clear, so when a wall, a tree or a fence
     // stands between the pet and the player, the pet follows the trail round it instead of pressing on
     const tr = this.trail || (this.trail = []), last = tr[tr.length - 1];
-    if (!last || Math.hypot(px - last.x, pz - last.z) > 0.6) { tr.push({ x: px, z: pz }); if (tr.length > 80) tr.shift(); }
+    if (!last || Math.hypot(px - last.x, pz - last.z) > 0.6) { tr.push({ x: px, z: pz }); if (tr.length > 80) { tr.shift(); if (this.seq) this.seq--; } }
     if (!this.clear(this.x, this.z, tx, tz)) {
       if (idle && !look) this.sniff = 0; // a sniffing spot behind something: pick another next time
       // (looked up a few times a second: the newest footstep the pet can walk straight to)
@@ -197,11 +197,17 @@ export class PlayerPet {
         this.pickT = 0.25; this.pick = null;
         for (let i = tr.length - 1; i >= 0 && i >= tr.length - 40; i--) if (this.clear(this.x, this.z, tr[i].x, tr[i].z)) { this.pick = tr[i]; break; }
       }
+      // stuck with no straight walk to any footstep: retrace the trail step by step from the nearest one
+      if (this.seq != null) {
+        if (this.seq >= tr.length) this.seq = tr.length - 1;
+        const q = tr[this.seq]; if (Math.hypot(q.x - this.x, q.z - this.z) < 0.5 && this.seq < tr.length - 1) this.seq++;
+        this.pick = tr[this.seq]; this.pickT = 0.25;
+      }
       if (this.pick) { tx = this.pick.x; tz = this.pick.z; }
       if (this.pick && Math.hypot(tx - this.x, tz - this.z) < 0.5) this.pickT = 0; // reached it: look for the next one
-    } else this.pick = null;
+    } else { this.pick = null; this.seq = null; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
-    const want = d < 0.25 ? 0 : Math.min(pl.speed * 1.15 + 1.2, d * 2.4 + (far > 4 ? 3 : 0));
+    const want = d < 0.25 ? 0 : Math.min(pl.speed * 1.15 + 1.2 + (far > 6 ? 3 : 0), d * 2.4 + (far > 4 ? 3 : 0));
     this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (d > 0.05 && this.speed > 0.05) this.heading += angDiff(Math.atan2(dx, dz), this.heading) * Math.min(1, dt * 8);
     const nx = this.x + Math.sin(this.heading) * this.speed * dt, nz = this.z + Math.cos(this.heading) * this.speed * dt;
@@ -217,9 +223,13 @@ export class PlayerPet {
       }
       if (!moved) this.sniff = 0;
     }
-    // stuck for a moment (nothing works) while the player is away: hop back beside them
+    // stuck for a moment (nothing works): walk back along the player's own path
     this.stuck = !moved && want > 0.5 ? (this.stuck || 0) + dt : 0;
-    if (this.stuck > 1.2 && far > 2.5) { this.stuck = 0; this.place(pl); }
+    if (this.stuck > 0.8 && far > 2.5) {
+      this.stuck = 0; let bi = -1, bd = 1e9;
+      tr.forEach((q, i) => { const dd = Math.hypot(q.x - this.x, q.z - this.z); if (dd < bd) { bd = dd; bi = i; } });
+      if (bi >= 0) this.seq = bi;
+    }
     // never stand inside the player
     const ox = this.x - px, oz = this.z - pz, od = Math.hypot(ox, oz);
     if (od < 0.7 && od > 1e-3) { this.x = px + ox / od * 0.7; this.z = pz + oz / od * 0.7; }
