@@ -277,6 +277,18 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
     u.armR.rotation.x = L(u.armR.rotation.x, -1.05 + Math.sin(t * 6) * 0.22); u.armR.rotation.z = L(u.armR.rotation.z, 0.1);
     u.head.rotation.z = 0;
   }
+  // a punch (smashing a snowman or snowball): wind the right fist back, then drive it straight
+  // forward with a little lean into it, then back to normal
+  if (u.punch > 0 && u.punch < 1) {
+    const p = u.punch, ss = (x) => x * x * (3 - 2 * x), arm0 = u.armR.rotation.x;
+    let ax, lean;
+    if (p < 0.3) { const k = ss(p / 0.3); ax = arm0 + (0.75 - arm0) * k; lean = -0.08 * k; }
+    else if (p < 0.45) { const k = ss((p - 0.3) / 0.15); ax = 0.75 + (-1.7 - 0.75) * k; lean = -0.08 + 0.3 * k; }
+    else { const k = ss((p - 0.45) / 0.55); ax = -1.7 + (arm0 + 1.7) * k; lean = 0.22 * (1 - k); }
+    u.armR.rotation.x = ax; u.armR.rotation.z = 0.08;
+    u.armL.rotation.x = -0.7; u.armL.rotation.z = -0.15; // the other fist up, guarding
+    u.body.rotation.x += lean;
+  }
   // waving hand (raised to the side, swinging)
   if (u.wave > 0) {
     const k = Math.min(1, u.wave * 3);

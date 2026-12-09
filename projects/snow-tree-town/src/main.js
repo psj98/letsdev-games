@@ -205,7 +205,9 @@ class Game {
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
     $('#bSnow').addEventListener('click', () => this.snowAction());
-    $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (t) t.pile ? this.smashPile(t.pile) : this.smashSnowman(t.sm); });
+    // smash: turn to it and punch; it bursts as the fist lands
+    $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
+      const pl = this.player, o = t.pile || t.sm; pl.heading = Math.atan2(o.x - pl.pos.x, o.z - pl.pos.z); pl.speed = 0; this.punch = { t: 0, target: t, hit: false }; sfx.jump?.(); });
     this.setupPhoto();
     this.paintDayButton();
     this.buildMinimapBase();
@@ -701,6 +703,9 @@ class Game {
       if (pl.patT <= 0 && a) { a.patT = 0; this.patting = null; }
     }
     pl.mesh.userData.pat = Math.max(0, pl.patT || 0);
+    if (this.punch) { const P = this.punch; P.t += dt; pl.mesh.userData.punch = P.t / 0.55;
+      if (!P.hit && P.t > 0.24) { P.hit = true; const t = P.target; if (t.pile ? this.snow.piles.includes(t.pile) : this.world.snowmen.includes(t.sm)) t.pile ? this.smashPile(t.pile) : this.smashSnowman(t.sm); }
+      if (P.t > 0.55) { this.punch = null; pl.mesh.userData.punch = 0; } }
     if (pl.waveT > 0.3 && this.waveTarget && !pl.vehicle) { const w = this.waveTarget; pl.heading += angDiff(Math.atan2(w.x - pl.pos.x, w.z - pl.pos.z), pl.heading) * Math.min(1, dt * 8); }
     else if (pl.waveT <= 0.3) this.waveTarget = null;
     if (this.photo) { pl.heading += angDiff(this.photo.yaw, pl.heading) * Math.min(1, dt * 4); pl.waveT = 0; }
