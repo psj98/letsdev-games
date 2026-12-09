@@ -3,7 +3,7 @@ import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, s
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
-import { OUTFITS, HAIR_COLORS, buildCharacter, animateCharacter } from './player.js';
+import { OUTFITS, HAIR_COLORS, HAT_COLORS, buildCharacter, animateCharacter } from './player.js';
 import { buildAnimal, disposeAnimal } from './pets.js';
 
 const $ = (s) => document.querySelector(s);
@@ -589,7 +589,8 @@ export class UI {
     }).join('');
     // hair tab: a row of colour swatches above the styles (free; '기본' keeps each style's own colour)
     const hcHex = (c) => '#' + c.toString(16).padStart(6, '0');
-    const colors = slot === 'hair' ? `<div class="hairCols" role="radiogroup" aria-label="머리색"><span>머리색</span>${[{ id: '', name: '기본' }, ...HAIR_COLORS].map(c => `<button role="radio" aria-checked="${(st.look.hairColor || '') === c.id}" aria-label="${c.name}" title="${c.name}" data-hc="${c.id}" class="${(st.look.hairColor || '') === c.id ? 'on' : ''}${c.c == null ? ' def' : ''}" ${c.c != null ? `style="background:${hcHex(c.c)}"` : ''}>${c.c == null ? '기본' : ''}</button>`).join('')}</div>` : '';
+    const cset = { hair: ['hairColor', '머리색', HAIR_COLORS], hat: ['hatColor', '모자색', HAT_COLORS] }[slot];
+    const colors = cset ? `<div class="hairCols" role="radiogroup" aria-label="${cset[1]}"><span>${cset[1]}</span>${[{ id: '', name: '기본' }, ...cset[2]].map(c => `<button role="radio" aria-checked="${(st.look[cset[0]] || '') === c.id}" aria-label="${c.name}" title="${c.name}" data-hc="${c.id}" class="${(st.look[cset[0]] || '') === c.id ? 'on' : ''}${c.c == null ? ' def' : ''}" ${c.c != null ? `style="background:${hcHex(c.c)}"` : ''}>${c.c == null ? '기본' : ''}</button>`).join('')}</div>` : '';
     const tabEl = shop ? null : $('#wardTabs'), keep = el.scrollTop;
     if (tabEl) { tabEl.innerHTML = tabs; el.innerHTML = colors + `<div class="outfits">${cards}</div>`; el.scrollTop = keep; }
     else el.innerHTML = tabs + (shop ? `<div class="note" style="margin-bottom:10px">산 옷은 바로 입혀져요.</div>` : '') + colors + `<div class="outfits">${cards}</div>`;
@@ -602,7 +603,7 @@ export class UI {
       st.look[slot] = it.id; sfx.buy(); this.g.applyLook(); this.updateHud();
       this.toast(isPet ? `${it.name} 입양! 이제 함께 다녀요` : `${it.name} 구매! 바로 입었어요`); rerender();
     });
-    el.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { st.look.hairColor = b.dataset.hc || null; this.outIcons = {}; sfx.enter(); this.g.applyLook(); this.g.save?.(); rerender(); });
+    el.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { st.look[cset[0]] = b.dataset.hc || null; this.outIcons = {}; sfx.enter(); this.g.applyLook(); this.g.save?.(); rerender(); });
     el.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { st.look[slot] = b.dataset.wear; sfx.enter(); this.g.applyLook(); rerender(); });
   }
 }
