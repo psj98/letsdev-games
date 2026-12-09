@@ -85,7 +85,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .mini .mr{display:flex;gap:3px;align-items:center}
 .mini i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px;font-weight:700}
 .mini i.g{background:var(--g)}.mini i.y{background:var(--y)}.mini i.b{background:var(--b)}
-.mini .mw{font-size:12px;color:var(--sub);margin-left:6px;min-width:3em}
 
 /* 도움말 */
 .help .ex{display:flex;gap:4px;margin:8px 0 2px}
@@ -558,7 +557,7 @@ function showDay(k) {
   const ak = split(r.w);
   const mini = r.g.map(g => {
     const keys = [...g], res = judge(keys, ak);
-    return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}<span class="mw">${compose(keys)}</span></div>`;
+    return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}</div>`;
   }).join('');
   d.innerHTML = head + `<div class="w jua">${r.w}</div><p>${r.win ? r.g.length + '번 만에 맞혔어요' : '못 맞혔어요'}</p><div class="mini">${mini}</div>`;
 }
