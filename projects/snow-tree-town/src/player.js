@@ -150,14 +150,14 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     hp.push(part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(0.33, 0.32, -0.08)), part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(-0.33, 0.32, -0.08)));
   }
   if (h === 'santa') {
-    hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0.04, 0.82, -0.08, -0.35, 0, 0.12)));
+    hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0, 0.88, -0.02)));
     hp.push(part(cyl(0.41, 0.41, 0.14, 16), 0xffffff, T(0, 0.5, -0.02)));
-    hp.push(part(sph(0.1, 8, 6), 0xffffff, T(0.12, 1.08, -0.32)));
+    hp.push(part(sph(0.1, 10, 8), 0xffffff, T(0, 1.25, -0.02)));
     hp.push(part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(0.33, 0.33, -0.08)), part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(-0.33, 0.33, -0.08)));
   }
   if (h === 'crown') {
     hp.push(part(cyl(0.3, 0.3, 0.18, 10), 0xf2c14e, T(0, 0.82, -0.02)));
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; hp.push(part(cone(0.07, 0.18, 5), 0xf2c14e, T(Math.cos(a) * 0.27, 0.99, Math.sin(a) * 0.27 - 0.02)), part(sph(0.045, 6, 4), [0xd8322f, 0x3f7fb0, 0x2f8f5a][i % 3], T(Math.cos(a) * 0.3, 0.82, Math.sin(a) * 0.3 - 0.02))); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; hp.push(part(cone(0.055, 0.18, 8), 0xf2c14e, T(Math.cos(a) * 0.235, 1.0, Math.sin(a) * 0.235 - 0.02)), part(sph(0.045, 6, 4), [0xd8322f, 0x3f7fb0, 0x2f8f5a][i % 3], T(Math.cos(a) * 0.3, 0.82, Math.sin(a) * 0.3 - 0.02))); }
   }
   if (h === 'antler') {
     hp.push(part(new THREE.TorusGeometry(0.4, 0.025, 4, 16, Math.PI), 0xd8322f, T(0, 0.46, 0.02)));
