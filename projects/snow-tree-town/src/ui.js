@@ -207,6 +207,27 @@ export class UI {
 
   // picked something up: a little bubble from the 📦 button with what it was and how far along the
   // tree is, gone again a second later (not while the full list is already open)
+  // the coin counter rolls up like a slot machine: each step, the old number slides up and out
+  // and the next one comes up from below, quicker when there are many to count
+  rollCoins(to) {
+    const el = $('#coinN');
+    if (this._coinShown == null || to < this._coinShown || to - this._coinShown > 60) { this._coinShown = to; el.innerHTML = `<span>${to}</span>`; return; }
+    this._coinTo = to; if (this._coinRolling) return;
+    this._coinRolling = true;
+    const tick = () => {
+      if (this._coinShown >= this._coinTo) { this._coinRolling = false; return; }
+      this._coinShown++;
+      el.querySelectorAll('.out').forEach(o => o.remove());
+      const old = el.lastElementChild, nu = document.createElement('span');
+      nu.textContent = this._coinShown; nu.className = 'in'; el.append(nu);
+      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 140); }
+      setTimeout(tick, Math.max(45, 130 - (this._coinTo - this._coinShown) * 10));
+    };
+    tick();
+  }
+  // the coin icon jumps up spinning, like grabbing a coin in a platform game, then settles back
+  coinBump() { const i = $('#coins i'); i.classList.remove('bump'); void i.offsetWidth; i.classList.add('bump'); }
+
   invPop(id) {
     if (!$('#status').hidden) return;
     const inv = this.g.state.inv, pop = $('#invPop'), b = $('#bStatus');
@@ -218,7 +239,7 @@ export class UI {
     pop.classList.add('show');
     // messages in the top-left corner step down below the bubble while it shows, so the two never overlap
     const ts = $('#toasts'); ts.style.top = (pop.getBoundingClientRect().bottom + 12) + 'px';
-    clearTimeout(this._popT); this._popT = setTimeout(() => { pop.classList.remove('show'); if ($('#status').hidden) ts.style.top = ''; }, 1000);
+    clearTimeout(this._popT); this._popT = setTimeout(() => { pop.classList.remove('show'); if ($('#status').hidden) ts.style.top = ''; }, 1500);
   }
 
   show(id) { this.close(); $('#' + id).classList.add('open'); this.open = id; this.g.input.enabled = false; }
@@ -227,7 +248,7 @@ export class UI {
   // ---- HUD ----
   updateHud() {
     const inv = this.g.state.inv;
-    $('#coinN').textContent = this.g.state.coins;
+    this.rollCoins(this.g.state.coins);
     for (const el of document.querySelectorAll('.req')) {
       const c = el.dataset.cat, n = catCount(inv, c), need = CATS[c].need;
       el.querySelector('.bar>i').style.width = Math.min(100, (n / need) * 100) + '%';

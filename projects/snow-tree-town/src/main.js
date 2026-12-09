@@ -802,7 +802,7 @@ class Game {
       this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
       this.ui.updateHud(); this.ui.invPop(m.id);
       if (this.coach?.step === 'bubble') this.coachNext();
-    }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); if (c.v > 1) this.ui.toast(`코인 +${c.v}`); });
+    }, (c) => { this.state.coins += c.v; sfx.coin(); this.ui.updateHud(); this.ui.coinBump(); });
 
     this.coachTick(t);
     if (this.ghostTree) { const u = this.ghostTree.userData; u.star.rotation.y = t * 1.2; u.sign.position.y = 8.4 + Math.sin(t * 1.6) * 0.15; }
@@ -819,7 +819,7 @@ class Game {
           const b = sn.shatter(); sfx.burst();
           for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.puff(b.x + Math.cos(a) * b.r * 0.7, b.y - b.r * 0.3, b.z + Math.sin(a) * b.r * 0.7, 1 + b.r); }
           this.puff(b.x, b.y, b.z, 1.4 + b.r * 1.5);
-          this.ui.toast(off ? '눈이 없는 곳에 굴러가서 눈덩이가 부서졌어요' : '쿵! 부딪혀서 눈덩이가 부서졌어요');
+          pl.surprise(); // no words: the character's startled face says it
         } else {
           // the band the ball presses into the snow behind it, laid in short pieces as it rolls
           const r = sn.size, lb = this._ballP;

@@ -282,6 +282,20 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
   } else u.head.rotation.z = 0;
 }
 
+// "앗!" face for a moment (a snowball just burst): wide round eyes, an O mouth, a sweat drop and a
+// "!" over the head, laid over the usual face and taken away again
+function oopsFace(head) {
+  const g = new THREE.Group(), M = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const add = (geo, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.075, 10, 8), 0xffffff, s * 0.12, 0.33, 0.325, 1, 1.15, 0.5); add(new THREE.SphereGeometry(0.035, 8, 6), 0x222222, s * 0.12, 0.33, 0.36); }
+  add(new THREE.BoxGeometry(0.17, 0.08, 0.02), SKIN, 0, 0.2, 0.335);            // hides the usual mouth
+  add(new THREE.SphereGeometry(0.045, 10, 8), 0x7a3a2a, 0, 0.19, 0.345, 0.9, 1.2, 0.5); // the "O"
+  add(new THREE.SphereGeometry(0.05, 8, 6), 0x8fd0ff, 0.33, 0.5, 0.12, 0.8, 1.3, 0.8); // sweat drop
+  add(new THREE.BoxGeometry(0.08, 0.26, 0.08), 0xff4f3b, 0, 1.12, 0);             // the "!"
+  add(new THREE.BoxGeometry(0.08, 0.08, 0.08), 0xff4f3b, 0, 0.92, 0);
+  g.visible = false; head.add(g); return g;
+}
+
 export class Player {
   constructor(scene, look) {
     this.scene = scene;
@@ -290,6 +304,13 @@ export class Player {
     this.vel = new THREE.Vector3();
     this.heading = Math.PI; this.speed = 0; this.vy = 0; this.grounded = true;
     this.vehicle = null; this.bench = null; this.waveT = 0;
+  }
+  // a moment of "앗!": the startled face, a little hop, then back to normal
+  surprise() {
+    const u = this.mesh.userData; if (!u.head) return;
+    const f = u.oops || (u.oops = oopsFace(u.head)); f.visible = true;
+    if (this.grounded && !this.vehicle && !this.bench) { this.vy = 4.5; this.grounded = false; }
+    clearTimeout(this._oopsT); this._oopsT = setTimeout(() => { f.visible = false; }, 1300);
   }
   // swap the model for a new outfit, keeping where it is attached
   setLook(look) {
