@@ -355,7 +355,8 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 /* short phone screens: tighter, so the whole start card fits (anything left over is scaled down in JS) */
 @media (max-height:760px){#start svg.logo{width:88px;height:88px}#start h1{margin:4px 0 6px}#start p{font-size:15px;margin:0 0 10px}#start .rules{gap:7px;margin:10px 0 16px}#start .rules div{padding:9px 11px;font-size:13px}#start .rules b{font-size:15px}#go{min-height:50px;padding:10px 36px;font-size:20px}#load{margin-top:8px}}
 @media (max-height:600px){#start svg.logo{width:64px;height:64px}#start h1{font-size:34px}}
-#start{overflow:hidden}
+#start{overflow:hidden;padding-bottom:calc(20px + 12vh)} /* the card sits a little above the middle */
+#load{margin-top:22px}@media (max-height:760px){#load{margin-top:16px}}
 #flakes{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #start .card0{position:relative}
 .flake{position:absolute;color:#fff;opacity:.6;pointer-events:none;animation:fall linear infinite}
