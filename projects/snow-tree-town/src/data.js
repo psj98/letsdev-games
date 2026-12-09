@@ -14,6 +14,11 @@ export const MATERIALS = {
   twig:   { name: '나뭇가지',     cat: 'branch', weight: 5.0 },
   rod:    { name: '플라스틱 막대', cat: 'branch', weight: 3.0 },
   wire:   { name: '반짝이 철사',  cat: 'branch', weight: 1.5 },
+  holly:  { name: '호랑가시나무 가지', cat: 'branch', weight: 2.5 },
+  snowfir:{ name: '눈 쌓인 전나무 가지', cat: 'branch', weight: 3.0 },
+  mistletoe:{ name: '겨우살이',   cat: 'branch', weight: 2.0 },
+  birch:  { name: '자작나무 가지', cat: 'branch', weight: 2.5 },
+  goldbranch:{ name: '금빛 반짝이 가지', cat: 'branch', weight: 0.6 },
   cone:   { name: '솔방울',       cat: 'deco',   weight: 4.0 },
   ball:   { name: '빨간 오너먼트', cat: 'deco',  weight: 3.5 },
   bell:   { name: '황금 종',      cat: 'deco',   weight: 2.0 },
@@ -27,6 +32,10 @@ export const MATERIALS = {
   snowdoll:{ name: '눈사람 인형', cat: 'deco',   weight: 1.5 },
   santa:  { name: '산타 인형',    cat: 'deco',   weight: 1.0 },
   globe:  { name: '스노우볼',     cat: 'deco',   weight: 0.8 },
+  mitten: { name: '털장갑 한 쌍', cat: 'deco',   weight: 1.5 },
+  cocoa:  { name: '핫초코 머그',  cat: 'deco',   weight: 1.4 },
+  lantern:{ name: '작은 랜턴',    cat: 'deco',   weight: 1.0 },
+  polarbear:{ name: '북극곰 인형', cat: 'deco',  weight: 1.2 },
   gold:   { name: '금빛 볼',      cat: 'deco',   weight: 0 },
   flake:  { name: '눈꽃 장식',    cat: 'deco',   weight: 0 },
   gift:   { name: '선물 상자',    cat: 'deco',   weight: 0 },
@@ -42,7 +51,7 @@ export const MATERIALS = {
 export const HIDDEN_DECOS = ['heart', 'icicle', 'ginger', 'angel', 'nutcracker', 'rudolph'];
 
 export const CATS = {
-  branch: { name: '가지', need: 10, hint: '솔가지·나뭇가지·막대·철사' },
+  branch: { name: '가지', need: 10, hint: '솔가지·호랑가시·자작나무·철사…' },
   deco:   { name: '장식', need: 10, hint: '오너먼트·종·리본·전구…' },
 };
 
@@ -58,6 +67,9 @@ export const COLORS = {
   log: 0x8a5a33, logEnd: 0xd9b07a, stick: 0xa8743f, pole: 0x3fa7e0, pipe: 0xb8c2cc,
   pine: 0x2f7d4a, pineDark: 0x235f39, twig: 0x6e4a2a, rod: 0xff6fa8, wire: 0xd9dde6,
 };
+
+// the lantern's glass: on a tree it is drawn unlit so it glows at night
+export function lanternGlass(col = 0xffd27a) { return part(box(0.19, 0.3, 0.19), col, T(0, -0.06, 0)); }
 
 // Item geometry centred around origin, roughly 1 unit in size.
 export function itemGeometry(id) {
@@ -253,6 +265,94 @@ export function itemGeometry(id) {
       for (const s of [-1, 1]) { P.push(part(cyl(0.015, 0.02, 0.18, 5), 0x5a3a22, T(s * 0.08, 0.38, 0, 0, 0, -s * 0.4)), part(cyl(0.012, 0.015, 0.08, 5), 0x5a3a22, T(s * 0.13, 0.42, 0, 0, 0, -s * 1.2))); }
       P.push(part(box(0.26, 0.05, 0.2), 0x2f8f5a, T(0, 0.06, 0)));
       break;
+    case 'holly':
+      P.push(part(cyl(0.025, 0.035, 1.0, 6), 0x5a3a22, T(0, 0, 0, 0, 0, Math.PI / 2)));
+      for (let i = 0; i < 6; i++) {
+        const x = -0.36 + i * 0.15 + (i % 2) * 0.03, s = i % 2 ? 1 : -1, c = i % 3 ? 0x1f6b38 : 0x2a8048;
+        P.push(part(sph(0.12, 8, 5), c, T(x + 0.04, s * 0.11, 0.01, 0, 0, s * 0.55, 1.5, 0.62, 0.2)));
+      }
+      for (const [bx, by] of [[-0.12, 0.02], [0.2, -0.01]]) for (let k = 0; k < 3; k++) P.push(part(sph(0.05, 8, 6), 0xd61f2a, T(bx + (k - 1) * 0.055, by + (k % 2) * 0.05, 0.07)));
+      break;
+    case 'snowfir':
+      P.push(part(cyl(0.025, 0.035, 1.0, 6), COLORS.twig, T(0, 0, 0, 0, 0, Math.PI / 2)));
+      for (let i = 0; i < 5; i++) {
+        const x = -0.35 + i * 0.17, s = 1 - i * 0.12;
+        P.push(part(cone(0.17 * s, 0.32 * s, 7), i % 2 ? 0x1f5e3a : 0x174a2d, T(x, 0.06, 0.06, 0.4, 0, -Math.PI / 2)));
+        P.push(part(cone(0.17 * s, 0.32 * s, 7), i % 2 ? 0x174a2d : 0x1f5e3a, T(x, -0.02, -0.08, -0.5, 0, -Math.PI / 2)));
+        P.push(part(sph(0.1 * s + 0.03, 7, 4), 0xffffff, T(x + 0.03, 0.17, 0, 0, 0, 0, 1.5, 0.45, 1.3)));
+      }
+      break;
+    case 'mistletoe':
+      P.push(part(cyl(0.02, 0.03, 0.8, 6), 0x7a8a3a, T(0, -0.05, 0, 0, 0, 0.25)));
+      P.push(part(cyl(0.015, 0.022, 0.4, 5), 0x7a8a3a, T(0.12, 0.18, 0.02, 0, 0, -0.55)));
+      for (const [x, y, a] of [[-0.12, 0.2, 0.9], [0.0, 0.32, 0.2], [0.26, 0.3, -0.7], [0.1, 0.05, -1.2], [-0.2, -0.05, 1.3]]) {
+        P.push(part(sph(0.1, 7, 4), 0x8fbf5a, T(x, y, 0.03, 0, 0, a, 0.45, 1.3, 0.22)));
+        P.push(part(sph(0.1, 7, 4), 0x7aab4a, T(x + 0.05, y - 0.02, -0.03, 0, 0, a - 0.6, 0.45, 1.25, 0.22)));
+      }
+      for (const [x, y] of [[0.02, 0.2], [0.06, 0.16], [-0.02, 0.15], [0.16, 0.12]]) P.push(part(sph(0.04, 7, 5), 0xf6f6ee, T(x, y, 0.06)));
+      P.push(part(new THREE.TorusGeometry(0.08, 0.03, 6, 12), 0xd8322f, T(-0.13, -0.3, 0.02, 0, 0.3, 0, 1, 0.7, 1)));
+      P.push(part(new THREE.TorusGeometry(0.08, 0.03, 6, 12), 0xd8322f, T(0.03, -0.36, 0.02, 0, -0.3, 0, 1, 0.7, 1)));
+      P.push(part(sph(0.05, 8, 6), 0xb82530, T(-0.05, -0.33, 0.03)));
+      P.push(part(box(0.05, 0.2, 0.02), 0xd8322f, T(-0.1, -0.45, 0.03, 0, 0, -0.3)), part(box(0.05, 0.2, 0.02), 0xd8322f, T(0.01, -0.46, 0.03, 0, 0, 0.3)));
+      break;
+    case 'birch':
+      P.push(part(cyl(0.04, 0.055, 1.0, 8), 0xefebe0, T(0, -0.03, 0, 0, 0, 0.3)));
+      P.push(part(cyl(0.018, 0.028, 0.42, 6), 0xe6e1d4, T(0.12, 0.22, 0, 0, 0, -0.55)));
+      P.push(part(cyl(0.014, 0.022, 0.3, 5), 0x6e4a2a, T(-0.2, 0.04, 0.04, 0.4, 0, 1.1)));
+      for (let i = 0; i < 9; i++) {
+        const t = -0.42 + i * 0.1 + ((i * 37) % 7) * 0.008, a = i * 2.3;
+        P.push(part(box(0.025 + (i % 3) * 0.012, 0.018, 0.04), 0x26262a, T(-Math.sin(0.3) * t + Math.cos(a) * 0.04 * 0.3, Math.cos(0.3) * t - 0.03, Math.sin(a) * 0.045, a, 0, 0.3 + Math.PI / 2)));
+      }
+      P.push(part(sph(0.05, 6, 4), 0xffffff, T(0.05, 0.12, 0.02, 0, 0, 0, 1.8, 0.5, 1)));
+      break;
+    case 'goldbranch':
+      P.push(part(cyl(0.03, 0.045, 1.0, 7), 0xe0ac2e, T(0, -0.04, 0, 0, 0, 0.3)));
+      P.push(part(cyl(0.016, 0.026, 0.42, 6), 0xf2c94a, T(0.13, 0.2, 0, 0, 0, -0.55)));
+      P.push(part(cyl(0.014, 0.022, 0.32, 5), 0xf2c94a, T(-0.18, 0.06, 0.04, 0.4, 0, 1.05)));
+      for (const [x, y, z] of [[0.3, 0.32, 0], [-0.3, 0.12, 0.06], [0.08, 0.1, 0.05], [-0.06, -0.24, 0.04], [0.18, 0.42, 0.02]]) {
+        P.push(part(starGeo(0.07, 0.03, 0.03), 0xfff3b0, T(x, y, z)));
+      }
+      P.push(part(sph(0.05, 8, 6), 0xffe680, T(0.38, 0.42, 0)));
+      break;
+    case 'mitten': {
+      const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new THREE.Vector3(-0.2 + t * 0.4, 0.3 + Math.sin(t * Math.PI) * 0.14, 0)); }
+      P.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.012, 4), 0xf6f0e0));
+      for (const s of [-1, 1]) {
+        const c = s < 0 ? 0xd8322f : 0xc42a2a, x = s * 0.2;
+        P.push(part(sph(0.13, 10, 8), c, T(x, -0.08, 0, 0, 0, s * 0.12, 0.95, 1.35, 0.5)));
+        P.push(part(sph(0.055, 8, 6), c, T(x - s * 0.12, -0.02, 0, 0, 0, s * 0.6, 0.8, 1.4, 0.8)));
+        P.push(part(cyl(0.1, 0.1, 0.09, 10), 0xffffff, T(x + s * 0.02, 0.15, 0, 0, 0, s * 0.12, 1, 1, 0.6)));
+        P.push(part(box(0.14, 0.025, 0.075), 0xffffff, T(x, -0.1, 0.02, 0, 0, s * 0.12)));
+        P.push(part(box(0.025, 0.025, 0.075), 0x2f8f5a, T(x, -0.06, 0.03, 0, 0, s * 0.12)));
+      }
+      break;
+    }
+    case 'cocoa':
+      P.push(part(cyl(0.18, 0.16, 0.36, 16), 0xf6f2ea, T(0, -0.06, 0)));
+      P.push(part(cyl(0.185, 0.185, 0.07, 16), 0xd8322f, T(0, -0.02, 0)));
+      P.push(part(cyl(0.165, 0.165, 0.02, 16), 0x5a3220, T(0, 0.11, 0)));
+      P.push(part(new THREE.TorusGeometry(0.09, 0.03, 6, 12, Math.PI), 0xf6f2ea, T(0.18, -0.06, 0, 0, 0, -Math.PI / 2)));
+      for (const [x, z, a] of [[-0.06, 0.04, 0.3], [0.05, -0.05, 1.1], [0.07, 0.07, 0.6], [-0.05, -0.07, 1.8]]) P.push(part(box(0.07, 0.06, 0.07), 0xffffff, T(x, 0.14, z, 0.2, a, 0.1)));
+      P.push(part(sph(0.03, 6, 4), 0xf4b8c8, T(0.0, 0.16, 0.0)));
+      break;
+    case 'lantern':
+      P.push(part(box(0.26, 0.04, 0.26), 0x2b2d33, T(0, -0.24, 0)));
+      P.push(lanternGlass());
+      for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) P.push(part(box(0.025, 0.36, 0.025), 0x2b2d33, T(x * 0.11, -0.05, z * 0.11)));
+      P.push(part(cone(0.19, 0.14, 4), 0x2b2d33, T(0, 0.2, 0, 0, Math.PI / 4, 0)));
+      P.push(part(new THREE.TorusGeometry(0.06, 0.015, 5, 12), 0x2b2d33, T(0, 0.31, 0)));
+      P.push(part(sph(0.045, 6, 4), 0xffffff, T(0.04, 0.29, 0.03, 0, 0, 0, 1.5, 0.5, 1.2)));
+      break;
+    case 'polarbear': {
+      const c = 0xf4f3ee, m = 0xe4ded0;
+      P.push(part(sph(0.22, 12, 10), c, T(0, -0.12, 0, 0, 0, 0, 1, 1.1, 0.9)));
+      P.push(part(sph(0.17, 12, 10), c, T(0, 0.2, 0)));
+      for (const s of [-1, 1]) { P.push(part(sph(0.055, 8, 6), c, T(s * 0.12, 0.33, 0)), part(sph(0.03, 6, 4), m, T(s * 0.12, 0.33, 0.035))); P.push(part(sph(0.08, 8, 6), c, T(s * 0.2, -0.05, 0.05)), part(sph(0.085, 8, 6), c, T(s * 0.11, -0.32, 0.08))); }
+      P.push(part(sph(0.08, 8, 6), m, T(0, 0.15, 0.13, 0, 0, 0, 1, 0.85, 1)), part(sph(0.03, 6, 4), 0x1d1d22, T(0, 0.18, 0.2)));
+      P.push(part(sph(0.02, 5, 4), 0x1d1d22, T(-0.06, 0.25, 0.15)), part(sph(0.02, 5, 4), 0x1d1d22, T(0.06, 0.25, 0.15)));
+      P.push(part(cyl(0.16, 0.16, 0.07, 12), 0x3f7fd0, T(0, 0.05, 0)), part(box(0.07, 0.2, 0.04), 0x3f7fd0, T(0.09, -0.05, 0.14, 0, 0, 0.15)));
+      break;
+    }
     default:
       P.push(part(sph(0.3), 0xffffff));
   }
