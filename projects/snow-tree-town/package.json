@@ -1,0 +1,27 @@
+{
+  "name": "christmas-town",
+  "version": "1.0.0",
+  "description": "스노우 트리 타운 — 눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미는 모바일 3D 웹 게임",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "game",
+    "christmas",
+    "vite"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true
+}
