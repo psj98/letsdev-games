@@ -841,6 +841,7 @@ class Game {
       else if (nearTree) {
         if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; ico = '🎄'; }
         else label = '재료를 더 모아야 해요';
+        at = [W.plazaTree.x, W.plazaTree.y, W.plazaTree.z, 4.5]; // the bubble floats on the tree itself
       }
       // a villager out walking an animal: the animal can be stroked too, from its own bubble
       if (npc && !gift && !v) { const h = this.nearestAnimal(); if (h) { act2 = () => this.pat(h); ico2 = ANIMAL_ICO[h.a.kind] || '🐾'; at2 = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; } }
