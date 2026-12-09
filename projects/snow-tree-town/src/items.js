@@ -25,8 +25,10 @@ export class Items {
     const wt = (k) => MATERIALS[k].weight * (CAT_BOOST[MATERIALS[k].cat] || 1);
     // a fixed number of each group on the map; within a group the kinds go by their weights
     const CAT_COUNT = { branch: 60, deco: 60 };
-    const pick = (cat) => { const ks = ids.filter(k => MATERIALS[k].cat === cat), sum = ks.reduce((a, k) => a + wt(k), 0); let x = r() * sum; for (const k of ks) { x -= wt(k); if (x <= 0) return k; } return ks[0]; };
-    const catList = Object.entries(CAT_COUNT).flatMap(([c, n]) => Array(n).fill(c));
+    // some kinds always come in a set number (counted within their group); the rest of the group is drawn by weight
+    const FIXED = { star: 2 };
+    const pick = (cat) => { if (MATERIALS[cat]) return cat; const ks = ids.filter(k => MATERIALS[k].cat === cat && !FIXED[k]), sum = ks.reduce((a, k) => a + wt(k), 0); let x = r() * sum; for (const k of ks) { x -= wt(k); if (x <= 0) return k; } return ks[0]; };
+    const catList = Object.entries(CAT_COUNT).flatMap(([c, n]) => { const fx = Object.entries(FIXED).filter(([k]) => MATERIALS[k].cat === c).flatMap(([k, m]) => Array(m).fill(k)); return [...fx, ...Array(n - fx.length).fill(c)]; });
     for (let i = catList.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [catList[i], catList[k]] = [catList[k], catList[i]]; }
     const nMat = catList.length, nCoin = Math.round(totalCells * COIN_RATIO);
     this.stats = { totalCells, nMat, nCoin };
