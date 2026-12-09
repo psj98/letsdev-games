@@ -714,15 +714,29 @@ export class World {
         const y = this.fits(x, z, rot, w / 2 + 0.4, d / 2 + 0.4, 1.2, 2.8); if (y === false) continue;
         if (cabin) this.house(x, y - 0.05, z, w, d, 3.4, rot, 0x9a6a45, 0x6e2f28, true);
         else this.house(x, y - 0.05, z, w, d, 3.8 + rf() * 1.4, rot, WALLS[Math.floor(rf() * WALLS.length)], ROOFS[Math.floor(rf() * ROOFS.length)]);
-        made.push({ x, z, rot, d });
+        made.push({ x, z, rot, d, w, yard: this.yardTree });
       }
       // in front of each: gift sacks by the door, and a lamp, a bench or a snowman a little way out
       made.forEach((o, i) => {
         const fx = Math.sin(o.rot), fz = Math.cos(o.rot), rx = Math.cos(o.rot), rz = -Math.sin(o.rot);
-        // the pile sits on the ground where it is (the lowest point under it), not at the house's height
-        { const f = o.d / 2 + 1.4, gx = o.x + fx * f + rx * 2.4, gz = o.z + fz * f + rz * 2.4;
-          let gy = Infinity; for (const [u, v] of [[0, 0], [-1.3, -1.1], [1.3, -1.1], [-1.3, 1.9], [1.3, 1.9], [0, 1.9]]) gy = Math.min(gy, this.heightAt(gx + rx * u + fx * v, gz + rz * u + fz * v));
-          this.giftPile(T(gx, gy - 0.15, gz, 0, o.rot, 0), 0, 0, 300 + i * 7); }
+        // gift sacks: never in front of the door (or on the yard tree); every other house gets a big pile,
+        // 2-3 times the size, out beside the house, where it can't block the door or the road
+        const ground = (gx, gz, R) => { let gy = Infinity; for (let k = 0; k < 9; k++) { const a = k / 8 * Math.PI * 2, rr = k === 8 ? 0 : R; gy = Math.min(gy, this.heightAt(gx + Math.cos(a) * rr, gz + Math.sin(a) * rr)); } return gy; };
+        const side = o.yard ? -o.yard : (i % 2 ? 1 : -1);
+        let big = false;
+        if (i % 2 === 0) {
+          const sc = 2 + rf(), R = 1.9 * sc, f = o.d / 2 - 0.6, sd = o.w / 2 + 0.4 + R * 0.75;
+          const gx = o.x + fx * f + rx * side * sd, gz = o.z + fz * f + rz * side * sd;
+          if (!this.blocked(gx, gz, R * 0.7) && this.roadDist(gx, gz) > ROAD_W / 2 + R + 0.5 && !inField(gx, gz, R)) {
+            const M = new THREE.Matrix4().multiplyMatrices(T(gx, ground(gx, gz, R * 0.8) - 0.1 * sc, gz, 0, o.rot, 0), T(0, 0, 0, 0, 0, 0, sc));
+            this.giftPile(M, 0, 0, 300 + i * 7); this.addCircle(gx, gz, R * 0.6); big = true;
+          }
+        }
+        if (!big) { // a small pile by the front corner, on the side away from the yard tree
+          const f = o.d / 2 + 1.2, sd = Math.min(o.w / 2 - 0.2, 3.2);
+          const gx = o.x + fx * f + rx * side * sd, gz = o.z + fz * f + rz * side * sd;
+          this.giftPile(T(gx, ground(gx, gz, 1.6) - 0.15, gz, 0, o.rot, 0), 0, 0, 300 + i * 7);
+        }
         const at = (f, s) => [o.x + fx * f + rx * s, o.z + fz * f + rz * s];
         const free = (x, z, r) => !this.blocked(x, z, r) && this.roadDist(x, z) > ROAD_W / 2 + 1 && !inField(x, z, 1) && this.heightAt(x, z) > 1;
         const [lx, lz] = at(o.d / 2 + 5.5, -4.5);
@@ -812,6 +826,7 @@ export class World {
     const STYLES = ['classic', 'warm', 'icicle', 'mono', 'candy', 'door', 'star', 'snowflake', 'yardtree', 'stars', 'pastel', 'candles'];
     if (!this.decoDeck || !this.decoDeck.length) { this.decoDeck = STYLES.slice(); for (let i = this.decoDeck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [this.decoDeck[i], this.decoDeck[j]] = [this.decoDeck[j], this.decoDeck[i]]; } }
     const style = this.decoDeck.pop();
+    this.yardTree = 0;
     const D = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.deco.push(p); };
     const S = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.solid.push(p); };
     const ez = d / 2 + 0.3, ey = h - 0.02, ry = h + rh + 0.2, ex = w / 2 + 0.38, fz = d / 2 + 0.12;
@@ -847,6 +862,7 @@ export class World {
         for (const s of [1, -1]) this.bulbs(M, -ex, ey, s * ez, ex, ey, s * ez, 0.18, [0x4aa8ff, 0xcff3ff], 0.13); break;
       case 'yardtree': { // a little lit tree in the front yard beside the door
         const tx = (w / 2 - 0.9) * (r() < 0.5 ? -1 : 1), tz = d / 2 + 1.5;
+        this.yardTree = Math.sign(tx);
         S(cyl(0.12, 0.14, 0.5, 6), 0x6b4428, T(tx, 0.45, tz)); S(cone(0.85, 1.6, 9), 0x1f6b3e, T(tx, 1.4, tz)); S(cone(0.6, 1.2, 9), 0x24783f, T(tx, 2.1, tz));
         for (let i = 0; i < 14; i++) { const t = i / 14, a = t * Math.PI * 6, rr = 0.8 - t * 0.6; D(sph(0.06, 5, 4), BULBS[i % BULBS.length], T(tx + Math.cos(a) * rr, 0.8 + t * 1.9, tz + Math.sin(a) * rr)); }
         star(0xffd84a, 0.3, T(tx, 2.95, tz)); this.bulbs(M, -ex, ey, ez, ex, ey, ez, 0.18, [0x3bd46a, 0xffffff], 0.12); break; }
