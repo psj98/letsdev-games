@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>자모자모</title>
+<meta name="description" content="하루에 한 단어, 자음·모음 6칸을 맞혀요. 맞힌 날은 잔디로 쌓여요.">
+<meta name="theme-color" content="#fbf8f1">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{
+  --bg:#fbf8f1;--card:#fff;--ink:#1c1a17;--sub:#6f6a60;--line:#e4ded2;
+  --g:#3a9a4f;--y:#e9b21c;--b:#8d9096;--key:#ebe6db;
+  --l5:#14632b;--l4:#2a9443;--l3:#4cbb63;--l2:#8bd99a;--l1:#c6efcd;--lx:#f5b5b0;--l0:#ebe7de;
+  --t:min(52px,calc((100vw - 40px) / 7.2),calc((100dvh - 330px) / 6.9));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.jua{font-family:Jua,"Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400}
+
+/* 머리 */
+header{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 6px;padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);min-height:58px}
+html.in-portal header{padding-left:calc(64px + env(safe-area-inset-left,0px))}
+header h1{margin:0;font-size:24px;letter-spacing:.5px;display:flex;align-items:baseline;gap:8px;flex:1;white-space:nowrap}
+header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
+.ibtn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--ink)}
+.ibtn:hover{background:#0000000a}
+.ibtn svg{width:24px;height:24px}
+
+/* 입력판 */
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:8px 0}
+#board{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:repeat(6,var(--t));gap:5px;align-items:center;position:relative}
+.row .word{position:absolute;left:calc(100% + 6px);font-size:13px;color:var(--sub);white-space:nowrap}
+.tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);font-weight:700;background:var(--card);transition:transform .08s}
+.tile.on{border-color:#9b958a;animation:pop .1s}
+.tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
+.tile.g{background:var(--g)}.tile.y{background:var(--y)}.tile.b{background:var(--b)}
+.tile.flip{animation:flip .42s ease both}
+.row.shake{animation:shake .4s}
+.row.win .tile{animation:hop .5s ease both}
+@keyframes pop{50%{transform:scale(1.1)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes hop{40%{transform:translateY(-14px)}70%{transform:translateY(2px)}}
+#preview{height:24px;margin-top:8px;font-size:15px;color:var(--sub)}
+#preview b{color:var(--ink);font-size:17px}
+
+/* 키보드 */
+#kb{width:100%;max-width:520px;margin:0 auto;padding:4px 6px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:7px}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1;max-width:46px;height:50px;border-radius:9px;background:var(--key);font-size:19px;font-weight:600;display:grid;place-items:center;transition:background .2s;touch-action:manipulation}
+.kr.small .k{height:40px;font-size:16px;max-width:40px}
+.k:active{filter:brightness(.9)}
+.k.wide{flex:1.7;max-width:76px;font-size:15px}
+.k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:#b9bbbf;color:#fff}
+.k svg{width:24px;height:24px}
+
+/* 팝업 */
+.modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(28,26,23,.45);padding:16px}
+.modal.open{display:flex;animation:fade .18s}
+@keyframes fade{from{opacity:0}}
+.sheet{background:var(--card);border-radius:22px;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;padding:22px 20px 20px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.sheet h2{margin:0 0 10px;font-size:24px;text-align:center}
+.close{position:absolute;top:10px;right:10px}
+.sheet p{margin:8px 0}
+.btns{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;height:48px;border-radius:14px;background:var(--key);font-size:17px}
+.btn.main{background:var(--g);color:#fff}
+.answer{text-align:center;margin:6px 0 12px}
+.answer b{font-size:34px;display:block;letter-spacing:2px}
+.answer span{color:var(--sub);font-size:14px;letter-spacing:3px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:12px 0}
+.stats b{display:block;font-size:24px}
+.stats span{font-size:12px;color:var(--sub)}
+.next{text-align:center;color:var(--sub);font-size:14px}
+.next b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:1px}
+.mini{display:grid;gap:3px;justify-content:center;margin:10px 0}
+.mini .mr{display:flex;gap:3px;align-items:center}
+.mini i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px;font-weight:700}
+.mini i.g{background:var(--g)}.mini i.y{background:var(--y)}.mini i.b{background:var(--b)}
+.mini .mw{font-size:12px;color:var(--sub);margin-left:6px;min-width:3em}
+
+/* 도움말 */
+.help .ex{display:flex;gap:4px;margin:8px 0 2px}
+.help .ex i{width:34px;height:34px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700}
+.help .ex i.g,.help .ex i.y,.help .ex i.b{border-color:transparent;color:#fff}
+.help .ex i.g{background:var(--g)}.help .ex i.y{background:var(--y)}.help .ex i.b{background:var(--b)}
+.help ul{padding-left:20px;margin:8px 0}
+.help li{margin:4px 0}
+.help small{color:var(--sub)}
+
+/* 잔디 */
+#grass .sheet{max-width:920px}
+.gsum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:6px 0 14px}
+.gsum div{background:#f4f1ea;border-radius:14px;padding:10px 4px}
+.gsum b{display:block;font-size:24px}
+.gsum span{font-size:12px;color:var(--sub)}
+.ynav{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
+.ynav b{font-size:20px;min-width:72px;text-align:center}
+.ynav button{width:36px;height:36px;border-radius:12px;background:var(--key)}
+.ynav button:disabled{opacity:.3;cursor:default}
+.gwrap{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.gcal{display:grid;grid-template-columns:22px repeat(var(--cols),13px);grid-template-rows:16px repeat(7,13px);gap:3px;width:max-content;margin:0 auto}
+.gcal .ml,.gcal .dl{font-size:11px;color:var(--sub);line-height:13px;white-space:nowrap}
+.gcal .c{width:13px;height:13px;border-radius:3px;background:var(--l0);padding:0}
+.gcal .c.f{background:transparent;outline:1px dashed #e0dbd0;outline-offset:-1px}
+.gcal .c.t{box-shadow:0 0 0 2px var(--ink)}
+.gcal .c.sel{box-shadow:0 0 0 2px #e9b21c}
+.lv5{background:var(--l5)!important}.lv4{background:var(--l4)!important}.lv3{background:var(--l3)!important}.lv2{background:var(--l2)!important}.lv1{background:var(--l1)!important}.lvx{background:var(--lx)!important}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:3px;background:var(--l0);display:inline-block}
+.gdetail{min-height:96px;margin-top:10px;border-top:1px solid var(--line);padding-top:12px;text-align:center}
+.gdetail h3{margin:0 0 4px;font-size:16px}
+.gdetail .w{font-size:26px;letter-spacing:2px}
+.gdetail p{color:var(--sub);font-size:14px}
+
+#toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+@media (max-height:640px){.k{height:44px}.kr.small .k{height:34px}#kb{gap:5px}header{min-height:50px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="jua">자모자모 <small id="no"></small></h1>
+  <button class="ibtn" id="helpBtn" aria-label="도움말"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg></button>
+  <button class="ibtn" id="grassBtn" aria-label="잔디 기록 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1.3" fill="#8bd99a"/><rect x="9.5" y="3" width="5" height="5" rx="1.3" fill="#2a9443"/><rect x="16" y="3" width="5" height="5" rx="1.3" fill="#c6efcd"/><rect x="3" y="9.5" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.3" fill="#ebe7de"/><rect x="16" y="9.5" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="3" y="16" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="9.5" y="16" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="16" y="16" width="5" height="5" rx="1.3" fill="#8bd99a"/></svg></button>
+</header>
+<main>
+  <div id="board" aria-live="polite"></div>
+  <div id="preview"></div>
+</main>
+<div id="kb"></div>
+
+<div class="modal" id="result" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <div class="sheet">
+    <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 class="jua" id="rTitle"></h2>
+    <div class="answer"><b class="jua" id="rWord"></b><span id="rJamo"></span></div>
+    <div class="stats" id="rStats"></div>
+    <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
+    <div class="btns"><button class="btn" id="rGrass">잔디 보기</button><button class="btn main jua" id="rShare">결과 공유</button></div>
+  </div>
+</div>
+
+<div class="modal" id="grass" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="sheet">
+    <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 class="jua" id="gTitle">나의 잔디</h2>
+    <div class="gsum" id="gSum"></div>
+    <div class="ynav"><button id="yPrev" aria-label="이전 해">‹</button><b class="jua" id="yLabel"></b><button id="yNext" aria-label="다음 해">›</button></div>
+    <div class="gwrap" id="gWrap"><div class="gcal" id="gCal"></div></div>
+    <div class="legend">
+      <span><i class="lv5"></i>1~2번</span><span><i class="lv4"></i>3번</span><span><i class="lv3"></i>4번</span><span><i class="lv2"></i>5번</span><span><i class="lv1"></i>6번</span><span><i class="lvx"></i>실패</span><span><i></i>안 푼 날</span>
+    </div>
+    <div class="gdetail" id="gDetail"><p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p></div>
+  </div>
+</div>
+
+<div class="modal help" id="help" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="sheet">
+    <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 class="jua" id="hTitle">이렇게 해요</h2>
+    <p>오늘의 단어를 <b>6번</b> 안에 맞혀요. 단어는 <b>자음·모음 6칸</b>으로 풀어서 넣어요.</p>
+    <p><small>예: 생일 → ㅅ ㅐ ㅇ ㅇ ㅣ ㄹ · 과일 → ㄱ ㅗ ㅏ ㅇ ㅣ ㄹ (ㅘ는 ㅗ+ㅏ, ㄳ은 ㄱ+ㅅ 처럼 나눠요)</small></p>
+    <div class="ex"><i class="g">ㅅ</i><i>ㅐ</i><i>ㅇ</i><i>ㅇ</i><i>ㅣ</i><i>ㄹ</i></div>
+    <p><small><b style="color:var(--g)">초록</b> — 자리와 글자 모두 맞아요.</small></p>
+    <div class="ex"><i>ㅇ</i><i>ㅡ</i><i class="y">ㅁ</i><i>ㅅ</i><i>ㅣ</i><i>ㄱ</i></div>
+    <p><small><b style="color:#c79400">노랑</b> — 단어에 있지만 자리가 달라요.</small></p>
+    <div class="ex"><i>ㅎ</i><i>ㅐ</i><i>ㅇ</i><i class="b">ㅂ</i><i>ㅗ</i><i>ㄱ</i></div>
+    <p><small><b style="color:var(--b)">회색</b> — 단어에 없는 글자예요.</small></p>
+    <ul>
+      <li>국어사전(표준국어대사전)에 있는 단어만 넣을 수 있어요.</li>
+      <li>문제는 <b>한국 시간 자정</b>에 바뀌고, 모두 같은 문제를 풀어요.</li>
+      <li>지난 날 문제는 다시 풀 수 없어요. 맞힌 날은 <b>잔디</b>로 쌓여요.</li>
+    </ul>
+    <div class="btns"><button class="btn main jua" data-close>시작하기</button></div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="words.js"></script>
+<script>
+(() => {
+'use strict';
+// ── 자모 ─────────────────────────────────────────────
+const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅗㅏ','ㅗㅐ','ㅗㅣ','ㅛ','ㅜ','ㅜㅓ','ㅜㅔ','ㅜㅣ','ㅠ','ㅡ','ㅡㅣ','ㅣ'];
+const JONG = ['','ㄱ','ㄲ','ㄱㅅ','ㄴ','ㄴㅈ','ㄴㅎ','ㄷ','ㄹ','ㄹㄱ','ㄹㅁ','ㄹㅂ','ㄹㅅ','ㄹㅌ','ㄹㅍ','ㄹㅎ','ㅁ','ㅂ','ㅂㅅ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const VOWELS = new Set([...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ']);
+const MERGED = { 'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ','ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ' };
+
+function split(word) { // 단어 → 글쇠 단위 자모 배열
+  let out = '';
+  for (const ch of word) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    out += CHO[Math.floor(c / 588)] + JUNG[Math.floor((c % 588) / 28)] + JONG[c % 28];
+  }
+  return [...out];
+}
+function compose(keys) { // 자모 배열 → 화면에 보일 글자 (두벌식 조합 규칙)
+  let out = '', cho = '', jung = '', jong = '';
+  const flush = () => {
+    if (cho && jung) out += String.fromCharCode(0xAC00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong));
+    else out += (cho || '') + (MERGED[jung] || jung || '');
+    cho = jung = jong = '';
+  };
+  for (const j of keys) {
+    if (VOWELS.has(j)) {
+      if (jong) {
+        const last = [...jong];
+        const move = last.pop();
+        jong = last.join('');
+        flush(); cho = move; jung = j;
+      } else if (jung) {
+        if (cho && jung.length === 1 && JUNG.includes(jung + j)) jung += j;
+        else { flush(); jung = j; }
+      } else if (cho) jung = j;
+      else { flush(); jung = j; }
+    } else {
+      if (cho && jung) {
+        if (!jong && JONG.includes(j)) jong = j;
+        else if (jong.length === 1 && JONG.includes(jong + j)) jong += j;
+        else { flush(); cho = j; }
+      } else { if (cho || jung) flush(); cho = j; }
+    }
+  }
+  flush();
+  return out;
+}
+
+// ── 단어 ─────────────────────────────────────────────
+const W = window.JAMO_WORDS;
+const VALID = new Set();
+for (let i = 0; i < W.w2.length; i += 2) VALID.add(split(W.w2.slice(i, i + 2)).join(''));
+for (let i = 0; i < W.w3.length; i += 3) VALID.add(split(W.w3.slice(i, i + 3)).join(''));
+const ANSWERS = [...new TextDecoder().decode(Uint8Array.from(atob(W.a), c => c.charCodeAt(0)))].reverse().join('').split('|');
+
+// ── 날짜 (한국 시간) ──────────────────────────────────
+const DAY = 864e5, KST = 9 * 36e5;
+const START = '2026-12-09'; // 1번 문제가 나온 날
+const kstKey = (t = Date.now()) => new Date(t + KST).toISOString().slice(0, 10);
+const keyToNum = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / DAY;
+const numToKey = n => new Date(n * DAY).toISOString().slice(0, 10);
+const puzzleIndex = k => keyToNum(k) - keyToNum(START);
+const answerFor = k => ANSWERS[((puzzleIndex(k) % ANSWERS.length) + ANSWERS.length) % ANSWERS.length];
+const msToMidnight = () => DAY - ((Date.now() + KST) % DAY);
+const WEEK = '일월화수목금토';
+const prettyDate = k => { const d = new Date(keyToNum(k) * DAY); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]})`; };
+
+// ── 저장 ─────────────────────────────────────────────
+const SKEY = 'jamojamo:v1';
+let store;
+try { store = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { store = {}; }
+store.days ||= {};
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(store)); } catch {} };
+
+// ── 판정 ─────────────────────────────────────────────
+function judge(guess, answer) { // 초록(g)·노랑(y)·회색(b)
+  const res = Array(6).fill('b'), left = {};
+  for (let i = 0; i < 6; i++) {
+    if (guess[i] === answer[i]) res[i] = 'g';
+    else left[answer[i]] = (left[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 6; i++) {
+    if (res[i] !== 'g' && left[guess[i]] > 0) { res[i] = 'y'; left[guess[i]]--; }
+  }
+  return res;
+}
+
+// ── 화면 ─────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const board = $('board'), kb = $('kb'), preview = $('preview');
+let today, answer, ansKeys, rec, cur = [], busy = false;
+
+function buildBoard() {
+  board.innerHTML = '';
+  for (let r = 0; r < 6; r++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (let c = 0; c < 6; c++) { const t = document.createElement('div'); t.className = 'tile'; row.append(t); }
+    const w = document.createElement('span'); w.className = 'word'; row.append(w);
+    board.append(row);
+  }
+}
+const rows = () => board.children;
+function paintRow(r, keys, res) {
+  const row = rows()[r];
+  for (let c = 0; c < 6; c++) {
+    const t = row.children[c];
+    t.textContent = keys[c] || '';
+    t.className = 'tile' + (res ? ' ' + res[c] : keys[c] ? ' on' : '');
+  }
+  row.querySelector('.word').textContent = res ? compose(keys) : '';
+}
+function paintCurrent() {
+  if (rec.done) { preview.textContent = ''; return; }
+  paintRow(rec.g.length, cur);
+  preview.innerHTML = cur.length ? '<b></b>' : '';
+  if (cur.length) preview.firstChild.textContent = compose(cur);
+}
+
+const KB_ROWS = [['ㅃ','ㅉ','ㄸ','ㄲ','ㅆ','ㅒ','ㅖ'], [...'ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ'], [...'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'], ['enter', ...'ㅋㅌㅊㅍㅠㅜㅡ', 'back']];
+const keyEls = {};
+function buildKb() {
+  kb.innerHTML = '';
+  KB_ROWS.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'kr' + (i === 0 ? ' small' : '');
+    for (const k of r) {
+      const b = document.createElement('button');
+      b.className = 'k' + (k === 'enter' || k === 'back' ? ' wide' : '');
+      b.dataset.k = k;
+      if (k === 'enter') { b.textContent = '입력'; b.classList.add('jua'); }
+      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h11v14H9l-6-7z"/><path d="m12.5 9.5 5 5m0-5-5 5"/></svg>'; }
+      else { b.textContent = k; keyEls[k] = b; }
+      row.append(b);
+    }
+    kb.append(row);
+  });
+}
+function paintKb() {
+  const best = {}, rank = { b: 1, y: 2, g: 3 };
+  for (const g of rec.g) {
+    const keys = [...g], res = judge(keys, ansKeys);
+    keys.forEach((k, i) => { if (!best[k] || rank[res[i]] > rank[best[k]]) best[k] = res[i]; });
+  }
+  for (const k in keyEls) keyEls[k].className = 'k' + (best[k] ? ' ' + best[k] : '');
+}
+
+let toastT;
+function toast(msg, ms = 1600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+// ── 하루 시작 ────────────────────────────────────────
+function startDay() {
+  today = kstKey();
+  answer = answerFor(today);
+  ansKeys = split(answer);
+  rec = store.days[today];
+  if (!rec || rec.w !== answer) rec = store.days[today] = { n: puzzleIndex(today) + 1, w: answer, g: [], done: false, win: false };
+  cur = [];
+  $('no').textContent = '#' + rec.n;
+  buildBoard();
+  rec.g.forEach((g, i) => paintRow(i, [...g], judge([...g], ansKeys)));
+  paintCurrent();
+  paintKb();
+  for (const m of document.querySelectorAll('.modal.open')) if (m.id === 'result') m.classList.remove('open');
+}
+
+// ── 입력 ─────────────────────────────────────────────
+function press(k) {
+  if (busy || rec.done || document.querySelector('.modal.open')) return;
+  if (k === 'back') { cur.pop(); paintCurrent(); return; }
+  if (k === 'enter') return submit();
+  if (cur.length < 6) { cur.push(k); paintCurrent(); }
+}
+function shake(msg) {
+  const row = rows()[rec.g.length];
+  row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+  toast(msg);
+}
+function submit() {
+  if (cur.length < 6) return shake('자음·모음 6칸을 채워 주세요');
+  const g = cur.join('');
+  if (!VALID.has(g)) return shake('없는 단어예요');
+  const r = rec.g.length, res = judge(cur, ansKeys);
+  rec.g.push(g);
+  const win = g === ansKeys.join('');
+  if (win || rec.g.length === 6) { rec.done = true; rec.win = win; rec.at = Date.now(); }
+  save();
+  cur = [];
+  preview.textContent = '';
+  busy = true;
+  const row = rows()[r];
+  [...row.children].slice(0, 6).forEach((t, i) => {
+    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, i * 230);
+  });
+  setTimeout(() => {
+    row.querySelector('.word').textContent = compose([...g]);
+    busy = false;
+    paintKb();
+    if (rec.done) {
+      if (win) { row.classList.add('win'); toast(['천재예요!', '대단해요!', '멋져요!', '잘했어요!', '좋아요!', '휴, 맞혔어요!'][rec.g.length - 1]); }
+      else toast('아쉬워요! 정답은 ' + answer);
+      setTimeout(() => openResult(), win ? 1300 : 1700);
+    }
+  }, 6 * 230 + 260);
+}
+kb.addEventListener('click', e => { const b = e.target.closest('.k'); if (b) { press(b.dataset.k); b.blur(); } });
+
+// 실제 키보드: 한/영 상태와 상관없이 두벌식 자리로 읽어요
+const CODE = { KeyQ:'ㅂ',KeyW:'ㅈ',KeyE:'ㄷ',KeyR:'ㄱ',KeyT:'ㅅ',KeyY:'ㅛ',KeyU:'ㅕ',KeyI:'ㅑ',KeyO:'ㅐ',KeyP:'ㅔ',KeyA:'ㅁ',KeyS:'ㄴ',KeyD:'ㅇ',KeyF:'ㄹ',KeyG:'ㅎ',KeyH:'ㅗ',KeyJ:'ㅓ',KeyK:'ㅏ',KeyL:'ㅣ',KeyZ:'ㅋ',KeyX:'ㅌ',KeyC:'ㅊ',KeyV:'ㅍ',KeyB:'ㅠ',KeyN:'ㅜ',KeyM:'ㅡ' };
+const SHIFT = { 'ㅂ':'ㅃ','ㅈ':'ㅉ','ㄷ':'ㄸ','ㄱ':'ㄲ','ㅅ':'ㅆ','ㅐ':'ㅒ','ㅔ':'ㅖ' };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModals(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter') { if (document.activeElement?.tagName === 'BUTTON' && document.querySelector('.modal.open')) return; e.preventDefault(); press('enter'); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); press('back'); return; }
+  let j = CODE[e.code];
+  if (!j && /^[ㄱ-ㅣ]$/.test(e.key)) j = e.key;
+  if (!j) return;
+  e.preventDefault();
+  if (e.shiftKey && SHIFT[j]) j = SHIFT[j];
+  press(j);
+});
+
+// ── 팝업 ─────────────────────────────────────────────
+function openModal(id) { $(id).classList.add('open'); }
+function closeModals() { for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open'); }
+for (const m of document.querySelectorAll('.modal')) {
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('open'); });
+}
+$('helpBtn').onclick = () => openModal('help');
+$('grassBtn').onclick = () => openGrass();
+$('rGrass').onclick = () => { $('result').classList.remove('open'); openGrass(); };
+
+function stats() {
+  const keys = Object.keys(store.days).filter(k => store.days[k].done).sort();
+  const played = keys.length, wins = keys.filter(k => store.days[k].win).length;
+  let best = 0, run = 0, prev = null;
+  for (const k of keys) {
+    if (store.days[k].win) { run = prev !== null && keyToNum(k) - prev === 1 && run ? run + 1 : 1; best = Math.max(best, run); }
+    else run = 0;
+    prev = keyToNum(k);
+  }
+  let streak = 0, n = keyToNum(kstKey());
+  if (!store.days[numToKey(n)]?.done) n--; // 오늘 아직 안 풀었으면 어제부터 세요
+  while (store.days[numToKey(n)]?.win) { streak++; n--; }
+  return { played, wins, best, streak, rate: played ? Math.round(wins / played * 100) : 0 };
+}
+function statHtml(s) {
+  return [[s.streak, '연속 성공'], [s.best, '최고 연속'], [s.rate + '%', '정답률'], [s.played, '푼 날']]
+    .map(([v, l]) => `<div><b class="jua">${v}</b><span>${l}</span></div>`).join('');
+}
+
+function openResult() {
+  if (!rec.done) return;
+  $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
+  $('rWord').textContent = answer;
+  $('rJamo').textContent = ansKeys.join(' ');
+  $('rStats').innerHTML = statHtml(stats());
+  tick();
+  openModal('result');
+}
+
+function shareText(r) {
+  const emoji = { g: '🟩', y: '🟨', b: '⬜' };
+  const lines = r.g.map(g => judge([...g], split(r.w)).map(x => emoji[x]).join(''));
+  return `자모자모 #${r.n} ${r.win ? r.g.length : 'X'}/6\n${lines.join('\n')}\nhttps://letsdev-games.vercel.app/g/jamojamo/`;
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const a = document.createElement('textarea');
+  a.value = text; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.append(a); a.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  a.remove();
+  return ok;
+}
+$('rShare').onclick = async () => {
+  const text = shareText(rec);
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  toast(await copy(text) ? '결과를 복사했어요. 붙여 넣어 자랑해 보세요!' : '복사하지 못했어요', 2200);
+};
+
+// ── 잔디 ─────────────────────────────────────────────
+let gYear, gSel = null;
+const level = r => !r?.done ? '' : !r.win ? 'lvx' : r.g.length <= 2 ? 'lv5' : 'lv' + (7 - r.g.length);
+function openGrass() {
+  gYear = +kstKey().slice(0, 4);
+  gSel = null;
+  $('gSum').innerHTML = statHtml(stats());
+  drawGrass();
+  $('gDetail').innerHTML = '<p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p>';
+  openModal('grass');
+  const w = $('gWrap'), t = $('gCal').querySelector('.c.t');
+  if (t) w.scrollLeft = t.offsetLeft - w.clientWidth / 2;
+}
+function drawGrass() {
+  const tk = kstKey(), tn = keyToNum(tk);
+  const first = keyToNum(`${gYear}-01-01`), last = keyToNum(`${gYear}-12-31`);
+  const startDow = new Date(first * DAY).getUTCDay();
+  const cols = Math.ceil((startDow + last - first + 1) / 7);
+  const cal = $('gCal');
+  cal.style.setProperty('--cols', cols);
+  let html = '';
+  let lastMonth = -1;
+  for (let c = 0; c < cols; c++) { // 달 이름
+    const n = first - startDow + c * 7;
+    const m = new Date(Math.max(n, first) * DAY).getUTCMonth();
+    if (m !== lastMonth && (n >= first || c === 0)) { html += `<span class="ml" style="grid-row:1;grid-column:${c + 2}">${m + 1}월</span>`; lastMonth = m; }
+  }
+  ['월', '수', '금'].forEach((d, i) => { html += `<span class="dl" style="grid-column:1;grid-row:${i * 2 + 3}">${d}</span>`; });
+  for (let n = first; n <= last; n++) {
+    const k = numToKey(n), off = n - first + startDow;
+    const r = store.days[k];
+    const cls = ['c', level(r), n > tn ? 'f' : '', n === tn ? 't' : '', k === gSel ? 'sel' : ''].filter(Boolean).join(' ');
+    html += `<button class="${cls}" data-k="${k}" style="grid-column:${Math.floor(off / 7) + 2};grid-row:${off % 7 + 2}" aria-label="${prettyDate(k)}"></button>`;
+  }
+  cal.innerHTML = html;
+  $('yLabel').textContent = gYear + '년';
+  $('yPrev').disabled = gYear <= +START.slice(0, 4);
+  $('yNext').disabled = gYear >= +tk.slice(0, 4);
+}
+$('yPrev').onclick = () => { gYear--; drawGrass(); };
+$('yNext').onclick = () => { gYear++; drawGrass(); };
+$('gCal').addEventListener('click', e => {
+  const b = e.target.closest('.c'); if (!b) return;
+  gSel = b.dataset.k;
+  for (const x of $('gCal').querySelectorAll('.sel')) x.classList.remove('sel');
+  b.classList.add('sel');
+  showDay(gSel);
+});
+function showDay(k) {
+  const d = $('gDetail'), r = store.days[k], tk = kstKey();
+  const head = `<h3>${prettyDate(k)}${k >= START ? ` · #${puzzleIndex(k) + 1}` : ''}</h3>`;
+  if (k > tk) { d.innerHTML = head + '<p>아직 오지 않은 날이에요.</p>'; return; }
+  if (k < START) { d.innerHTML = head + '<p>자모자모가 시작되기 전이에요.</p>'; return; }
+  if (!r?.done) {
+    d.innerHTML = head + (k === tk ? '<p>오늘 문제를 아직 풀고 있어요.</p>' : '<p>이 날은 풀지 않았어요.</p>');
+    return;
+  }
+  const ak = split(r.w);
+  const mini = r.g.map(g => {
+    const keys = [...g], res = judge(keys, ak);
+    return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}<span class="mw">${compose(keys)}</span></div>`;
+  }).join('');
+  d.innerHTML = head + `<div class="w jua">${r.w}</div><p>${r.win ? r.g.length + '번 만에 맞혔어요' : '못 맞혔어요'}</p><div class="mini">${mini}</div>`;
+}
+
+// ── 시계: 결과 창의 남은 시간, 자정이 되면 새 문제 ─────────────
+function tick() {
+  const s = Math.floor(msToMidnight() / 1000);
+  $('rNext').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
+  if (kstKey() !== today) { startDay(); toast('새 문제가 나왔어요!', 2400); }
+}
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// ── 시작 ─────────────────────────────────────────────
+buildKb();
+startDay();
+if (!store.help) { store.help = 1; save(); openModal('help'); }
+else if (rec.done) setTimeout(openResult, 400);
+})();
+</script>
+</body>
+</html>
