@@ -21,7 +21,7 @@ export const TRACK = { car: { w: 0.3, xs: [0.9, -0.9], back: 1.25 }, truck: { w:
 export const DEFS = {
   car:   { name: '자동차',   max: 13.9, accel: 8, turn: 1.9, L: 3.8, W: 1.8, r: 1.6, seat: [0, 0.75, -0.1], cam: 26, kind: 'land' },
   truck: { name: '트럭',     max: 12.5, accel: 6,  turn: 1.4, L: 5.4, W: 2.3, r: 2.2, seat: [0, 1.35, 1.1], cam: 30, kind: 'land' },
-  moto:  { name: '오토바이', max: 13.9, accel: 10, turn: 2.4, L: 2.2, W: 0.7, r: 0.9, seat: [0, 0.62, -0.3], cam: 22, kind: 'land' },
+  moto:  { name: '오토바이', max: 13.9, accel: 10, turn: 2.4, L: 2.2, W: 0.7, r: 0.9, seat: [0, 0.62, -0.2], cam: 22, kind: 'land' },
   sleigh:{ name: '루돌프 썰매', max: 13.9, accel: 8, turn: 2.0, L: 2.6, W: 1.0, r: 1.0, seat: [0, 0.8, -0.5], cam: 28, kind: 'sleigh' },
 };
 
@@ -79,8 +79,9 @@ function buildMoto(color = 0x1f5e45) {
     part(box(0.36, 0.4, 1.3), color, T(0, 0.75, 0)),
     part(box(0.4, 0.3, 0.6), 0xf2c14e, T(0, 0.95, 0.35)),
     part(box(0.34, 0.12, 0.7), 0x222222, T(0, 0.98, -0.25)),
-    part(cyl(0.04, 0.04, 0.8, 6), 0x9aa0a8, T(0, 1.15, 0.72, 0, 0, Math.PI / 2)),
-    part(cyl(0.04, 0.04, 0.7, 6), 0x9aa0a8, T(0, 0.85, 0.75, 0.35, 0, 0)),
+    part(cyl(0.04, 0.04, 0.8, 6), 0x9aa0a8, T(0, 1.3, 0.5, 0, 0, Math.PI / 2)), // handlebar, pulled back to the rider's hands
+    part(cyl(0.035, 0.035, 0.12, 6), 0x222222, T(0.36, 1.3, 0.5, 0, 0, Math.PI / 2)), part(cyl(0.035, 0.035, 0.12, 6), 0x222222, T(-0.36, 1.3, 0.5, 0, 0, Math.PI / 2)),
+    part(cyl(0.04, 0.04, 0.72, 6), 0x9aa0a8, T(0, 0.98, 0.68, -0.48, 0, 0)),
     part(box(0.3, 0.12, 0.3), 0x9aa0a8, T(0, 0.5, -0.35)),
   ]));
   body.add(mk([part(sph(0.1, 8, 6), 0xffffff, T(0, 1.05, 0.88))], glow));
@@ -160,6 +161,7 @@ export function setVehicleNight(n, t = 0) {
   for (const m of NOSES) m.emissiveIntensity = 2 + n * 5;
 }
 
+const SLEIGH_PAINTS = [0xc62f2f, 0x2f7d4a, 0x2f5fa8, 0x7a2a5a, 0x8a2b1f, 0xeae4d6, 0x1f3f6a];
 function buildSleigh() {
   // team = the two reindeer (driven); sled = the sleigh, pulled along on reins
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -168,25 +170,42 @@ function buildSleigh() {
   d1.position.set(0.43, 0, 0.75); d2.position.set(-0.43, 0, 0.75);
   body.add(d1, d2);
   const sled = new THREE.Group(), sbody = new THREE.Group(); sled.add(sbody);
+  // Santa's sleigh: a low dash that sweeps up into a scroll at the front, a seat in the middle and a
+  // tall curled back, all edged in gold, on runners that curl up at the front. Each sleigh is painted
+  // its own colour; the reindeer always look the same
+  const paint = SLEIGH_PAINTS[Math.floor(Math.random() * SLEIGH_PAINTS.length)], gold = 0xf2c14e;
+  const prof = new THREE.Shape(); // side outline, (z, y) in the sled's frame
+  prof.moveTo(-1.85, 0.5); prof.lineTo(1.0, 0.5);
+  prof.quadraticCurveTo(1.6, 0.55, 1.5, 1.15); prof.quadraticCurveTo(1.42, 1.5, 1.12, 1.38);
+  prof.quadraticCurveTo(0.85, 1.25, 0.55, 1.02); prof.lineTo(-0.85, 1.02);
+  prof.quadraticCurveTo(-1.3, 1.05, -1.5, 1.65); prof.quadraticCurveTo(-1.62, 2.12, -1.98, 2.0);
+  prof.quadraticCurveTo(-2.1, 1.55, -1.85, 0.5);
+  const side = (x) => { const g = new THREE.ExtrudeGeometry(prof, { depth: 0.1, bevelEnabled: false, curveSegments: 8 }); g.rotateY(-Math.PI / 2); g.translate(x + (x > 0 ? 0.1 : 0), 0, 0); return part(g, paint); };
+  const trim = (x) => { const pts = prof.getSpacedPoints(60).map(p => new THREE.Vector3(x, p.y, p.x)); return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 80, 0.035, 5), gold); };
   const runner = (x) => {
-    const pts = [new THREE.Vector3(x, 0.15, -1.8), new THREE.Vector3(x, 0.1, -0.5), new THREE.Vector3(x, 0.1, 0.8), new THREE.Vector3(x, 0.4, 1.4), new THREE.Vector3(x, 0.8, 1.3)];
-    return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.06, 6), 0xf2c14e);
+    const pts = [new THREE.Vector3(x, 0.12, -1.95), new THREE.Vector3(x, 0.07, -0.6), new THREE.Vector3(x, 0.07, 0.9), new THREE.Vector3(x, 0.3, 1.65), new THREE.Vector3(x, 0.78, 1.82), new THREE.Vector3(x, 1.0, 1.5), new THREE.Vector3(x, 0.82, 1.3)];
+    return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.055, 6), gold);
   };
+  const W2 = 0.78;
   sbody.add(mk([
-    runner(0.75), runner(-0.75),
-    part(box(1.7, 0.7, 2.6), 0xc62f2f, T(0, 0.75, -0.6)),
-    part(box(1.7, 0.9, 0.3), 0xc62f2f, T(0, 1.0, -1.9, -0.2, 0, 0)),
-    part(box(1.75, 0.12, 2.65), 0xf2c14e, T(0, 1.12, -0.6)),
-    part(box(1.4, 0.2, 1.0), 0x7a1f2a, T(0, 0.95, -1.2)),
-    part(cyl(0.03, 0.03, 0.6, 5), 0x9aa0a8, T(0.75, 0.4, -0.8)), part(cyl(0.03, 0.03, 0.6, 5), 0x9aa0a8, T(-0.75, 0.4, -0.8)),
-    part(sph(0.55, 10, 8), 0x8a5a33, T(0.2, 1.4, -1.6, 0, 0, 0, 1, 1.1, 1)),
-    part(box(0.4, 0.35, 0.4), 0x2f9e6a, T(-0.45, 1.3, -1.5)), part(box(0.42, 0.37, 0.1), 0xf2c14e, T(-0.45, 1.3, -1.5)),
+    runner(W2), runner(-W2),
+    side(W2), side(-W2), trim(W2 + 0.06), trim(-W2 - 0.06),
+    part(box(W2 * 2, 0.1, 2.9), paint, T(0, 0.52, -0.42)), // floor
+    part(box(W2 * 2, 0.7, 0.1), paint, T(0, 0.85, 1.05, -0.5, 0, 0)), // the sloping front dash
+    part(box(W2 * 2, 1.35, 0.1), paint, T(0, 1.2, -1.83, 0.15, 0, 0)), // the tall back
+    part(box(W2 * 2 + 0.1, 0.07, 0.07), gold, T(0, 2.0, -1.95)),
+    part(box(1.4, 0.2, 0.85), 0x7a1f2a, T(0, 0.95, -0.55)), part(box(1.4, 0.7, 0.18), 0x7a1f2a, T(0, 1.3, -1.05, 0.12, 0, 0)), // seat and back cushion
+    // struts down to the runners
+    ...[-1.2, -0.1, 0.9].flatMap(z => [part(cyl(0.035, 0.035, 0.45, 5), gold, T(W2, 0.3, z)), part(cyl(0.035, 0.035, 0.45, 5), gold, T(-W2, 0.3, z))]),
+    // the sack of presents behind the seat, and a couple of parcels
+    part(sph(0.55, 10, 8), 0xc62f2f, T(0.2, 1.45, -1.45, 0, 0, 0, 1, 1.1, 1)), part(cyl(0.1, 0.16, 0.2, 8), 0xc62f2f, T(0.2, 2.05, -1.45)), part(cyl(0.12, 0.12, 0.05, 8), gold, T(0.2, 1.98, -1.45)),
+    part(box(0.4, 0.35, 0.4), 0x2f9e6a, T(-0.45, 1.25, -1.45)), part(box(0.42, 0.37, 0.1), gold, T(-0.45, 1.25, -1.45)),
     // shafts the reins tie onto
-    part(cyl(0.04, 0.04, 0.9, 5), 0x6b4a2e, T(0.55, 0.55, 1.1, Math.PI / 2, 0, 0)), part(cyl(0.04, 0.04, 0.9, 5), 0x6b4a2e, T(-0.55, 0.55, 1.1, Math.PI / 2, 0, 0)),
+    part(cyl(0.04, 0.04, 0.9, 5), 0x6b4a2e, T(0.55, 0.55, 1.4, Math.PI / 2, 0, 0)), part(cyl(0.04, 0.04, 0.9, 5), 0x6b4a2e, T(-0.55, 0.55, 1.4, Math.PI / 2, 0, 0)),
   ]));
   const reinGeo = new THREE.CylinderGeometry(0.025, 0.025, 1, 5); reinGeo.translate(0, 0.5, 0);
   const reinMat = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.8 });
-  const reins = [new THREE.Mesh(reinGeo, reinMat), new THREE.Mesh(reinGeo, reinMat), new THREE.Mesh(reinGeo, reinMat), new THREE.Mesh(reinGeo, reinMat)];
+  const reins = Array.from({ length: 6 }, () => new THREE.Mesh(reinGeo, reinMat)); // 4 harness, 2 up to the rider's hands
   return { g, body, wheels: [], deer: [d1, d2], sled, sbody, reins };
 }
 
@@ -354,6 +373,13 @@ export class Vehicle {
     let sx = hx - dx * ROPE, sz = hz - dz * ROPE;
     // slack rope: the sled coasts; backing up, the shafts push it back so the deer never walk into it
     if (dl < ROPE && !snap && this.speed > -0.2 && dl > ROPE * 0.85) { sx = this.sledPos.x; sz = this.sledPos.z; }
+    // backing up: the whole rig moves back like one vehicle, the sled straight behind the team
+    // (pushed along its own line, turning with the team), instead of being shoved about
+    if (!snap && this.speed < -0.05) {
+      let dd = this.heading - this.sledHeading; dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+      const sh = this.sledHeading + dd * Math.min(1, dt * 3);
+      sx = hx - Math.sin(sh) * ROPE; sz = hz - Math.cos(sh) * ROPE;
+    }
     // the deer may swing only so far round off the sled's line (no folding back onto it, however
     // sharply they turn), and never come closer to it than this
     if (!snap) {
@@ -384,11 +410,11 @@ export class Vehicle {
     // reins: deer harness → sled shafts
     this.g.updateMatrixWorld(true); this.sled.updateMatrixWorld(true);
     // reins from each deer back to the sled shafts, plus a yoke bar joining the pair
-    const pairs = [[[0.43, 1.2, 0.2], [0.55, 0.6, 1.55]], [[-0.43, 1.2, 0.2], [-0.55, 0.6, 1.55]], [[0.43, 1.32, 1.05], [-0.43, 1.32, 1.05]], [[0.43, 1.2, 0.35], [-0.43, 1.2, 0.35]]];
+    const pairs = [[[0.43, 1.2, 0.2], [0.55, 0.6, 1.55]], [[-0.43, 1.2, 0.2], [-0.55, 0.6, 1.55]], [[0.43, 1.32, 1.05], [-0.43, 1.32, 1.05]], [[0.43, 1.2, 0.35], [-0.43, 1.2, 0.35]], [[0.3, 1.25, 0.25], [0.2, 1.5, 0.12]], [[-0.3, 1.25, 0.25], [-0.2, 1.5, 0.12]]];
     const a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     pairs.forEach(([pa, pc], i) => {
       a.set(...pa).applyMatrix4(this.body.matrixWorld);
-      c.set(...pc).applyMatrix4(i < 2 ? this.sbody.matrixWorld : this.body.matrixWorld);
+      c.set(...pc).applyMatrix4(i < 2 || i > 3 ? this.sbody.matrixWorld : this.body.matrixWorld);
       const dir = c.clone().sub(a), len = dir.length();
       const r = this.reins[i]; r.position.copy(a); r.quaternion.setFromUnitVectors(up, dir.normalize()); r.scale.set(1, len, 1);
     });
