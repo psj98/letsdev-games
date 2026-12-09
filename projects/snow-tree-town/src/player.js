@@ -77,6 +77,12 @@ export const HAIR_COLORS = [
   { id: 'black', name: '검정', c: 0x2b2522 }, { id: 'orange', name: '주황', c: 0xe0782f }, { id: 'pink', name: '분홍', c: 0xf29ab8 },
   { id: 'sky', name: '하늘', c: 0x7fbfe8 }, { id: 'silver', name: '은발', c: 0xd5d9e0 },
 ];
+// main colour of the hat (null: each hat's own colour)
+export const HAT_COLORS = [
+  { id: 'red', name: '빨강', c: 0xd8322f }, { id: 'blue', name: '파랑', c: 0x3f7fb0 }, { id: 'green', name: '초록', c: 0x2f8f5a },
+  { id: 'pink', name: '분홍', c: 0xf28bb0 }, { id: 'purple', name: '보라', c: 0x7a4fb0 }, { id: 'yellow', name: '노랑', c: 0xf2c14e },
+  { id: 'sky', name: '하늘', c: 0x8fcbef }, { id: 'black', name: '검정', c: 0x2b2d33 },
+];
 const HAIRC = { red: 0xe0402f, brown: 0x6b4226, blonde: 0xf0cd6a, beanie: 0x6b4226, santa: 0xb87a3a, antler: 0x3a2a22, crown: 0x8a4b2a };
 
 const GLOVES = {
@@ -152,6 +158,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   if (f === 'glasses') { for (const s of [-1, 1]) hp.push(part(new THREE.TorusGeometry(0.085, 0.015, 5, 14), 0x2a2f3a, T(s * 0.12, 0.32, 0.35))); hp.push(part(box(0.07, 0.015, 0.015), 0x2a2f3a, T(0, 0.33, 0.355))); }
   if (f === 'beard') { hp.push(part(sph(0.24, 10, 8), 0xffffff, T(0, 0.1, 0.18, 0, 0, 0, 1.15, 1, 0.7)), part(sph(0.08, 6, 4), 0xffffff, T(-0.08, 0.2, 0.34, 0, 0, 0, 1.4, 0.6, 0.6)), part(sph(0.08, 6, 4), 0xffffff, T(0.08, 0.2, 0.34, 0, 0, 0, 1.4, 0.6, 0.6))); }
   // hair, then any hat over it (a beanie or Santa hat covers the top of the hair: only the sides show)
+  const hatC = HAT_COLORS.find(c => c.id === look.hatColor)?.c;
   const h = look.hair, hat = look.hat, covered = hat === 'beanie' || hat === 'santa';
   if (!covered) {
     hp.push(part(sph(0.4, 16, 12), hairC, T(0, 0.46, -0.05, 0, 0, 0, 1.02, 0.9, 1.02)));
@@ -166,21 +173,21 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   if (h === 'brown') hp.push(part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(0.3, 0.3, -0.06)), part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(-0.3, 0.3, -0.06)), part(rbox(0.6, 0.42, 0.18, 0.5), hairC, T(0, 0.32, -0.3)));
   if (h === 'blonde') for (const s of [-1, 1]) { hp.push(part(sph(0.14, 10, 8), hairC, T(s * 0.42, 0.25, -0.12, 0, 0, 0, 0.9, 1.3, 0.9)), part(sph(0.05, 6, 4), 0xd8322f, T(s * 0.38, 0.42, -0.1))); }
   if (hat === 'beanie') {
-    hp.push(part(new THREE.SphereGeometry(0.41, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, 0.42, -0.02, 0, 0, 0, 1, 0.95, 1)));
+    hp.push(part(new THREE.SphereGeometry(0.41, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hatC ?? 0x3f7fb0, T(0, 0.42, -0.02, 0, 0, 0, 1, 0.95, 1)));
     hp.push(part(new THREE.TorusGeometry(0.38, 0.085, 12, 28), 0xffffff, T(0, 0.46, -0.02, Math.PI / 2, 0, 0)));
     hp.push(part(sph(0.12, 8, 6), 0xffffff, T(0, 0.85, -0.02)));
   }
   if (hat === 'santa') {
-    hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0, 0.88, -0.02)));
+    hp.push(part(cone(0.38, 0.7, 16), hatC ?? 0xd8322f, T(0, 0.88, -0.02)));
     hp.push(part(new THREE.TorusGeometry(0.37, 0.085, 12, 28), 0xffffff, T(0, 0.51, -0.02, Math.PI / 2, 0, 0)));
     hp.push(part(sph(0.1, 10, 8), 0xffffff, T(0, 1.25, -0.02)));
   }
   if (hat === 'crown') {
-    hp.push(part(cyl(0.3, 0.3, 0.18, 10), 0xf2c14e, T(0, 0.82, -0.02)));
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; hp.push(part(cone(0.055, 0.18, 8), 0xf2c14e, T(Math.cos(a) * 0.235, 1.0, Math.sin(a) * 0.235 - 0.02)), part(sph(0.045, 6, 4), [0xd8322f, 0x3f7fb0, 0x2f8f5a][i % 3], T(Math.cos(a) * 0.3, 0.82, Math.sin(a) * 0.3 - 0.02))); }
+    hp.push(part(cyl(0.3, 0.3, 0.18, 10), hatC ?? 0xf2c14e, T(0, 0.82, -0.02)));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; hp.push(part(cone(0.055, 0.18, 8), hatC ?? 0xf2c14e, T(Math.cos(a) * 0.235, 1.0, Math.sin(a) * 0.235 - 0.02)), part(sph(0.045, 6, 4), [0xd8322f, 0x3f7fb0, 0x2f8f5a][i % 3], T(Math.cos(a) * 0.3, 0.82, Math.sin(a) * 0.3 - 0.02))); }
   }
   if (hat === 'antler') {
-    hp.push(part(new THREE.TorusGeometry(0.4, 0.025, 4, 16, Math.PI), 0xd8322f, T(0, 0.46, 0.02)));
+    hp.push(part(new THREE.TorusGeometry(0.4, 0.025, 4, 16, Math.PI), hatC ?? 0xd8322f, T(0, 0.46, 0.02)));
     for (const s of [-1, 1]) {
       hp.push(part(cyl(0.03, 0.035, 0.36, 5), 0x8a5f3c, T(s * 0.26, 0.98, 0, 0, 0, -s * 0.3)));
       hp.push(part(cyl(0.025, 0.03, 0.18, 5), 0x8a5f3c, T(s * 0.36, 1.02, 0, 0, 0, -s * 1.1)));
