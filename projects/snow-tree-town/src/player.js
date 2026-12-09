@@ -93,14 +93,14 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   // torso
-  const tp = [part(box(0.62, 0.62, 0.42), top.c, T(0, 0.95, 0))];
+  const tp = [part(rbox(0.62, 0.62, 0.42, 0.28), top.c, T(0, 0.95, 0))];
   if (look.scarf && look.scarf !== 'none') tp.push(...scarfParts(look.scarf));
   else if (top.scarf != null) tp.push(part(rbox(0.66, 0.14, 0.46), top.scarf, T(0, 1.25, 0)), part(rbox(0.16, 0.34, 0.06), top.scarf, T(0.16, 1.08, 0.24, 0.1, 0, 0.1)));
-  tp.push(part(box(0.6, 0.12, 0.44), look.top === 'santa' ? 0x222222 : 0x6b4a2e, T(0, 0.7, 0)));
+  tp.push(part(rbox(0.6, 0.12, 0.44), look.top === 'santa' ? 0x222222 : 0x6b4a2e, T(0, 0.7, 0)));
   if (look.top === 'santa') {
     tp.push(part(box(0.16, 0.14, 0.03), 0xf2c14e, T(0, 0.7, 0.225)));
     tp.push(part(box(0.12, 0.62, 0.03), 0xffffff, T(0, 0.98, 0.215)));
-    tp.push(part(box(0.66, 0.1, 0.46), 0xffffff, T(0, 1.26, 0)));
+    tp.push(part(rbox(0.66, 0.1, 0.46), 0xffffff, T(0, 1.26, 0)));
   }
   if (look.top === 'rudolph') {
     tp.push(part(cyl(0.15, 0.15, 0.03, 14), 0xc79a6a, T(0, 0.98, 0.215, Math.PI / 2, 0, 0)));
@@ -112,7 +112,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     tp.push(part(starGeo5(0.13, 0.06, 0.03), 0xffffff, T(0, 0.98, 0.225)));
     for (const [x, y] of [[-0.2, 0.82], [0.2, 1.1], [0.18, 0.8], [-0.18, 1.08]]) tp.push(part(sph(0.025, 5, 4), 0xfff4c0, T(x, y, 0.22)));
   }
-  if (look.top === 'puffer') for (let i = 0; i < 3; i++) tp.push(part(box(0.66, 0.04, 0.46), 0x5aa6d8, T(0, 0.8 + i * 0.17, 0)));
+  if (look.top === 'puffer') for (let i = 0; i < 3; i++) tp.push(part(rbox(0.66, 0.04, 0.46), 0x5aa6d8, T(0, 0.8 + i * 0.17, 0)));
   if (look.top === 'snow') for (const [x, y] of [[-0.15, 0.9], [0.14, 1.05], [0.02, 0.82], [-0.05, 1.12]]) { tp.push(part(box(0.1, 0.02, 0.02), 0x3f7fb0, T(x, y, 0.215, 0, 0, 0.5)), part(box(0.1, 0.02, 0.02), 0x3f7fb0, T(x, y, 0.215, 0, 0, -0.5)), part(box(0.02, 0.1, 0.02), 0x3f7fb0, T(x, y, 0.215))); }
   body.add(mk(tp));
   // head
@@ -133,8 +133,9 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   const h = look.hair;
   if (h === 'red' || h === 'brown' || h === 'blonde' || h === 'antler' || h === 'crown') {
     hp.push(part(sph(0.4, 16, 12), hairC, T(0, 0.46, -0.05, 0, 0, 0, 1.02, 0.9, 1.02)));
-    // rounded fringe: a squashed cap reaching over the forehead (no square block sticking out)
-    hp.push(part(sph(0.4, 18, 12), hairC, T(0, 0.52, -0.02, 0, 0, 0, 1.03, 0.6, 1.05)));
+    // a soft fringe: a few rounded locks of slightly different sizes swept across the forehead
+    for (const [a, sz, dy, tilt] of [[-0.95, 0.11, 0.04, 0.35], [-0.5, 0.13, 0.0, 0.2], [-0.05, 0.125, -0.02, -0.1], [0.4, 0.12, 0.01, -0.25], [0.88, 0.1, 0.05, -0.4]])
+      hp.push(part(sph(sz, 12, 8), hairC, T(Math.sin(a) * 0.33, 0.47 + dy, Math.cos(a) * 0.3, -0.5, a, tilt, 1.3, 0.85, 0.55)));
   }
   if (h === 'red') {
     hp.push(part(sph(0.18, 10, 8), hairC, T(0, 0.5, -0.32)), part(sph(0.12, 10, 8), hairC, T(0.26, 0.62, -0.1)), part(sph(0.12, 10, 8), hairC, T(-0.26, 0.62, -0.1)));
@@ -171,8 +172,8 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   // limbs
   const arm = (side) => {
     const g = new THREE.Group(), gl = GLOVES[look.gloves];
-    const p = [part(box(0.18, 0.5, 0.18), top.c, T(0, -0.25, 0))];
-    if (!gl) p.push(part(box(0.19, 0.14, 0.21), look.top === 'santa' ? 0xffffff : SKIN, T(0, -0.45, 0.02)));
+    const p = [part(rbox(0.18, 0.5, 0.18, 0.45), top.c, T(0, -0.25, 0))];
+    if (!gl) p.push(part(rbox(0.19, 0.14, 0.21, 0.45), look.top === 'santa' ? 0xffffff : SKIN, T(0, -0.45, 0.02)));
     else {
       p.push(part(rbox(0.22, 0.17, 0.23, 0.45), gl.c, T(0, -0.47, 0.02)), part(sph(0.05, 8, 6), gl.c, T(-side * 0.11, -0.45, 0.06, 0, 0, 0, 0.8, 1, 0.9)));
       if (gl.cuff != null) p.push(part(rbox(0.235, 0.06, 0.245, 0.45), gl.cuff, T(0, -0.37, 0.02)));
