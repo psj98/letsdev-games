@@ -83,6 +83,7 @@ function buildMoto(color = 0x1f5e45) {
     part(cyl(0.035, 0.035, 0.12, 6), 0x222222, T(0.36, 1.3, 0.5, 0, 0, Math.PI / 2)), part(cyl(0.035, 0.035, 0.12, 6), 0x222222, T(-0.36, 1.3, 0.5, 0, 0, Math.PI / 2)),
     part(cyl(0.04, 0.04, 0.72, 6), 0x9aa0a8, T(0, 0.98, 0.68, -0.48, 0, 0)),
     part(box(0.3, 0.12, 0.3), 0x9aa0a8, T(0, 0.5, -0.35)),
+    part(box(0.36, 0.06, 0.5), 0x3a3f46, T(0, 0.98, -0.82)), part(box(0.04, 0.4, 0.04), 0x9aa0a8, T(0.15, 0.78, -0.82)), part(box(0.04, 0.4, 0.04), 0x9aa0a8, T(-0.15, 0.78, -0.82)), // a little rack behind the seat for the pet
   ]));
   body.add(mk([part(sph(0.1, 8, 6), 0xffffff, T(0, 1.05, 0.88))], glow));
   const wheels = [];

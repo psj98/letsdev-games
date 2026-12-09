@@ -624,7 +624,7 @@ export class World {
     for (const k of this.rinks || []) {
       const R = 12, i0 = Math.floor((k.x - R + SIZE / 2) / RES), i1 = Math.ceil((k.x + R + SIZE / 2) / RES), j0 = Math.floor((k.z - R + SIZE / 2) / RES), j1 = Math.ceil((k.z + R + SIZE / 2) / RES);
       for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
-        const idx = j * W + i, d = Math.hypot(-SIZE / 2 + i * RES - k.x, -SIZE / 2 + j * RES - k.z), floor = k.y - 0.04;
+        const idx = j * W + i, d = Math.hypot(-SIZE / 2 + i * RES - k.x, -SIZE / 2 + j * RES - k.z), floor = k.y - 0.01;
         if (d < 8.6) { if (H[idx] !== floor) { H[idx] = floor; changed = true; } }
         else { const w = 1 - smoothstep(8.6, R, d); if (w > 0 && H[idx] > floor) { H[idx] = lerp(H[idx], floor, w); changed = true; } }
       }
@@ -1044,6 +1044,11 @@ export class World {
     const mesh = (parts, m = mat) => { const o = new THREE.Mesh(merge(parts), m); o.castShadow = true; o.receiveShadow = true; return o; };
     const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g);
     const R = 4.6, gold = 0xf2c14e, ROOF_Y = 4.0;
+    // a paved round yard swept clear of snow, edged with a low kerb, so the ride stands apart from the snow
+    { const pv = [part(cyl(7.7, 7.7, 0.12, 48), 0xb8a898, T(0, -0.03, 0))];
+      for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + (i % 3) * 0.05; pv.push(part(box(0.9, 0.02, 0.5), i % 2 ? 0xa89585 : 0xc4b4a4, T(Math.sin(a) * 6.3, 0.035, Math.cos(a) * 6.3, 0, a, 0))); }
+      pv.push(part(new THREE.TorusGeometry(7.7, 0.16, 5, 56), 0x7d7268, T(0, 0.04, 0, Math.PI / 2)));
+      const pm = new THREE.Mesh(merge(pv), mat); pm.receiveShadow = true; g.add(pm); }
     // the round step it stands on (does not turn)
     g.add(mesh([part(cyl(R + 0.35, R + 0.45, 0.36, 40), 0xe9dfcf, T(0, 0.18, 0)), part(new THREE.TorusGeometry(R + 0.36, 0.05, 5, 48), gold, T(0, 0.36, 0, Math.PI / 2))]));
     const rot = new THREE.Group(); g.add(rot);
