@@ -37,11 +37,9 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .tile.on{border-color:#9b958a;animation:pop .1s}
 .tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
 .tile.g{background:var(--g)}.tile.y{background:var(--y)}.tile.b{background:var(--b)}
-.tile.flip{animation:flip .42s ease both}
 .row.shake{animation:shake .4s}
 .row.win .tile{animation:hop .5s ease both}
 @keyframes pop{50%{transform:scale(1.1)}}
-@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @keyframes hop{40%{transform:translateY(-14px)}70%{transform:translateY(2px)}}
 
@@ -401,20 +399,15 @@ function submit() {
   if (win || rec.g.length === 6) { rec.done = true; rec.win = win; rec.at = Date.now(); }
   save();
   cur = [];
-  busy = true;
   const row = rows()[r];
-  [...row.children].slice(0, 6).forEach((t, i) => {
-    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, 0); // 여섯 칸을 한 번에 뒤집어요
-  });
-  setTimeout(() => {
-    busy = false;
-    paintKb();
-    if (rec.done) {
-      if (win) { row.classList.add('win'); toast(['천재예요!', '대단해요!', '멋져요!', '잘했어요!', '좋아요!', '휴, 맞혔어요!'][rec.g.length - 1]); }
-      else toast('아쉬워요! 정답은 ' + answer);
-      setTimeout(() => openResult(), win ? 1300 : 1700);
-    }
-  }, 480);
+  paintRow(r, [...g], res); // 뒤집는 모션 없이 바로 색을 보여 줘요
+  paintKb();
+  if (rec.done) {
+    busy = true;
+    if (win) { row.classList.add('win'); toast(['천재예요!', '대단해요!', '멋져요!', '잘했어요!', '좋아요!', '휴, 맞혔어요!'][rec.g.length - 1]); }
+    else toast('아쉬워요! 정답은 ' + answer);
+    setTimeout(() => { busy = false; openResult(); }, win ? 1300 : 1700);
+  }
 }
 kb.addEventListener('click', e => { const b = e.target.closest('.k'); if (b) { press(b.dataset.k); b.blur(); } });
 
