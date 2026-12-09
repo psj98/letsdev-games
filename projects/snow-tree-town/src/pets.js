@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { part, merge, T, box, sph, cone, cyl } from './geo.js';
 import { lampify } from './lamplight.js';
+import { iceAt } from './world.js';
 
 // The player's own pet: picked in the wardrobe / character shop (the "펫" tab) and trots after
 // the player. Six kinds, each a little boxy animal in the same style as the villagers' pets.
@@ -91,6 +92,10 @@ export function buildAnimal(kind) {
     const g = new THREE.Group(); g.position.set(x, -H / 2 + 0.02, z);
     const lw = kind === 'bear' ? 0.11 : kind === 'deer' ? 0.06 : kind === 'turtle' ? 0.1 : 0.08;
     g.add(new THREE.Mesh(merge([part(box(lw, leg, lw), fur, T(0, -leg / 2 + 0.01, 0)), part(box(lw + 0.005, 0.05, lw + 0.02), kind === 'fox' ? 0x3a2a22 : dark, T(0, -leg + 0.03, 0.01))]), mat));
+    // little ice skates for the player's pet out on the ice: a red boot over the paw and a shiny blade
+    const sk = new THREE.Mesh(merge([part(box(lw + 0.04, 0.08, lw + 0.07), 0xd8322f, T(0, -leg + 0.04, 0.015)), part(box(lw + 0.045, 0.02, lw + 0.075), 0xffffff, T(0, -leg + 0.085, 0.015)),
+      part(box(0.02, 0.04, lw + 0.03), 0x9aa0a8, T(0, -leg - 0.02, 0.015)), part(box(0.014, 0.025, lw + 0.13), 0xe3e9f0, T(0, -leg - 0.05, 0.025))]), mat);
+    sk.visible = false; g.add(sk); g.userData.skate = sk;
     body.add(g); legs.push(g);
   }
   root.scale.setScalar(S.s);
@@ -151,7 +156,7 @@ export class PlayerPet {
     if (this.mesh) { this.scene.remove(this.mesh); disposeAnimal(this.mesh); this.mesh = null; }
     this.kind = kind;
     if (kind === 'none') return;
-    this.mesh = buildAnimal(kind); this.scene.add(this.mesh);
+    this.mesh = buildAnimal(kind); this.scene.add(this.mesh); this.onIce = undefined;
     if (pl) this.place(pl);
   }
   place(pl) {
@@ -253,7 +258,10 @@ export class PlayerPet {
     const excited = (pl.waveT || 0) > 0 || !!look;
     if (look) this.heading += angDiff(Math.atan2(look.x - this.x, look.z - this.z), this.heading) * Math.min(1, dt * 6);
     else if (idle && this.speed < 0.3 && (pl.waveT || 0) > 0) this.heading += angDiff(Math.atan2(px - this.x, pz - this.z), this.heading) * Math.min(1, dt * 4);
-    const gy = Math.max(W.walkHeight(this.x, this.z), -0.6);
+    // on the ice the pet wears its skates (and stands a touch taller on the blades)
+    const ice = !!iceAt(this.x, this.z);
+    if (ice !== this.onIce) { this.onIce = ice; for (const l of m.userData.legs) if (l.userData.skate) l.userData.skate.visible = ice; }
+    const gy = Math.max(W.walkHeight(this.x, this.z), -0.6) + (ice ? 0.07 * m.scale.y : 0);
     m.position.set(this.x, gy, this.z); m.rotation.y = this.heading;
     animateAnimal(m, dt, t, this.speed, excited);
   }

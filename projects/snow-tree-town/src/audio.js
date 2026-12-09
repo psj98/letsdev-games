@@ -90,6 +90,15 @@ export const sfx = {
       s.connect(lp); lp.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.6);
     }
   },
+  // a skate stroke: the blade biting the ice and pushing off (a short scrape)
+  skateKick(v = 1) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = crunchBuf(); s.playbackRate.value = 1.6 + Math.random() * 0.3;
+    f.type = 'bandpass'; f.frequency.value = 3400 + Math.random() * 600; f.Q.value = 1.1;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * v, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.3);
+  },
   step(snow) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -153,9 +162,10 @@ export const engine = {
     this.stop(); if (!ctx) return;
     const out = ctx.createGain(); out.gain.value = 0; out.connect(sfxBus);
     const srcs = [];
-    if (kind === 'sleigh') {
+    if (kind === 'sleigh' || kind === 'skate') {
       const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
+      if (kind === 'skate') { f.frequency.value = 2600; f.Q.value = 1.4; }
       s.connect(f); f.connect(out); s.start(); srcs.push(s);
       this.nodes = { out, srcs, f };
     } else {
@@ -172,6 +182,10 @@ export const engine = {
     if (!ctx || ctx.state !== 'running' || muted || !kind) { if (this.nodes) this.stop(); return; }
     if (this.kind !== kind || this.g !== gen || !this.nodes) this.start(kind);
     const n = this.nodes, t = ctx.currentTime, sp = Math.abs(speed);
+    if (kind === 'skate') { // blades hissing over the ice, louder and brighter with speed
+      n.out.gain.setTargetAtTime(Math.min(0.13, sp * 0.02), t, 0.1); n.f.frequency.setTargetAtTime(2200 + sp * 160, t, 0.1);
+      return;
+    }
     if (kind === 'sleigh') {
       n.out.gain.setTargetAtTime(onSnow ? Math.min(0.11, sp * 0.006) : 0, t, 0.12); n.f.frequency.setTargetAtTime(700 + sp * 35, t, 0.1);
       return;
