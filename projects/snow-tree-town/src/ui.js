@@ -100,9 +100,13 @@ export class Studio {
     if (petOnly) view = 'full';
     const bb = new THREE.Box3().setFromObject(ch), H = bb.max.y - bb.min.y;
     const focus = { full: [0.5, 1.0], face: [0.79, 0.3], hair: [0.84, 0.42], top: [0.6, 0.45], bottom: [0.3, 0.45], shoes: [0.07, 0.3], scarf: [0.66, 0.34], gloves: [0.4, 0.55] }[view] || [0.5, 1];
-    const fy = bb.min.y + H * focus[0], span = H * focus[1];
+    const fy = bb.min.y + H * focus[0];
+    // an animal on its own is longer than it is tall: frame its whole length, centred, with room round it
+    const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+    const span = petOnly ? Math.max(H, sz.x, sz.z) * 0.92 : H * focus[1];
     const d = (span * 0.5) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 1.25 * Math.max(1, (h / w) * 0.75);
-    this.cam.position.set(0.25 * d, fy + span * 0.12, d); this.cam.lookAt(0, fy, 0);
+    if (petOnly) { this.cam.position.set(c.x + 0.25 * d, c.y + span * 0.12, c.z + d); this.cam.lookAt(c.x, c.y, c.z); }
+    else { this.cam.position.set(0.25 * d, fy + span * 0.12, d); this.cam.lookAt(0, fy, 0); }
     this.r.render(this.scene, this.cam);
     const url = this.canvas.toDataURL('image/png');
     this.scene.remove(ch); ch.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
