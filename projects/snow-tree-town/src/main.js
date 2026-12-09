@@ -24,6 +24,7 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
+const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
@@ -636,7 +637,7 @@ class Game {
     if (this.photo) { pl.heading += angDiff(this.photo.yaw, pl.heading) * Math.min(1, dt * 4); pl.waveT = 0; }
     pl.mesh.userData.wave = Math.max(0, pl.waveT);
 
-    let focus, prompt = '', btn = '탑승', act = null;
+    let focus, prompt = '', btn = '탑승', act = null, ico = '', at = null;
     if (pl.vehicle) {
       const v = pl.vehicle;
       v.update(dt, inp, t);
@@ -751,14 +752,14 @@ class Game {
       let label = '';
       const gift = this.gifts.nearest(pl.pos.x, pl.pos.z);
       const npc = this.villagers.nearest(pl.pos.x, pl.pos.z);
-      if (gift) { act = () => this.openGift(gift); label = '선물 상자 열기'; btn = '열기'; }
-      else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; }
-      else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; }
-      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; }
-      else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; }
-      else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; }
+      if (gift) { act = () => this.openGift(gift); label = '선물 상자 열기'; btn = '열기'; ico = '🎁'; at = [gift.x, null, gift.z, 1.6]; }
+      else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; ico = '🚗'; at = [v.center.x, v.mesh?.position.y, v.center.z, 2.6]; }
+      else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; ico = '💬'; at = [npc.x, npc.mesh?.position.y, npc.z, 2.7]; }
+      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = ANIMAL_ICO[h.a.kind] || '🐾'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
+      else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; ico = '🪑'; at = [bench.x, bench.y, bench.z, 1.7]; }
+      else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; ico = '👋'; at = [snow.x, snow.y, snow.z, (snow.h || 2.6) + 0.4]; }
       else if (nearTree) {
-        if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; }
+        if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; ico = '🎄'; }
         else label = '재료를 더 모아야 해요';
       }
       if (label) prompt = label;
@@ -766,7 +767,19 @@ class Game {
     }
     // one button: 점프 on foot, 하차 in a vehicle (interactions happen by tapping the prompt)
     const bj = $('#btnJump'), jl = pl.vehicle ? '하차' : '점프'; if (bj._t !== jl) { bj.textContent = bj._t = jl; bj.classList.toggle('exit', !!pl.vehicle); }
-    const pr = $('#prompt'); if (prompt) { pr.style.display = 'block'; if (pr._h !== prompt) pr.innerHTML = pr._h = prompt; } else pr.style.display = 'none';
+    // the prompt floats as a speech bubble over what it's about (over the player's head otherwise)
+    const pr = $('#prompt'), html = prompt ? (ico ? `<i class="pi">${ico}</i>` : '') + prompt : '';
+    if (html) { pr.style.display = 'block'; if (pr._h !== html) pr.innerHTML = pr._h = html; } else pr.style.display = 'none';
+    if (html && !this.photo) {
+      const o = pl.vehicle ? pl.vehicle.center : pl.pos;
+      const [ax, ay, az, ah] = at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5];
+      const q = this._pq || (this._pq = new THREE.Vector3()); q.set(ax, (ay ?? W.heightAt(ax, az)) + ah, az).project(this.camera);
+      if (q.z < 1) {
+        const w = innerWidth, hh = innerHeight, half = (pr.offsetWidth || 160) / 2 + 8;
+        const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((pr.offsetHeight || 40) + 70, (1 - q.y) / 2 * hh));
+        pr.classList.add('float'); pr.style.left = x.toFixed(1) + 'px'; pr.style.top = y.toFixed(1) + 'px';
+      } else { pr.classList.remove('float'); pr.style.left = pr.style.top = ''; }
+    }
     { const tap = !!(prompt && act); if (pr._tap !== tap) { pr.classList.toggle('tap', tap); pr._tap = tap; } }
 
     for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
