@@ -15,7 +15,7 @@ export const MATERIALS = {
   rod:    { name: '플라스틱 막대', cat: 'branch', weight: 3.0 },
   wire:   { name: '반짝이 철사',  cat: 'branch', weight: 1.5 },
   holly:  { name: '호랑가시나무 가지', cat: 'branch', weight: 2.5 },
-  snowfir:{ name: '눈 쌓인 전나무 가지', cat: 'branch', weight: 3.0 },
+  snowfir:{ name: '눈 쌓인 가지', cat: 'branch', weight: 3.0 },
   mistletoe:{ name: '겨우살이',   cat: 'branch', weight: 2.0 },
   birch:  { name: '자작나무 가지', cat: 'branch', weight: 2.5 },
   goldbranch:{ name: '금빛 반짝이 가지', cat: 'branch', weight: 0.6 },
@@ -183,13 +183,13 @@ export function itemGeometry(id) {
       P.push(part(sph(0.15, 14, 10), c, T(0, 0.27, 0, 0, 0, 0, 1, 1, 0.45)));
       P.push(part(sph(0.15, 14, 10), c, T(0, 0.0, 0, 0, 0, 0, 0.95, 1.05, 0.42)));
       for (const s of [-1, 1]) {
-        P.push(part(cyl(0.05, 0.05, 0.16, 10), c, T(s * 0.17, 0.08, 0, 0, 0, Math.PI / 2 + s * 0.3, 1, 1, 0.75)), part(sph(0.05, 10, 8), c, T(s * 0.25, 0.04, 0, 0, 0, 0, 1, 1, 0.75)));
-        P.push(part(cyl(0.055, 0.055, 0.18, 10), c, T(s * 0.08, -0.2, 0, 0, 0, s * 0.2, 1, 1, 0.75)), part(sph(0.055, 10, 8), c, T(s * 0.1, -0.29, 0, 0, 0, 0, 1, 1, 0.75)));
+        P.push(part(new THREE.CapsuleGeometry(0.055, 0.2, 6, 10), c, T(s * 0.16, 0.07, 0, 0, 0, s * (Math.PI / 2 - 0.3), 1, 1, 0.75)));
+        P.push(part(new THREE.CapsuleGeometry(0.06, 0.2, 6, 10), c, T(s * 0.085, -0.2, 0, 0, 0, s * 0.18, 1, 1, 0.75)));
       }
       P.push(part(sph(0.025, 6, 4), 0x222222, T(-0.05, 0.3, 0.065)), part(sph(0.025, 6, 4), 0x222222, T(0.05, 0.3, 0.065)));
       P.push(part(new THREE.TorusGeometry(0.05, 0.012, 5, 10, Math.PI), ic, T(0, 0.24, 0.06, 0, 0, Math.PI)));
       P.push(part(sph(0.03, 8, 6), 0xd8322f, T(0, 0.06, 0.06)), part(sph(0.03, 8, 6), 0x2f8f5a, T(0, -0.05, 0.06)));
-      for (const s of [-1, 1]) P.push(part(new THREE.TorusGeometry(0.035, 0.01, 4, 8, Math.PI), ic, T(s * 0.22, 0.06, 0.035, 0, 0, Math.PI / 2 * s)));
+      for (const s of [-1, 1]) P.push(part(box(0.015, 0.07, 0.015), ic, T(s * 0.27, 0.035, 0.045, 0, 0, s * 0.3)));
       break;
     }
     case 'teddy': {
@@ -204,14 +204,12 @@ export function itemGeometry(id) {
     }
     case 'sock': {
       const c = 0xd8322f;
-      P.push(part(cyl(0.12, 0.12, 0.34, 14), c, T(0, 0.06, 0)));
-      P.push(part(sph(0.12, 14, 10), c, T(0, -0.11, 0)));
-      P.push(part(cyl(0.11, 0.11, 0.22, 14), c, T(0.1, -0.17, 0, 0, 0, Math.PI / 2 - 0.15)));
-      P.push(part(sph(0.115, 14, 10), c, T(0.21, -0.19, 0, 0, 0, 0, 1, 0.95, 1)));
-      P.push(part(sph(0.1, 12, 8), 0xffffff, T(0.235, -0.19, 0, 0, 0, 0, 0.75, 0.95, 1.05)));
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.27, 0), new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(0.015, -0.1, 0), new THREE.Vector3(0.08, -0.18, 0), new THREE.Vector3(0.2, -0.2, 0)]);
+      P.push(part(new THREE.TubeGeometry(curve, 28, 0.12, 16), c));
+      P.push(part(sph(0.12, 16, 12), c, T(0.2, -0.2, 0)));
       P.push(part(cyl(0.145, 0.145, 0.13, 16), 0xffffff, T(0, 0.27, 0)));
       P.push(part(new THREE.TorusGeometry(0.145, 0.04, 8, 18), 0xffffff, T(0, 0.335, 0, Math.PI / 2, 0, 0)));
-      P.push(part(new THREE.TorusGeometry(0.122, 0.018, 6, 18), 0x2f8f5a, T(0, 0.04, 0, Math.PI / 2, 0, 0)));
+      P.push(part(new THREE.TorusGeometry(0.122, 0.018, 6, 18), 0x2f8f5a, T(0, 0.06, 0, Math.PI / 2, 0, 0)));
       break;
     }
     case 'snowdoll':
