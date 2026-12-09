@@ -838,6 +838,8 @@ class Game {
       pl.mesh.position.copy(pl.pos); if (pl.skate) pl.mesh.position.y += SKATE_LIFT; pl.mesh.rotation.y = pl.heading;
       pl.mesh.userData.ballR = this.snow.size;
       animateCharacter(pl.mesh, t, pl.speed, pl.grounded ? (pl.skate ? 'skate' : this.snow.holding ? 'roll' : 'walk') : 'jump');
+      // each skating stroke scrapes the ice
+      if (pl.skate && pl.grounded) { const ph = Math.sign(Math.sin(pl.mesh.userData.phase || 0)); if (ph && this._skPh && ph !== this._skPh && pl.speed > 0.8) sfx.skateKick(Math.min(1, pl.speed / 6)); this._skPh = ph; }
       // footprints on snow, toes pointing the way the character faces; gone after 20 s
       // a step lands each time a leg reaches the front of its swing in the walk animation, so the
       // sound and the footprint match the feet exactly
@@ -1013,7 +1015,7 @@ class Game {
     this.skaters.update(dt, t, pl.pos, pl.waveT > 0.3);
     this.wild.update(dt, t, pl.vehicle ? pl.vehicle.center : pl.pos, this.photo?.look ? this.camera.position : null);
     this.hearts.update(dt);
-    engine.update(pl.vehicle ? pl.vehicle.type : null, pl.vehicle ? pl.vehicle.speed : 0, pl.vehicle ? Math.abs(inp.y || 0) : 0, dt, pl.vehicle ? W.isSnow(pl.vehicle.pos.x, pl.vehicle.pos.z) : true);
+    engine.update(pl.vehicle ? pl.vehicle.type : pl.skate && pl.grounded ? 'skate' : null, pl.vehicle ? pl.vehicle.speed : pl.skate ? pl.speed : 0, pl.vehicle ? Math.abs(inp.y || 0) : 0, dt, pl.vehicle ? W.isSnow(pl.vehicle.pos.x, pl.vehicle.pos.z) : true);
     this.items.bubbleMat.emissiveIntensity = 0.12 + env.night * 0.5;
     const v = pl.vehicle;
     if (v && env.night > 0.2 && v.def.kind !== 'sleigh') {
