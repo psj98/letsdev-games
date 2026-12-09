@@ -184,10 +184,12 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     g.add(mk(p)); g.position.set(side * 0.41, 1.2, 0); return g;
   };
   const leg = (side) => {
-    const g = new THREE.Group(), p = [part(box(0.22, 0.62, 0.22), pants, T(0, -0.31, 0))];
-    if (look.bottom === 'check') for (let i = 0; i < 4; i++) p.push(part(box(0.235, 0.04, 0.235), 0xc8302d, T(0, -0.1 - i * 0.14, 0)), part(box(0.04, 0.6, 0.235), 0xc8302d, T(side * 0.04, -0.31, 0)));
-    if (look.bottom === 'candy') for (let i = 0; i < 5; i++) p.push(part(box(0.235, 0.05, 0.235), 0xd8322f, T(0, -0.06 - i * 0.12, 0, 0.25 * side, 0, 0)));
-    if (look.bottom === 'white') p.push(part(box(0.235, 0.05, 0.235), 0x9fb8d0, T(0, -0.2, 0)));
+    const g = new THREE.Group(), p = [part(rbox(0.22, 0.62, 0.22, 0.45), pants, T(0, -0.31, 0))];
+    // stripes: a rounded cube squashed flat, so their corners follow the leg's rounded ones
+    const band = rbox(0.235, 0.235, 0.235, 0.45);
+    if (look.bottom === 'check') for (let i = 0; i < 4; i++) p.push(part(band, 0xc8302d, T(0, -0.1 - i * 0.14, 0, 0, 0, 0, 1, 0.065 / 0.235, 1)), part(rbox(0.235, 0.6, 0.235, 0.45), 0xc8302d, T(side * 0.04, -0.31, 0, 0, 0, 0, 0.06 / 0.235, 1, 1)));
+    if (look.bottom === 'candy') for (let i = 0; i < 5; i++) p.push(part(band, 0xd8322f, T(0, -0.06 - i * 0.12, 0, 0.25 * side, 0, 0, 1, 0.08 / 0.235, 1)));
+    if (look.bottom === 'white') p.push(part(band, 0x9fb8d0, T(0, -0.2, 0, 0, 0, 0, 1, 0.075 / 0.235, 1)));
     // the chosen shoes, and a pair of ice skates swapped in for them on the ice
     const sp = [];
     if (look.shoes === 'redboots') sp.push(part(rbox(0.26, 0.3, 0.27), shoe, T(0, -0.5, 0.02)));
