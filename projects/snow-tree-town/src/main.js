@@ -24,6 +24,7 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
+const MAPBASE_V = 1; // bump when the minimap's drawing changes
 const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -77,8 +78,12 @@ class Game {
   async init(progress) {
     // each step's share of the wait (building the world is most of it), so the start button can fill up as it goes
     const PCT = { '땅을 고르고 눈을 뿌리는 중…': 5, '하늘과 가로등을 켜는 중…': 70, '재료 버블을 숨기는 중…': 78, '탈것을 주차하는 중…': 86, '상점 문을 여는 중…': 95 };
-    const step = async (msg, fn) => { progress(msg, PCT[msg] ?? 0); await new Promise(r => setTimeout(r, 30)); fn(); };
+    // let the page paint the bar before the next piece of work (a hidden tab still moves on)
+    const breathe = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 60); });
+    const step = async (msg, fn) => { progress(msg, PCT[msg] ?? 0); await breathe(); fn(); };
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
+    // the world, a piece at a time: the bar fills as each piece is done (5% → 70%)
+    for (const f of this.world.buildSteps()) { progress('땅을 고르고 눈을 뿌리는 중…', Math.round(5 + f * 65)); await breathe(); }
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
     await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); this.snow.loadState(this.saved.snow); });
     await step('탈것을 주차하는 중…', () => {
@@ -962,7 +967,11 @@ class Game {
     this.mapRot += angDiff(head - Math.PI, this.mapRot) * Math.min(1, dt * 4);
     const rt = performance.now() / 1000;
     this._mapArgs = [focus, head];
-    if (!this._mt || rt - this._mt > 0.08) { this._mt = rt; this.drawMinimap(focus, head); }
+    // redrawn only when something on it changed: the player moved or turned (at most ~12 times a
+    // second), or now and then for coins and bubbles coming back
+    const L = this._mLast || (this._mLast = { x: 1e9, z: 0, r: 0 });
+    const moved = Math.hypot(focus.x - L.x, focus.z - L.z) > 0.25 || Math.abs(angDiff(this.mapRot, L.r)) > 0.02;
+    if (!this._mt || (moved && rt - this._mt > 0.08) || rt - this._mt > 0.7) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
   }
 
   // ---------- music ----------
@@ -1022,9 +1031,21 @@ class Game {
     }
   }
   buildMinimapBase() {
-    const PX = 3, S = SIZE * PX, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const img = g.createImageData(S, S); const W = this.world;
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const x = -SIZE / 2 + i / PX, z = -SIZE / 2 + j / PX, h = W.heightAt(x, z), k = (j * S + i) * 4;
+    const PX = 3, S = SIZE * PX, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const W = this.world;
+    this.mapBase = c;
+    // the same world every visit gives the same picture: keep it, keyed by a fingerprint of the world
+    let fp = W.buildings.length * 7 + W.trees.length * 13 + W.roadSamples.length;
+    for (const b of W.buildings) fp = (fp * 31 + Math.round(b.x * 10) + Math.round(b.z * 10) * 7) | 0;
+    for (let i = 0; i < W.trees.length; i += 7) fp = (fp * 31 + Math.round(W.trees[i][0] * 10)) | 0;
+    const KEY = 'stt-mapbase', key = MAPBASE_V + ':' + fp;
+    try {
+      const hit = localStorage.getItem(KEY);
+      if (hit && hit.startsWith(key + '|')) { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, S, S); this._mt = 0; }; im.src = hit.slice(key.length + 1); return; }
+    } catch {}
+    // ground colours at one pixel a metre, smoothed up to full size (a ninth of the sums)
+    const t0 = document.createElement('canvas'); t0.width = t0.height = SIZE; const g0 = t0.getContext('2d'); const img = g0.createImageData(SIZE, SIZE);
+    for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
+      const x = -SIZE / 2 + i + 0.5, z = -SIZE / 2 + j + 0.5, h = W.heightAt(x, z), k = (j * SIZE + i) * 4;
       let col;
       if (onIce(x, z)) col = [196, 228, 244];
       else if (h < -0.2) col = [70 + h * 3, 140 + h * 4, 190 + h * 2];
@@ -1034,7 +1055,8 @@ class Game {
       else { const s = Math.min(1, (h - 1) / 24); col = [212 - s * 30, 228 - s * 30, 222 - s * 10]; }
       img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = 255;
     }
-    g.putImageData(img, 0, 0);
+    g0.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(t0, 0, 0, S, S);
     g.save(); g.scale(PX, PX); g.translate(SIZE / 2, SIZE / 2);
     g.fillStyle = 'rgba(40,95,62,0.55)';
     for (const [x, , z, s] of W.trees) { g.beginPath(); g.arc(x, z, 1.1 * s, 0, 7); g.fill(); }
@@ -1048,7 +1070,9 @@ class Game {
     for (const [ax, az, bx, bz] of W.fence || []) { g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke(); }
     for (const b of W.buildings) { g.save(); g.translate(b.x, b.z); g.rotate(-b.rot); g.fillStyle = b.c; g.fillRect(-b.hw, -b.hd, b.hw * 2, b.hd * 2); g.restore(); }
     g.restore();
-    this.mapBase = c;
+    // stored once the game is running, when there's time to spare
+    const keep = () => { try { const url = c.toDataURL('image/webp', 0.9); if (url.startsWith('data:image/webp')) localStorage.setItem(KEY, key + '|' + url); } catch {} };
+    (window.requestIdleCallback || ((f) => setTimeout(f, 3000)))(keep, { timeout: 8000 });
   }
   drawMinimap(focus, head) {
     const cv = $('#map'), g = cv.getContext('2d'), big = cv.classList.contains('big');
@@ -1097,8 +1121,23 @@ class Game {
     g.restore();
   }
 
+  // drawing resolution follows how the phone keeps up: measured over 2 s, below ~40 fps it steps
+  // down (to 1x at the least), and after a good long while above ~56 fps it steps back up
+  autoRes(raw) {
+    if (document.hidden || raw > 0.4 || document.getElementById('start')) { this._fr = null; return; }
+    const F = this._fr || (this._fr = { n: 0, t: 0, good: 0, downs: this._fr0 || 0 });
+    F.n++; F.t += raw; if (F.t < 2) return;
+    const fps = F.n / F.t, r = this.renderer, pr = r.getPixelRatio(), max = Math.min(devicePixelRatio || 1, this.q.low ? 1.5 : 2);
+    let next = pr;
+    if (fps < 40 && pr > 1) { next = Math.max(1, pr - 0.25); F.good = 0; F.downs++; this._fr0 = F.downs; }
+    else if (fps > 56) { F.good += F.t; if (F.good >= 8 && pr < max && F.downs < 3) { next = Math.min(max, pr + 0.25); F.good = 0; } }
+    else F.good = 0;
+    F.n = 0; F.t = 0;
+    if (next !== pr) { r.setPixelRatio(next); this.resize(); }
+  }
   loop() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
+    this.autoRes(raw);
     this.update(dt);
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
@@ -1147,7 +1186,7 @@ function boot() {
 const game = new Game();
 window.__game = game; game.music = music;
 const goBtn = $('#go');
-const loadPct = (pct) => { goBtn.classList.toggle('slow', pct === 5); goBtn.style.setProperty('--p', pct / 100); };
+const loadPct = (pct) => { goBtn.style.setProperty('--p', pct / 100); };
 loadPct(2);
 game.init((m, pct) => { $('#load').textContent = m; loadPct(pct); }).then(() => {
   $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;

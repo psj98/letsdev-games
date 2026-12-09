@@ -208,17 +208,22 @@ export class World {
     this.chimneys = [];
     this.reserved = SKATES.map(k => ({ x: k.x, z: k.z, r: k.r * 1.12 + 5 }));    // circles kept free of houses (parks, plaza, the skating lake)
     this.bound = BOUND;
-    this.buildHeight();
-    this.buildTerrain();
-    this.buildRoads();
-    this.buildVillage();
-    this.levelUnderBuildings();
-    this.buildNature();
-    this.buildLamps();
+  }
+  // built a piece at a time, so the page can show real progress (and breathe) in between;
+  // each step comes with roughly how much of the whole wait it is
+  *buildSteps() {
+    this.buildHeight(); yield 0.22;
+    this.buildTerrain(); yield 0.34;
+    this.buildRoads(); yield 0.42;
+    this.buildVillage(); yield 0.66;
+    this.levelUnderBuildings(); yield 0.7;
+    this.buildNature(); yield 0.82;
+    this.buildLamps(); yield 0.88;
     for (const k of SKATES) this.buildSkateLake(k);
+    yield 0.94;
     this.buildSnowField();
     this.buildSmoke();
-    this.buildSnowmen();
+    this.buildSnowmen(); yield 1;
   }
 
   // ---------------- terrain -----------------
