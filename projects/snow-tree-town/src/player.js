@@ -1,6 +1,9 @@
 import { lampify } from './lamplight.js';
 import * as THREE from 'three';
 import { part, merge, T, box, cyl, sph, cone } from './geo.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// a box with rounded edges (radius a share of its thinnest side) for soft, toy-like clothes
+const rbox = (w, h, d, k = 0.42) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * k);
 
 const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
 const mk = (parts) => { const m = new THREE.Mesh(merge(parts), mat); m.castShadow = true; return m; };
@@ -73,13 +76,13 @@ const GLOVES = {
 };
 function scarfParts(id) {
   const P = [];
-  const band = (c) => P.push(part(box(0.68, 0.15, 0.48), c, T(0, 1.25, 0)));
-  const tail = (cols, w = 0.17, t = 0.06) => cols.forEach((c, i) => P.push(part(box(w, 0.4 / cols.length + 0.005, t), c, T(0.16 + i * 0.006, 1.15 - (i + 0.5) * 0.4 / cols.length, 0.25, 0.1, 0, 0.1))));
+  const band = (c) => P.push(part(rbox(0.68, 0.15, 0.48), c, T(0, 1.25, 0)));
+  const tail = (cols, w = 0.17, t = 0.06) => cols.forEach((c, i) => P.push(part(rbox(w, 0.4 / cols.length + 0.005, t), c, T(0.16 + i * 0.006, 1.15 - (i + 0.5) * 0.4 / cols.length, 0.25, 0.1, 0, 0.1))));
   if (id === 'red') { band(0xd8322f); tail([0xd8322f, 0xd8322f, 0xffffff]); }
-  if (id === 'stripe') { band(0xd8322f); P.push(part(box(0.69, 0.04, 0.49), 0xffffff, T(0, 1.25, 0))); tail([0xd8322f, 0xffffff, 0xd8322f, 0xffffff, 0xd8322f]); }
-  if (id === 'check') { band(0x2f6f4a); P.push(part(box(0.69, 0.03, 0.49), 0xc8302d, T(0, 1.27, 0))); tail([0x2f6f4a, 0xc8302d, 0x2f6f4a, 0xf2c14e]); }
-  if (id === 'fluffy') { P.push(part(box(0.72, 0.2, 0.52), 0xfbfbfd, T(0, 1.25, 0))); tail([0xfbfbfd, 0xfbfbfd], 0.2, 0.09); P.push(part(sph(0.07, 6, 4), 0xfbfbfd, T(0.18, 0.92, 0.28))); }
-  if (id === 'rainbow') { band(0xd8322f); P.push(part(box(0.69, 0.05, 0.49), 0xf2c14e, T(0, 1.24, 0))); tail([0xd8322f, 0xf2913a, 0xf2c14e, 0x2f8f5a, 0x3f7fb0, 0x7a4fb0]); }
+  if (id === 'stripe') { band(0xd8322f); P.push(part(rbox(0.69, 0.04, 0.49), 0xffffff, T(0, 1.25, 0))); tail([0xd8322f, 0xffffff, 0xd8322f, 0xffffff, 0xd8322f]); }
+  if (id === 'check') { band(0x2f6f4a); P.push(part(rbox(0.69, 0.03, 0.49), 0xc8302d, T(0, 1.27, 0))); tail([0x2f6f4a, 0xc8302d, 0x2f6f4a, 0xf2c14e]); }
+  if (id === 'fluffy') { P.push(part(rbox(0.72, 0.2, 0.52), 0xfbfbfd, T(0, 1.25, 0))); tail([0xfbfbfd, 0xfbfbfd], 0.2, 0.09); P.push(part(sph(0.07, 6, 4), 0xfbfbfd, T(0.18, 0.92, 0.28))); }
+  if (id === 'rainbow') { band(0xd8322f); P.push(part(rbox(0.69, 0.05, 0.49), 0xf2c14e, T(0, 1.24, 0))); tail([0xd8322f, 0xf2913a, 0xf2c14e, 0x2f8f5a, 0x3f7fb0, 0x7a4fb0]); }
   return P;
 }
 
@@ -92,7 +95,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   // torso
   const tp = [part(box(0.62, 0.62, 0.42), top.c, T(0, 0.95, 0))];
   if (look.scarf && look.scarf !== 'none') tp.push(...scarfParts(look.scarf));
-  else if (top.scarf != null) tp.push(part(box(0.66, 0.14, 0.46), top.scarf, T(0, 1.25, 0)), part(box(0.16, 0.34, 0.06), top.scarf, T(0.16, 1.08, 0.24, 0.1, 0, 0.1)));
+  else if (top.scarf != null) tp.push(part(rbox(0.66, 0.14, 0.46), top.scarf, T(0, 1.25, 0)), part(rbox(0.16, 0.34, 0.06), top.scarf, T(0.16, 1.08, 0.24, 0.1, 0, 0.1)));
   tp.push(part(box(0.6, 0.12, 0.44), look.top === 'santa' ? 0x222222 : 0x6b4a2e, T(0, 0.7, 0)));
   if (look.top === 'santa') {
     tp.push(part(box(0.16, 0.14, 0.03), 0xf2c14e, T(0, 0.7, 0.225)));
@@ -137,19 +140,19 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     hp.push(part(sph(0.18, 10, 8), hairC, T(0, 0.5, -0.32)), part(sph(0.12, 10, 8), hairC, T(0.26, 0.62, -0.1)), part(sph(0.12, 10, 8), hairC, T(-0.26, 0.62, -0.1)));
     hp.push(part(sph(0.09, 8, 6), 0xffffff, T(0.36, 0.32, 0)), part(sph(0.09, 8, 6), 0xffffff, T(-0.36, 0.32, 0)));
   }
-  if (h === 'brown') hp.push(part(box(0.18, 0.42, 0.42), hairC, T(0.3, 0.3, -0.06)), part(box(0.18, 0.42, 0.42), hairC, T(-0.3, 0.3, -0.06)), part(box(0.6, 0.42, 0.18), hairC, T(0, 0.32, -0.3)));
+  if (h === 'brown') hp.push(part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(0.3, 0.3, -0.06)), part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(-0.3, 0.3, -0.06)), part(rbox(0.6, 0.42, 0.18, 0.5), hairC, T(0, 0.32, -0.3)));
   if (h === 'blonde') for (const s of [-1, 1]) { hp.push(part(sph(0.14, 10, 8), hairC, T(s * 0.42, 0.25, -0.12, 0, 0, 0, 0.9, 1.3, 0.9)), part(sph(0.05, 6, 4), 0xd8322f, T(s * 0.38, 0.42, -0.1))); }
   if (h === 'beanie') {
     hp.push(part(new THREE.SphereGeometry(0.41, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, 0.42, -0.02, 0, 0, 0, 1, 0.95, 1)));
     hp.push(part(cyl(0.42, 0.42, 0.14, 16), 0xffffff, T(0, 0.45, -0.02)));
     hp.push(part(sph(0.12, 8, 6), 0xffffff, T(0, 0.85, -0.02)));
-    hp.push(part(box(0.12, 0.3, 0.3), HAIRC.beanie, T(0.33, 0.32, -0.08)), part(box(0.12, 0.3, 0.3), HAIRC.beanie, T(-0.33, 0.32, -0.08)));
+    hp.push(part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(0.33, 0.32, -0.08)), part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(-0.33, 0.32, -0.08)));
   }
   if (h === 'santa') {
     hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0.04, 0.82, -0.08, -0.35, 0, 0.12)));
     hp.push(part(cyl(0.41, 0.41, 0.14, 16), 0xffffff, T(0, 0.5, -0.02)));
     hp.push(part(sph(0.1, 8, 6), 0xffffff, T(0.12, 1.08, -0.32)));
-    hp.push(part(box(0.12, 0.25, 0.3), hairC, T(0.33, 0.33, -0.08)), part(box(0.12, 0.25, 0.3), hairC, T(-0.33, 0.33, -0.08)));
+    hp.push(part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(0.33, 0.33, -0.08)), part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(-0.33, 0.33, -0.08)));
   }
   if (h === 'crown') {
     hp.push(part(cyl(0.3, 0.3, 0.18, 10), 0xf2c14e, T(0, 0.82, -0.02)));
@@ -171,9 +174,9 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     const p = [part(box(0.18, 0.5, 0.18), top.c, T(0, -0.25, 0))];
     if (!gl) p.push(part(box(0.19, 0.14, 0.21), look.top === 'santa' ? 0xffffff : SKIN, T(0, -0.45, 0.02)));
     else {
-      p.push(part(box(0.22, 0.17, 0.23), gl.c, T(0, -0.47, 0.02)), part(box(0.07, 0.09, 0.08), gl.c, T(-side * 0.11, -0.45, 0.06)));
-      if (gl.cuff != null) p.push(part(box(0.235, 0.06, 0.245), gl.cuff, T(0, -0.37, 0.02)));
-      if (gl.dot != null) for (const y of [-0.44, -0.5]) p.push(part(box(0.06, 0.03, 0.02), gl.dot, T(0, y, 0.135)));
+      p.push(part(rbox(0.22, 0.17, 0.23, 0.45), gl.c, T(0, -0.47, 0.02)), part(sph(0.05, 8, 6), gl.c, T(-side * 0.11, -0.45, 0.06, 0, 0, 0, 0.8, 1, 0.9)));
+      if (gl.cuff != null) p.push(part(rbox(0.235, 0.06, 0.245, 0.45), gl.cuff, T(0, -0.37, 0.02)));
+      if (gl.dot != null) for (const y of [-0.44, -0.5]) p.push(part(sph(0.022, 6, 4), gl.dot, T(0, y, 0.135)));
       if (gl.pom != null) p.push(part(sph(0.055, 6, 4), gl.pom, T(side * 0.1, -0.36, 0.08)));
       if (gl.star != null) for (const sx of [-1, 1]) p.push(part(starGeo5(0.075, 0.032, 0.02), gl.star, T(0, -0.47, 0.125 * sx, 0, sx < 0 ? Math.PI : 0, 0)));
     }
@@ -186,15 +189,15 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     if (look.bottom === 'white') p.push(part(box(0.235, 0.05, 0.235), 0x9fb8d0, T(0, -0.2, 0)));
     // the chosen shoes, and a pair of ice skates swapped in for them on the ice
     const sp = [];
-    if (look.shoes === 'redboots') sp.push(part(box(0.26, 0.3, 0.27), shoe, T(0, -0.5, 0.02)));
-    if (look.shoes === 'fluffy') sp.push(part(box(0.28, 0.2, 0.3), shoe, T(0, -0.53, 0.03)), part(cyl(0.17, 0.17, 0.08, 10), 0xffffff, T(0, -0.42, 0)));
-    sp.push(part(box(0.24, 0.14, 0.26), shoe, T(0, -0.57, 0.03)));
-    if (look.shoes === 'gold') sp.push(part(box(0.26, 0.24, 0.27), shoe, T(0, -0.5, 0.02)), part(box(0.27, 0.04, 0.28), 0xffffff, T(0, -0.38, 0.02)));
+    if (look.shoes === 'redboots') sp.push(part(rbox(0.26, 0.3, 0.27), shoe, T(0, -0.5, 0.02)));
+    if (look.shoes === 'fluffy') sp.push(part(rbox(0.28, 0.2, 0.3), shoe, T(0, -0.53, 0.03)), part(cyl(0.17, 0.17, 0.08, 10), 0xffffff, T(0, -0.42, 0)));
+    sp.push(part(rbox(0.24, 0.14, 0.26), shoe, T(0, -0.57, 0.03)));
+    if (look.shoes === 'gold') sp.push(part(rbox(0.26, 0.24, 0.27), shoe, T(0, -0.5, 0.02)), part(rbox(0.27, 0.04, 0.28), 0xffffff, T(0, -0.38, 0.02)));
     if (look.shoes === 'elf') { sp.push(part(cone(0.07, 0.2, 6), shoe, T(0, -0.55, 0.22, Math.PI / 2 - 0.6, 0, 0)), part(sph(0.035, 6, 4), 0xf2c14e, T(0, -0.47, 0.3))); }
     const kp = [
-      part(box(0.26, 0.32, 0.3), 0xf4f6fa, T(0, -0.49, 0.03)),          // white skate boot
-      part(box(0.27, 0.05, 0.31), 0xd8322f, T(0, -0.34, 0.03)),         // red cuff
-      part(box(0.06, 0.18, 0.02), 0x9fb8d0, T(0, -0.47, 0.185)),        // laces
+      part(rbox(0.26, 0.32, 0.3), 0xf4f6fa, T(0, -0.49, 0.03)),          // white skate boot
+      part(rbox(0.27, 0.05, 0.31), 0xd8322f, T(0, -0.34, 0.03)),         // red cuff
+      part(rbox(0.06, 0.18, 0.02), 0x9fb8d0, T(0, -0.47, 0.185)),        // laces
       part(box(0.05, 0.07, 0.3), 0x9aa0a8, T(0, -0.68, 0.03)),          // blade holder
       part(box(0.03, 0.05, 0.44), 0xe3e9f0, T(0, -0.735, 0.05)),        // blade
     ];
