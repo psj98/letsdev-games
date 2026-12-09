@@ -141,6 +141,8 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // follows the player around, sniffs about while the player stands still,
 // waits out of sight while the player drives, and looks at the camera for photos
+// where the pet sits when it rides along (in the vehicle's seat frame)
+const RIDE = { sleigh: [0.5, 1.05, -0.5], moto: [0, 1.02, -0.82] };
 export class PlayerPet {
   constructor(scene, world) { this.scene = scene; this.W = world; this.kind = 'none'; this.mesh = null; this.x = 0; this.z = 0; this.heading = 0; this.speed = 0; this.sniff = 0; this.sx = 0; this.sz = 0; }
   setKind(kind, pl) {
@@ -166,7 +168,17 @@ export class PlayerPet {
   }
   update(dt, t, pl, look) {
     const m = this.mesh; if (!m) return;
-    if (pl.vehicle) { m.visible = false; this.away = true; this.patT = 0; return; }
+    if (pl.vehicle) {
+      // riding along: on the sleigh's seat beside the player, on the back of the motorbike's seat;
+      // in a car or a truck it rides inside, out of sight
+      const v = pl.vehicle, at = RIDE[v.type]; this.away = true; this.patT = 0;
+      if (!at || !v.seatParent) { m.visible = false; return; }
+      const sp = v.seatParent; sp.updateMatrixWorld();
+      m.visible = true; m.position.set(...at).applyMatrix4(sp.matrixWorld);
+      sp.getWorldQuaternion(m.quaternion); m.scale.setScalar(0.85);
+      animateAnimal(m, dt, t, 0, false); return;
+    }
+    if (m.scale.x !== 1) { m.scale.setScalar(1); m.quaternion.identity(); }
     if (this.patT > 0) {
       // being stroked: stand still and look up at the player
       this.patT -= dt; this.speed = 0; this.sniff = 2; this.sx = this.x; this.sz = this.z;
