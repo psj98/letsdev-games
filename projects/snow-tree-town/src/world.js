@@ -719,7 +719,10 @@ export class World {
       // in front of each: gift sacks by the door, and a lamp, a bench or a snowman a little way out
       made.forEach((o, i) => {
         const fx = Math.sin(o.rot), fz = Math.cos(o.rot), rx = Math.cos(o.rot), rz = -Math.sin(o.rot);
-        this.giftPile(T(o.x, this.heightAt(o.x, o.z) - 0.05, o.z, 0, o.rot, 0), 2.4, o.d / 2 + 1.4, 300 + i * 7);
+        // the pile sits on the ground where it is (the lowest point under it), not at the house's height
+        { const f = o.d / 2 + 1.4, gx = o.x + fx * f + rx * 2.4, gz = o.z + fz * f + rz * 2.4;
+          let gy = Infinity; for (const [u, v] of [[0, 0], [-1.3, -1.1], [1.3, -1.1], [-1.3, 1.9], [1.3, 1.9], [0, 1.9]]) gy = Math.min(gy, this.heightAt(gx + rx * u + fx * v, gz + rz * u + fz * v));
+          this.giftPile(T(gx, gy - 0.15, gz, 0, o.rot, 0), 0, 0, 300 + i * 7); }
         const at = (f, s) => [o.x + fx * f + rx * s, o.z + fz * f + rz * s];
         const free = (x, z, r) => !this.blocked(x, z, r) && this.roadDist(x, z) > ROAD_W / 2 + 1 && !inField(x, z, 1) && this.heightAt(x, z) > 1;
         const [lx, lz] = at(o.d / 2 + 5.5, -4.5);
@@ -729,6 +732,7 @@ export class World {
         else if (free(bx, bz, 1.6)) this.bench(bx, bz, o.rot);
       });
       this.rand = keep;
+      this.hamlet = made;
       if (made.length < 4) console.warn('hamlet houses placed', made.length); }
 
     const solidMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
