@@ -28,7 +28,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
 // landmarks: a white disc with a coloured rim and a picture in it
-const LANDMARKS = { santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
+const LANDMARKS = { tree: ['🎄', '#1f7a4d'], santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
 function mapMark(g, kind, x, y, r) {
   g.lineWidth = Math.max(1.5, r * 0.22); g.strokeStyle = '#fff';
   if (LANDMARKS[kind]) {
@@ -39,16 +39,6 @@ function mapMark(g, kind, x, y, r) {
   if (kind === 'car') {
     // the same size on the map as a material or coin dot
     const s = r * 0.66; g.lineWidth = Math.max(1.2, r * 0.72 * 0.22); g.fillStyle = '#12a594'; g.beginPath(); g.roundRect ? g.roundRect(x - s, y - s, s * 2, s * 2, r * 0.3) : g.rect(x - s, y - s, s * 2, s * 2); g.fill(); g.stroke(); return;
-  }
-  if (kind === 'tree') {
-    // a little Christmas tree: two green tiers on a brown trunk, a gold star on top, outlined in white
-    const u = r * 1.55, tree = () => { g.beginPath(); g.moveTo(x, y - u); g.lineTo(x + u * 0.55, y - u * 0.15); g.lineTo(x + u * 0.3, y - u * 0.15); g.lineTo(x + u * 0.75, y + u * 0.6); g.lineTo(x - u * 0.75, y + u * 0.6); g.lineTo(x - u * 0.3, y - u * 0.15); g.lineTo(x - u * 0.55, y - u * 0.15); g.closePath(); };
-    g.lineJoin = 'round'; g.lineWidth = Math.max(2, r * 0.35);
-    g.fillStyle = '#7a4a2a'; g.fillRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38); g.strokeRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38); g.fillRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38);
-    tree(); g.stroke(); g.fillStyle = '#1f7a4d'; tree(); g.fill();
-    g.fillStyle = '#f2c230'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? u * 0.13 : u * 0.3, a = i / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * q, y - u + Math.sin(a) * q); } g.closePath(); g.lineWidth = Math.max(1.2, r * 0.18); g.stroke(); g.fill();
-    g.fillStyle = '#d8322f'; for (const [dx, dy] of [[-0.25, 0.3], [0.3, 0.15], [0.05, -0.3]]) { g.beginPath(); g.arc(x + u * dx, y + u * dy, u * 0.08, 0, 7); g.fill(); }
-    g.lineJoin = 'miter'; return;
   }
   g.fillStyle = kind === 'mat' ? '#29b6f6' : kind === 'coin' ? '#f2c230' : '#f28a1e';
   // materials and coins are many: smaller dots, so the landmarks, gifts and vehicles stand out
@@ -959,8 +949,8 @@ class Game {
   // ---------- minimap ----------
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
-    const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['tree', '광장'], ['gift', '선물']],
-      [['shop', '상점'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
+    const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['gift', '선물']],
+      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
     const box = $('#mapLegend');
     for (const row of rows) {
       const r = document.createElement('div'); r.className = 'lgRow';
@@ -1036,7 +1026,6 @@ class Game {
     if (W.santa) mark('santa', W.santa.x, W.santa.z);
     if (W.fire) mark('fire', W.fire.x, W.fire.z);
     for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
-    if (W.shopPos) mark('shop', W.shopPos.x, W.shopPos.z);
     mark('tree', W.plazaTree.x, W.plazaTree.z);
     // player arrow
     const [ax, ay] = P(focus.x, focus.z);

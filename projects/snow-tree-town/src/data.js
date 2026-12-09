@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { part, merge, T, box, cyl, sph, cone, starGeo, candyGeo } from './geo.js';
+import { mulberry32 } from './noise.js';
 
 // cat: trunk(기둥) / branch(가지) / deco(장식)
 // weight: spawn weight in the world (0 = shop only)
@@ -269,16 +270,29 @@ export function catCount(inv, cat) {
 // the materials a tree takes: exactly what each category needs, no more. Taken round the kinds
 // in turn (gift-box decorations first, then the kinds there are most of), so the tree gets a mix
 // and the rest stays in the bag for the next one.
-export function pickForTree(inv) {
-  const used = {};
+// what goes on the tree: in each group (branches, decorations) the materials the player ticked,
+// 10 in all, shared out among them at random (each ticked one gets at least one while there's room),
+// never more of one than the player has. The same seed always gives the same share-out.
+export function pickForTree(inv, sel, seed = 1) {
+  const used = {}, r = mulberry32((seed * 7919 + 17) >>> 0);
   for (const [c, d] of Object.entries(CATS)) {
-    const ids = Object.keys(MATERIALS).filter(k => MATERIALS[k].cat === c && (inv[k] || 0) > 0)
-      .sort((a, b) => (HIDDEN_DECOS.includes(b) - HIDDEN_DECOS.includes(a)) || (inv[b] - inv[a]) || (a < b ? -1 : 1));
+    const ids = Object.keys(MATERIALS).filter(k => MATERIALS[k].cat === c && (inv[k] || 0) > 0 && (!sel || sel.has(k)));
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
     let left = d.need;
-    while (left > 0 && ids.some(k => (used[k] || 0) < inv[k])) for (const k of ids) { if (left <= 0) break; if ((used[k] || 0) < inv[k]) { used[k] = (used[k] || 0) + 1; left--; } }
+    for (const k of ids) { if (left <= 0) break; used[k] = 1; left--; }
+    const w = Object.fromEntries(ids.map(k => [k, 0.15 + r()]));
+    while (left > 0) {
+      const cand = ids.filter(k => (used[k] || 0) < inv[k]); if (!cand.length) break;
+      let t = r() * cand.reduce((a, k) => a + w[k], 0), k = cand[cand.length - 1];
+      for (const q of cand) { t -= w[q]; if (t <= 0) { k = q; break; } }
+      used[k] = (used[k] || 0) + 1; left--;
+    }
   }
   return used;
 }
+// how many of the ticked materials in a group the player has
+export function selCount(inv, sel, cat) { return Object.keys(MATERIALS).filter(k => MATERIALS[k].cat === cat && (!sel || sel.has(k))).reduce((a, k) => a + (inv[k] || 0), 0); }
+export function canBuildSel(inv, sel) { return Object.entries(CATS).every(([c, d]) => selCount(inv, sel, c) >= d.need); }
 
 export function canBuild(inv) {
   return Object.entries(CATS).every(([c, d]) => catCount(inv, c) >= d.need);

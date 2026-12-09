@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree } from './data.js';
+import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, selCount, canBuildSel } from './data.js';
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
@@ -279,21 +279,23 @@ export class UI {
   }
   openBuild() {
     this.show('mBuild');
-    this.renderInv();
     this.setupLeaf(); this.setupColors();
     const inv = this.g.state.inv, ok = canBuild(inv);
+    // every material the player has starts ticked; tapping one leaves it off (or puts it back on) the tree
+    this.sel = new Set(Object.keys(MATERIALS).filter(k => (inv[k] || 0) > 0));
+    this.seed = 1 + Math.floor(Math.random() * 1e6);
+    this.renderInv();
     const box = $('#prevBox'); box.classList.toggle('locked', !ok);
     const rect = box.getBoundingClientRect(); this.studio.size(Math.max(200, rect.width), Math.max(150, rect.height));
     if (!ok) {
       const miss = Object.entries(CATS).map(([c, d]) => [d, d.need - catCount(inv, c)]).filter(([, m]) => m > 0).map(([d, m]) => `${d.name} ${m}개`).join(', ');
       $('#lockMsg').innerHTML = `재료가 조금 더 필요해요<br><span style="color:#f2b632">${esc(miss)}</span><br><small style="opacity:.8">가지 ${CATS.branch.need} · 장식 ${CATS.deco.need}개 이상이면 만들 수 있어요</small>`;
     }
-    $('#doBuild').disabled = !ok;
+    $('#doBuild').disabled = !this.selOk();
     // style cards: the basic tree always first, then two other shapes picked fresh every time
-    this.seed = 1 + Math.floor(Math.random() * 1e6);
     this.shuffleStyles(true);
     const dice = $('#styleDice');
-    if (!dice._wired) { dice._wired = true; dice.onclick = () => { sfx.pick?.(); this.seed = 1 + Math.floor(Math.random() * 1e6); this.shuffleStyles(); }; } // dice: new shapes and a new arrangement of the decorations
+    if (!dice._wired) { dice._wired = true; dice.onclick = () => { sfx.pick?.(); this.seed = 1 + Math.floor(Math.random() * 1e6); this.renderInv(); this.shuffleStyles(); }; } // dice: new shapes and a new arrangement of the decorations
   }
   shuffleStyles(first) {
     let others = STYLES.filter(s => s.id !== DEFAULT_STYLE && !(this.shownStyles || []).includes(s.id));
@@ -303,7 +305,7 @@ export class UI {
     this.shownStyles = pick.slice(1).map(s => s.id);
     if (!pick.some(s => s.id === this.style)) this.style = DEFAULT_STYLE;
     const list = $('#styleList'); list.innerHTML = '';
-    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
+    const inv = this.treeInv();
     pick.forEach(s => {
       const b = document.createElement('button'); b.className = 'style' + (s.id === this.style ? ' sel' : ''); b.dataset.id = s.id;
       const t = buildTree(inv, s.id, this.seed, this.leafF(), this.color || 'green');
@@ -338,7 +340,7 @@ export class UI {
     paint();
   }
   refreshStyleThumbs() {
-    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
+    const inv = this.treeInv();
     $('#styleList').querySelectorAll('.style').forEach(b => {
       const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
       const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
@@ -347,23 +349,36 @@ export class UI {
     const r2 = $('#prevBox').getBoundingClientRect(); this.studio.size(Math.max(200, r2.width), Math.max(150, r2.height));
     this.previewTree();
   }
+  selOk() { return canBuildSel(this.g.state.inv, this.sel); }
+  // the materials this tree will use (the ticked ones, shared out at random), or a sample while there aren't enough
+  treeInv() { return this.selOk() ? pickForTree(this.g.state.inv, this.sel, this.seed) : this.demoInv(); }
   demoInv() { return { pine: 9, twig: 4, rod: 2, ball: 3, bell: 1, cone: 2, star: 1, lights: 1, candy: 1, teddy: 1, sock: 1 }; }
   previewTree() {
-    const inv = canBuild(this.g.state.inv) ? pickForTree(this.g.state.inv) : this.demoInv();
+    const inv = this.treeInv();
     this.studio.setTree(buildTree(inv, this.style, this.seed, this.leafF(), this.color || 'green'));
     this.studio.render(0);
   }
   renderInv() {
-    const inv = this.g.state.inv;
+    const inv = this.g.state.inv, sel = this.sel || new Set(), ok = this.selOk(), used = ok ? pickForTree(inv, sel, this.seed) : {};
     $('#invList').innerHTML = Object.entries(CATS).map(([c, d]) => {
-      const n = catCount(inv, c);
-      const chips = Object.entries(MATERIALS).filter(([id, m]) => m.cat === c && (!m.hidden || inv[id])).map(([id, m]) => `<span class="chip${inv[id] ? '' : ' zero'}"><img src="${this.icon(id)}" alt="">${esc(m.name)} ${inv[id] || 0}</span>`).join('');
-      return `<div class="cat${n >= d.need ? ' ok' : ''}"><div class="ch"><h3 style="margin:0">${d.name} ${n}개</h3><span>${n >= d.need ? '충분해요' : `필요 ${d.need}개`}</span></div><div class="chips">${chips}</div></div>`;
-    }).join('');
+      const n = selCount(inv, sel, c);
+      const chips = Object.entries(MATERIALS).filter(([id, m]) => m.cat === c && (!m.hidden || inv[id])).map(([id, m]) => {
+        const has = (inv[id] || 0) > 0, on = has && sel.has(id);
+        return `<button type="button" class="chip${has ? '' : ' zero'}${on ? ' on' : ''}" data-id="${id}"${has ? '' : ' disabled'} aria-pressed="${on}"><img src="${this.icon(id)}" alt="">${esc(m.name)} ${inv[id] || 0}${used[id] ? `<em>${used[id]}개 사용</em>` : ''}</button>`;
+      }).join('');
+      return `<div class="cat${n >= d.need ? ' ok' : ''}"><div class="ch"><h3 style="margin:0">${d.name} ${n}개 선택</h3><span>${n >= d.need ? `${d.need}개를 골라 달아요` : `${d.need - n}개 더 골라 주세요`}</span></div><div class="chips">${chips}</div></div>`;
+    }).join('') + '<p class="note pickNote">달고 싶은 재료를 눌러 고르세요. 고른 재료 안에서 개수는 랜덤으로 정해져요.</p>';
+    const list = $('#invList');
+    if (!list._wired) { list._wired = true; list.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b || b.disabled || !this.sel) return;
+      const id = b.dataset.id; this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); sfx.pick?.();
+      this.renderInv(); this.refreshStyleThumbs();
+    }); }
+    if (this.sel) $('#doBuild').disabled = !ok;
   }
   build() {
-    const inv = this.g.state.inv; if (!canBuild(inv)) return;
-    const used = pickForTree(inv); // only what the tree needs; the rest stays in the bag
+    const inv = this.g.state.inv; if (!this.selOk()) return;
+    const used = pickForTree(inv, this.sel, this.seed); // only what the tree needs, as shown; the rest stays in the bag
     const name = $('#treeName').value.trim() || '나의 크리스마스 트리';
     const counts = { trunk: catCount(used, 'trunk'), branch: catCount(used, 'branch'), deco: catCount(used, 'deco') };
     const seed = this.seed; // exactly the arrangement shown in the preview
