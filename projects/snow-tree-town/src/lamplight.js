@@ -51,7 +51,7 @@ const rinkFade = new Map(); // rink -> 0..1, how far its floodlights are on
 // player, fading out toward its edge. The floodlights over a skating rink (lamps marked virt, with
 // their rink) are all on while the player is on that rink, whatever the distance, and go off once
 // they leave it. rink: the rink the player is on, or null.
-export function updateLamps(lamps, focus, camera, night, rink = null) {
+export function updateLamps(lamps, focus, camera, night, rink = null, extra = []) {
   const now = performance.now(), dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
   for (const l of lamps) if (l.rink && !rinkFade.has(l.rink)) rinkFade.set(l.rink, 0);
   // a rink's floodlights are on at night whenever the player is on it or within sight of it (so the
@@ -68,15 +68,18 @@ export function updateLamps(lamps, focus, camera, night, rink = null) {
       .filter(([l, d2]) => l.virt ? rinkFade.get(l.rink) > 0 : d2 < R2)
       .sort((a, b) => key(a) - key(b)).slice(0, LAMP_MAX).map(a => a[0]);
   }
+  // warm glows that aren't street lamps (the campfire, the plaza tree): first in line when near
+  const ex = extra.filter(l => (l.x - focus.x) ** 2 + (l.z - focus.z) ** 2 < 45 * 45);
+  const list = ex.length ? ex.concat(picked).slice(0, LAMP_MAX) : picked;
   LAMP.uFocus.value.set(focus.x, focus.z); LAMP.uRange.value = LAMP_RANGE;
-  const n = night > 0.03 ? picked.length : 0;
+  const n = night > 0.03 ? list.length : 0;
   LAMP.uLampN.value = n;
   LAMP.uLampI.value = night * 2.6;
   camera.updateMatrixWorld();
   for (let i = 0; i < n; i++) {
-    const l = picked[i]; _v.set(l.x, l.y + 4.4, l.z).applyMatrix4(camera.matrixWorldInverse); LAMP.uLampPos.value[i].copy(_v);
+    const l = list[i]; _v.set(l.x, l.y + (l.h ?? 4.4), l.z).applyMatrix4(camera.matrixWorldInverse); LAMP.uLampPos.value[i].copy(_v);
     const d = Math.hypot(l.x - focus.x, l.z - focus.z);
-    LAMP.uLampF.value[i] = l.virt ? rinkFade.get(l.rink) : 1 - Math.min(1, Math.max(0, (d - LAMP_RANGE * 0.75) / (LAMP_RANGE * 0.25 + 2)));
+    LAMP.uLampF.value[i] = l.k !== undefined ? l.k : l.virt ? rinkFade.get(l.rink) : 1 - Math.min(1, Math.max(0, (d - LAMP_RANGE * 0.75) / (LAMP_RANGE * 0.25 + 2)));
   }
   return picked;
 }

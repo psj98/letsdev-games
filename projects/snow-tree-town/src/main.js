@@ -355,8 +355,8 @@ class Game {
     this.scene.add(tree); this.plazaTree = tree;
     this.state.tree = t;
     this.world.setPlazaTreeRadius(tree.userData.radius * s * 0.85);
-    if (!this.treeLight) { this.treeLight = new THREE.PointLight(0xffc070, 0, 22, 1.4); this.scene.add(this.treeLight); }
-    this.treeLight.position.copy(this.world.plazaTree).add(new THREE.Vector3(0, tree.userData.height * s * 0.5, 3));
+    // the tree's warm glow at night goes through the shared lamp lights
+    const P = this.world.plazaTree; this.treeLight = { x: P.x, y: P.y, z: P.z + 3, h: tree.userData.height * s * 0.5, k: 2.2 };
     if (!silent) this.items.burst(this.world.plazaTree.x, this.world.plazaTree.y + 4, this.world.plazaTree.z, 60);
   }
 
@@ -840,12 +840,8 @@ class Game {
     // the animal's bubble moves to the animal's side if it lands on the villager's bubble or speech
     { const b2 = $('#prompt2'); b2.classList.remove('side', 'sideL');
       if (b2._h && b2.classList.contains('float') && at2) {
-        const hit = [$('#prompt'), $('#npcBubble')].some(o => {
-          if (!o || (o.id === 'prompt' ? !o._h : !o.classList.contains('on'))) return false;
-          const r = o.getBoundingClientRect(), q = b2.getBoundingClientRect();
-          return r.width && !(q.right < r.left - 4 || q.left > r.right + 4 || q.bottom < r.top - 4 || q.top > r.bottom + 4);
-        });
-        if (hit) {
+        // the pet's bubble always sits right beside the animal (never stacked over the villager's)
+        {
           const q = this._pq.set(at2[0], (at2[1] ?? W.heightAt(at2[0], at2[2])) + 0.45, at2[2]).project(this.camera);
           const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, w = b2.offsetWidth, h = b2.offsetHeight;
           const right = ax + 14 + w < innerWidth - 4;
@@ -925,7 +921,7 @@ class Game {
       // the first time the snowball button shows up, say what it does (once ever)
       if (show && !sn.holding && !this._snowHinted && !this.photo) { this._snowHinted = true; let seen = false; try { seen = localStorage.getItem('snowtown:snowhint') === '1'; } catch {}
         if (!seen) { try { localStorage.setItem('snowtown:snowhint', '1'); } catch {}
-          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 5000);
+          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
           b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 4200); } }
       b.classList.toggle('on', sn.holding); }
 
@@ -942,7 +938,6 @@ class Game {
     this.wild.update(dt, t, pl.vehicle ? pl.vehicle.center : pl.pos, this.photo?.look ? this.camera.position : null);
     this.hearts.update(dt);
     engine.update(pl.vehicle ? pl.vehicle.type : null, pl.vehicle ? pl.vehicle.speed : 0, pl.vehicle ? Math.abs(inp.y || 0) : 0, dt, pl.vehicle ? W.isSnow(pl.vehicle.pos.x, pl.vehicle.pos.z) : true);
-    if (this.treeLight) this.treeLight.intensity = 6 + env.night * 30;
     this.items.bubbleMat.emissiveIntensity = 0.12 + env.night * 0.5;
     const v = pl.vehicle;
     if (v && env.night > 0.2 && v.def.kind !== 'sleigh') {
@@ -988,7 +983,7 @@ class Game {
     if (this.photo) this.photoCamera(dt); // selfie camera takes over completely
     else { this.camera.position.lerp(cp, ex(12)); this.camera.lookAt(tgt); }
     this.camera.updateMatrixWorld();
-    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)));
+    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
 
     // minimap turns with the way you are heading
     const head = v ? v.riderHeading : pl.heading;
