@@ -275,8 +275,7 @@ class Game {
     pl.heading = Math.atan2(a.x - pl.pos.x, a.z - pl.pos.z); pl.waveT = 0; pl.patT = 2.8; this.patting = a; this.heartT = 0;
     if (pl.skate) { pl.skate.x = pl.skate.z = 0; }
     a.patT = 2.8;
-    const nm = hit.name, josa = /[가-힣]$/.test(nm) && (nm.charCodeAt(nm.length - 1) - 0xac00) % 28 ? '이' : '가';
-    this.ui.toast(`${nm}${josa} 좋아해요!`); sfx.talk();
+    sfx.talk();
   }
 
   wave(target) {
