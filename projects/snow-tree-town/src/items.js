@@ -62,10 +62,10 @@ export class Items {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
         totalEmissiveRadiance += vec3(0.7, 0.88, 1.0) * fr * 0.9;
-        diffuseColor.a = mix(diffuseColor.a, 0.9, fr);`);
+        diffuseColor.a = mix(diffuseColor.a, 0.55, fr); // a softer rim: a hard opaque edge shimmered and looked broken`);
     };
     this.bubbleMat = bubbleMat;
-    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 14, 9), bubbleMat, this.mats.length);
+    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 28, 18), bubbleMat, this.mats.length);
     this.bubbles.renderOrder = 5;
     // rim glow ring under bubbles
     // the item inside glows in its own colours at night
