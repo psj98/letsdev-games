@@ -31,7 +31,7 @@ function ridged(x, y) { let a = 0, f = 1, amp = 1, s = 0; for (let i = 0; i < 4;
 // the snowfield in the west (where a lake used to be), for rolling snowballs into snowmen: nothing
 // stands on it, and floodlight towers round its edge light it at night. A long oval running
 // north-south, from just below the forest road down to the south-west road
-const FA = [-95, -30], FB = [-101, 30], FR = 14;
+const FA = [-90, -26], FB = [-93, 24], FR = 10.5; // its western half was given over to a little hamlet
 export const FIELD = { x: (FA[0] + FB[0]) / 2, z: (FA[1] + FB[1]) / 2, r: 46, y: 1.8, field: true };
 // how far (x,z) is outside the field's edge, in metres (negative inside), with a softly wavy edge
 function fieldD(x, z) {
@@ -698,6 +698,33 @@ export class World {
       }
       this.rand = keep;
       if (made.length < 2) console.warn('forest houses placed', made.length); }
+    // a little hamlet on the west side of the snowfield: a handful of cottages and cabins spread
+    // out, facing the field, with lamps, benches and gift sacks between them (dice of its own)
+    { const keep = this.rand, rf = mulberry32(8642); this.rand = rf; const made = [];
+      for (let k = 0; k < 5000 && made.length < 6; k++) {
+        const x = -121 + rf() * 24, z = -52 + rf() * 106;
+        if (inField(x, z, 5) || made.some(o => Math.hypot(o.x - x, o.z - z) < 15)) continue;
+        const rot = Math.atan2(FIELD.x - x, (FIELD.z - z) * 0.35) + (rf() - 0.5) * 0.3;
+        const cabin = rf() < 0.4, w = cabin ? 7 : 7 + rf() * 2.5, d = cabin ? 6.5 : 6.5 + rf() * 2;
+        const y = this.fits(x, z, rot, w / 2 + 0.4, d / 2 + 0.4, 1.2, 2.8); if (y === false) continue;
+        if (cabin) this.house(x, y - 0.05, z, w, d, 3.4, rot, 0x9a6a45, 0x6e2f28, true);
+        else this.house(x, y - 0.05, z, w, d, 3.8 + rf() * 1.4, rot, WALLS[Math.floor(rf() * WALLS.length)], ROOFS[Math.floor(rf() * ROOFS.length)]);
+        made.push({ x, z, rot, d });
+      }
+      // in front of each: gift sacks by the door, and a lamp, a bench or a snowman a little way out
+      made.forEach((o, i) => {
+        const fx = Math.sin(o.rot), fz = Math.cos(o.rot), rx = Math.cos(o.rot), rz = -Math.sin(o.rot);
+        this.giftPile(T(o.x, this.heightAt(o.x, o.z) - 0.05, o.z, 0, o.rot, 0), 2.4, o.d / 2 + 1.4, 300 + i * 7);
+        const at = (f, s) => [o.x + fx * f + rx * s, o.z + fz * f + rz * s];
+        const free = (x, z, r) => !this.blocked(x, z, r) && this.roadDist(x, z) > ROAD_W / 2 + 1 && !inField(x, z, 1) && this.heightAt(x, z) > 1;
+        const [lx, lz] = at(o.d / 2 + 5.5, -4.5);
+        if (free(lx, lz, 0.8)) { this.lamps.push({ x: lx, z: lz, y: this.heightAt(lx, lz) }); this.addCircle(lx, lz, 0.3); }
+        const [bx, bz] = at(o.d / 2 + 6, 3);
+        if (i % 3 === 2) { if (free(bx, bz, 1.6)) this.snowman(bx, bz, o.rot, i % 6); }
+        else if (free(bx, bz, 1.6)) this.bench(bx, bz, o.rot);
+      });
+      this.rand = keep;
+      if (made.length < 4) console.warn('hamlet houses placed', made.length); }
 
     const solidMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
     const m = new THREE.Mesh(merge(P.solid), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m);
