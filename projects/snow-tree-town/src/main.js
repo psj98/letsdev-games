@@ -6,7 +6,6 @@ import { Villagers, Skaters, setSkaterNight } from './npcs.js';
 import { PlayerPet, WildAnimals, Hearts } from './pets.js';
 import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
 import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
-import { SEE } from './lamplight.js';
 import { Decals, footTex, tyreTex, rollTex, pawTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
@@ -1052,6 +1051,18 @@ class Game {
       const q = k / 24, x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
       if (W.heightAt(x, z) > y - 0.6) { pull = Math.max(0.25, (k - 1) / 24); break; }
     }
+    // nor a building: the camera comes in to just this side of it, so the player stays in view
+    { const B = W.buildings;
+      for (let k = 1; k <= 40; k++) {
+        const q = k / 40; if (q >= pull) break;
+        const x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
+        let hit = false;
+        for (const b of B) { if (y > (b.top ?? b.y + 8) + 0.4) continue;
+          const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.hw + b.hd + 1.5 || Math.abs(dz) > b.hw + b.hd + 1.5) continue;
+          const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
+          if (Math.abs(dx * cs - dz * sn) < b.hw + 0.6 && Math.abs(dx * sn + dz * cs) < b.hd + 0.6) { hit = true; break; } }
+        if (hit) { pull = Math.max(0.1, (k - 1.5) / 40); break; }
+      } }
     // ease in and out of the pulled-in distance instead of jumping between steps
     this.camPull = (this.camPull ?? 1) + (pull - (this.camPull ?? 1)) * ex(pull < (this.camPull ?? 1) ? 12 : 3);
     { const f = this.camPull; cp.set(tgt.x + (cp.x - tgt.x) * f, tgt.y + (cp.y - tgt.y) * f + (1 - f) * 2.5, tgt.z + (cp.z - tgt.z) * f); }
@@ -1237,42 +1248,11 @@ class Game {
     F.n = 0; F.t = 0;
     if (next !== pr) { r.setPixelRatio(next); this.resize(); }
   }
-  // the see-through hole: where the player is on screen, how far, and how big (off in photos)
-  updateSeeThrough() {
-    const pl = this.player, c = this.camera, r = this.renderer;
-    if (!pl || this.photo) { SEE.uSeeR.value = 0; SEE.uOccA.value.fill(0); return; }
-    const o = pl.vehicle ? pl.vehicle.center : pl.bench ? pl.mesh.position : pl.pos;
-    const p = this._seeV || (this._seeV = new THREE.Vector3());
-    p.set(o.x, o.y + (pl.vehicle ? 1.0 : 0.9), o.z).applyMatrix4(c.matrixWorldInverse);
-    const depth = -p.z; if (depth < 0.5) { SEE.uSeeR.value = 0; return; }
-    p.applyMatrix4(c.projectionMatrix);
-    const b = r.getDrawingBufferSize(this._seeS || (this._seeS = new THREE.Vector2()));
-    SEE.uSeeP.value.set((p.x + 1) / 2 * b.x, (p.y + 1) / 2 * b.y);
-    SEE.uSeeD.value = depth - (pl.vehicle ? 2.2 : 1.2);
-    // about a 1.8 m (2.8 m in a vehicle) circle round the player, in pixels at that distance
-    const rad = (pl.vehicle ? 2.8 : 1.8) / (depth * Math.tan(c.fov * Math.PI / 360)) * b.y / 2;
-    SEE.uSeeR.value = Math.max(60, rad);
-    // buildings between the camera and the player fade to see-through as a whole (and back again)
-    const W = this.world, B = W.buildings, cp = c.position, occ = this._occ || (this._occ = new Map()), dtS = this._seeDt || 0.016;
-    const hit = new Set(), py = o.y + 0.9;
-    for (let k = 1; k <= 24; k++) {
-      const f = k / 25, x = cp.x + (o.x - cp.x) * f, y = cp.y + (py - cp.y) * f, z = cp.z + (o.z - cp.z) * f;
-      for (let i = 0; i < B.length; i++) { const b = B[i]; if (y > b.top + 0.3) continue;
-        const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.hw + b.hd + 1 || Math.abs(dz) > b.hw + b.hd + 1) continue;
-        const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
-        if (Math.abs(dx * cs - dz * sn) < b.hw + 0.4 && Math.abs(dx * sn + dz * cs) < b.hd + 0.4) hit.add(i + 1); }
-    }
-    for (const id of hit) if (!occ.has(id)) occ.set(id, 0);
-    for (const [id, a] of occ) { const na = a + (hit.has(id) ? 1 : -1) * dtS * 4; if (na <= 0) occ.delete(id); else occ.set(id, Math.min(1, na)); }
-    const ids = [...occ.entries()].sort((p, q) => q[1] - p[1]).slice(0, 4);
-    for (let i = 0; i < 4; i++) { SEE.uOcc.value[i] = ids[i] ? ids[i][0] : 0; SEE.uOccA.value[i] = ids[i] ? ids[i][1] : 0; }
-  }
   loop() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
     if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
-    this._seeDt = dt; this.updateSeeThrough();
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
   }

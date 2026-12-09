@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeNoise, mulberry32, smoothstep, lerp, clamp } from './noise.js';
 import { part, merge, T, box, cyl, sph, cone } from './geo.js';
-import { lampify, rinkLight, LAMP, seeThrough } from './lamplight.js';
+import { lampify, rinkLight, LAMP } from './lamplight.js';
 import { pushOutBox, boxDist } from './collide.js';
 import { buildReindeer } from './vehicles.js';
 
@@ -782,9 +782,7 @@ export class World {
       this.hamlet = made;
       if (made.length < 4) console.warn('hamlet houses placed', made.length); }
 
-    // every part that belongs to a building carries that building's number (1, 2, …; 0 = none), so a
-    // building standing between the camera and the player can be faded out whole; each building's top
-    // is noted too, so one the camera looks down over is left alone
+    // how tall each building stands (its highest part), so the camera can tell when one is in the way
     { const B = this.buildings; for (const b of B) b.top = b.y;
       const owner = (cx, cz) => { for (let i = 0; i < B.length; i++) { const b = B[i], dx = cx - b.x, dz = cz - b.z, cs = Math.cos(b.rot), sn = Math.sin(b.rot);
         if (Math.abs(dx * cs - dz * sn) < b.hw + 1.0 && Math.abs(dx * sn + dz * cs) < b.hd + 1.0) return i + 1; } return 0; };
@@ -793,22 +791,21 @@ export class World {
         // only parts up off the ground and not bigger than a house (no yard trees, sacks, lamps or ground decals)
         let id = owner(cx, cz); if (id && (bb.max.x - bb.min.x > 40 || bb.max.y < B[id - 1].y + 0.6)) id = 0;
         if (id) B[id - 1].top = Math.max(B[id - 1].top, bb.max.y);
-        g.setAttribute('bld', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1));
       } }
-    const solidMat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 })));
+    const solidMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
     // in blocks of the map, so that only the blocks in view (and near the player, for shadows) are drawn
     for (const list of cells(P.solid, 48)) { const m = new THREE.Mesh(merge(list), solidMat); m.castShadow = true; m.receiveShadow = true; this.scene.add(m); }
-    this.windowMat = seeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xffc46b, emissiveIntensity: 0 }));
+    this.windowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0xffc46b, emissiveIntensity: 0 });
     for (const l of cells(P.lit, 48)) this.scene.add(new THREE.Mesh(merge(l), this.windowMat));
     // the roof lights glow in their own colours at night
     if (P.deco.length) {
       this.decoMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.1 });
       this.decoMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
-      this.decoMat.customProgramCacheKey = () => 'roof-bulbs'; seeThrough(this.decoMat);
+      this.decoMat.customProgramCacheKey = () => 'roof-bulbs';
       for (const l of cells(P.deco, 48)) this.scene.add(new THREE.Mesh(merge(l), this.decoMat));
     }
     if (P.glow.length) { const g = new THREE.Mesh(merge(P.glow), this.glowMat); g.castShadow = true; g.receiveShadow = true; this.scene.add(g); }
-    const darkMat = seeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.2 }));
+    const darkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.2 });
     for (const l of cells(P.dark, 48)) this.scene.add(new THREE.Mesh(merge(l), darkMat));
   }
 
@@ -1047,13 +1044,13 @@ export class World {
   // A merry-go-round: a striped tent roof on a turning platform, eight prancing horses on gold poles
   // going up and down, and a ring of little bulbs that glow at night. Its horses can be ridden.
   buildCarousel(x, y, z) {
-    const mat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 })));
+    const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }));
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffc870, emissiveIntensity: 0.3, roughness: 0.4 });
     // under the roof it is shaded all day: the turning parts carry a soft glow of their own colours,
     // stronger at night, so the horses and the platform read bright and cheerful
     const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.35 });
     inMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
-    inMat.customProgramCacheKey = () => 'carousel-in'; seeThrough(inMat);
+    inMat.customProgramCacheKey = () => 'carousel-in';
     const mesh = (parts, m = mat) => { const o = new THREE.Mesh(merge(parts), m); o.castShadow = true; o.receiveShadow = true; return o; };
     const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g);
     const R = 4.6, gold = 0xf2c14e, ROOF_Y = 4.0;
@@ -1402,7 +1399,7 @@ export class World {
   shop(x, y, z, rot) {
     // everything up on the shop roof glows softly in its own colours at night, so it stays easy to see
     if (!this.glowMat) {
-      this.glowMat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, emissive: 0xffffff, emissiveIntensity: 0 })));
+      this.glowMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, emissive: 0xffffff, emissiveIntensity: 0 }));
       const prev = this.glowMat.onBeforeCompile;
       this.glowMat.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
       this.glowMat.customProgramCacheKey = () => 'shop-roof-glow';
@@ -1504,7 +1501,7 @@ export class World {
     })();
     const bushGeo = merge([part(sph(1, 9, 7), 0x4a7a4a, T(0, 0.5, 0, 0, 0, 0, 1, 0.75, 1)), part(sph(0.9, 9, 6), 0xf4f7fb, T(0, 0.85, 0, 0, 0, 0, 1, 0.45, 1))]);
     const rockGeo = merge([part(new THREE.DodecahedronGeometry(1, 0), 0x80838c), part(new THREE.DodecahedronGeometry(0.85, 0), 0xf4f7fb, T(0, 0.35, 0, 0, 0, 0, 1, 0.5, 1))]);
-    const mat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true })));
+    const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
     const trees = [], bushes = [], rocks = [];
     const maxT = this.q.low ? 650 : 1000;
     let guard = 0;
@@ -1609,7 +1606,7 @@ export class World {
     const postGeo = merge([part(cyl(0.09, 0.13, 4.4, 8), 0x2d4a3e, T(0, 2.2, 0)), part(cyl(0.22, 0.28, 0.5, 8), 0x2d4a3e, T(0, 0.05, 0)), part(new THREE.TorusGeometry(0.16, 0.04, 5, 10), 0xd8322f, T(0, 3.2, 0, Math.PI / 2))]);
     const headGeo = merge([part(cyl(0.34, 0.2, 0.18, 8), 0x2d4a3e, T(0, 4.45, 0)), part(cone(0.42, 0.42, 8), 0x2d4a3e, T(0, 5.05, 0)), part(cone(0.36, 0.26, 8), 0xf4f7fb, T(0, 5.15, 0)), part(sph(0.07, 6, 4), 0xf2c14e, T(0, 5.32, 0))]);
     const bulbGeo = part(cyl(0.26, 0.2, 0.44, 8), 0xffffff, T(0, 4.75, 0));
-    const darkMat = seeThrough(lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 })));
+    const darkMat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 }));
     this.bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffc870, emissiveIntensity: 0.2, roughness: 0.4 });
       this.lampKit = { postGeo, headGeo, bulbGeo, darkMat };
     }
