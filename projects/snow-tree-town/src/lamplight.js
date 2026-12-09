@@ -84,3 +84,27 @@ export function updateLamps(lamps, focus, camera, night, rink = null, extra = []
   return picked;
 }
 export const rinkLight = (k) => rinkFade.get(k) || 0;
+
+// See-through: when a building, a tree or a lamp post stands between the camera and the player,
+// the part of it over the player on screen dissolves away (a soft dithered hole), so the player
+// never vanishes behind it. The hole is set each frame from the player's spot on screen.
+export const SEE = { uSeeP: { value: new THREE.Vector2(-1e5, -1e5) }, uSeeD: { value: 0 }, uSeeR: { value: 0 } };
+export function seeThrough(mat) {
+  if (!mat || mat.userData.seeThrough) return mat;
+  mat.userData.seeThrough = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    Object.assign(sh.uniforms, SEE);
+    sh.fragmentShader = 'uniform vec2 uSeeP; uniform float uSeeD; uniform float uSeeR;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (uSeeR > 0.0 && -vViewPosition.z < uSeeD) {
+    float sd = length(gl_FragCoord.xy - uSeeP);
+    float k = (1.0 - smoothstep(uSeeR * 0.55, uSeeR, sd)) * smoothstep(0.0, 2.0, uSeeD - (-vViewPosition.z));
+    float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (k > dn) discard;
+  }`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (key ? key() : '') + '|see';
+  return mat;
+}
