@@ -130,6 +130,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #toasts{transition:top .15s;top:calc(66px + var(--safeT));left:calc(10px + var(--safeL));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .toast{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;font-size:15px;animation:tin .25s ease-out;pointer-events:none}
 .toast img{width:30px;height:30px}
+.toast span{white-space:pre-line}
 body.touch .toast{max-width:calc(100vw - 150px);font-size:14px}
 @keyframes tin{from{transform:translateX(-20px);opacity:0}}
 #speed{bottom:calc(86px + var(--safeB));right:calc(14px + var(--safeR));padding:6px 12px;font-size:15px;display:none}

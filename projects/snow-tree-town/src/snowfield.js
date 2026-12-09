@@ -51,7 +51,7 @@ export class SnowField {
       if (!this.world.isSnow(pl.pos.x + Math.sin(pl.heading) * d, pl.pos.z + Math.cos(pl.heading) * d)) return { msg: '눈이 있는 쪽을 보고 시작해 주세요', no: true };
       this.held = { r: R0, mesh: this.ballMesh(R0) };
       this.place(pl, 0);
-      return { msg: '눈 위를 걸으면 눈덩이가 커져요. ⛄를 다시 누르면 내려놓아요' };
+      return { msg: '눈 위를 걸으면 눈덩이가 커져요.\n⛄를 다시 누르면 내려놓아요' };
     }
     const s = this.heldSpot(pl), r = this.held.r;
     const pile = this.pileAt(s.x, s.z, r);
