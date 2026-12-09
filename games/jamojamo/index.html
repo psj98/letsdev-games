@@ -33,7 +33,6 @@ header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:8px 0}
 #board{display:grid;gap:6px}
 .row{display:grid;grid-template-columns:repeat(6,var(--t));gap:5px;align-items:center;position:relative}
-.row .word{position:absolute;left:calc(100% + 6px);font-size:13px;color:var(--sub);white-space:nowrap}
 .tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);font-weight:700;background:var(--card);transition:transform .08s}
 .tile.on{border-color:#9b958a;animation:pop .1s}
 .tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
@@ -45,15 +44,20 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @keyframes hop{40%{transform:translateY(-14px)}70%{transform:translateY(2px)}}
-#preview{height:24px;margin-top:8px;font-size:15px;color:var(--sub)}
-#preview b{color:var(--ink);font-size:17px}
 
 /* 키보드 */
 #kb{width:100%;max-width:520px;margin:0 auto;padding:4px 6px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:7px}
 .kr{display:flex;gap:5px;justify-content:center}
 .k{flex:1;max-width:46px;height:50px;border-radius:9px;background:var(--key);font-size:19px;font-weight:600;display:grid;place-items:center;transition:background .2s;touch-action:manipulation}
 .kr.small .k{height:40px;font-size:16px;max-width:40px}
-.k:active{filter:brightness(.9)}
+/* 누를 때: 살짝 눌려 들어갔다가 튀어나와요 */
+.k,.btn,.ibtn,.move,.ynav button{transition:transform .12s cubic-bezier(.3,1.6,.5,1),filter .12s,background .2s}
+.k:active,.k.press{transform:translateY(2px) scale(.9);filter:brightness(.88);transition-duration:.04s}
+.btn:active,.move:active,.ynav button:active:not(:disabled){transform:scale(.95);filter:brightness(.92);transition-duration:.04s}
+.ibtn:active{transform:scale(.86);transition-duration:.04s}
+.gcal .c{transition:transform .1s}
+.gcal .c:active{transform:scale(1.35)}
+@media (prefers-reduced-motion:reduce){.k,.btn,.ibtn,.move,.ynav button,.gcal .c{transition:none}.k:active,.k.press,.btn:active,.move:active,.ibtn:active,.gcal .c:active{transform:none}}
 .k.wide{flex:1.7;max-width:76px;font-size:15px}
 .k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:#b9bbbf;color:#fff}
 .k svg{width:24px;height:24px}
@@ -81,7 +85,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .mini .mr{display:flex;gap:3px;align-items:center}
 .mini i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px;font-weight:700}
 .mini i.g{background:var(--g)}.mini i.y{background:var(--y)}.mini i.b{background:var(--b)}
-.mini .mw{font-size:12px;color:var(--sub);margin-left:6px;min-width:3em}
 
 /* 도움말 */
 .help .ex{display:flex;gap:4px;margin:8px 0 2px}
@@ -136,7 +139,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 </header>
 <main>
   <div id="board" aria-live="polite"></div>
-  <div id="preview"></div>
 </main>
 <div id="kb"></div>
 
@@ -295,7 +297,7 @@ function judge(guess, answer) { // 초록(g)·노랑(y)·회색(b)
 
 // ── 화면 ─────────────────────────────────────────────
 const $ = id => document.getElementById(id);
-const board = $('board'), kb = $('kb'), preview = $('preview');
+const board = $('board'), kb = $('kb');
 let today, answer, ansKeys, rec, cur = [], busy = false;
 
 function buildBoard() {
@@ -304,7 +306,6 @@ function buildBoard() {
     const row = document.createElement('div');
     row.className = 'row';
     for (let c = 0; c < 6; c++) { const t = document.createElement('div'); t.className = 'tile'; row.append(t); }
-    const w = document.createElement('span'); w.className = 'word'; row.append(w);
     board.append(row);
   }
 }
@@ -316,13 +317,10 @@ function paintRow(r, keys, res) {
     t.textContent = keys[c] || '';
     t.className = 'tile' + (res ? ' ' + res[c] : keys[c] ? ' on' : '');
   }
-  row.querySelector('.word').textContent = res ? compose(keys) : '';
 }
 function paintCurrent() {
-  if (rec.done) { preview.textContent = ''; return; }
+  if (rec.done) return;
   paintRow(rec.g.length, cur);
-  preview.innerHTML = cur.length ? '<b></b>' : '';
-  if (cur.length) preview.firstChild.textContent = compose(cur);
 }
 
 const KB_ROWS = [['ㅃ','ㅉ','ㄸ','ㄲ','ㅆ','ㅒ','ㅖ'], [...'ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ'], [...'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'], ['enter', ...'ㅋㅌㅊㅍㅠㅜㅡ', 'back']];
@@ -337,7 +335,7 @@ function buildKb() {
       b.className = 'k' + (k === 'enter' || k === 'back' ? ' wide' : '');
       b.dataset.k = k;
       if (k === 'enter') { b.textContent = '입력'; b.classList.add('jua'); }
-      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5h11v14H9l-6-7z"/><path d="m12.5 9.5 5 5m0-5-5 5"/></svg>'; }
+      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5H21v14H8.5L3 12z"/><path d="m12.8 9.8 4.4 4.4m0-4.4-4.4 4.4"/></svg>'; }
       else { b.textContent = k; keyEls[k] = b; }
       row.append(b);
     }
@@ -376,6 +374,12 @@ function startDay() {
 }
 
 // ── 입력 ─────────────────────────────────────────────
+function flash(k) { // 실제 키보드로 쳐도 화면 키가 눌리는 모습을 보여요
+  const b = kb.querySelector(`.k[data-k="${k}"]`);
+  if (!b) return;
+  b.classList.add('press');
+  clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('press'), 110);
+}
 function press(k) {
   if (busy || rec.done || document.querySelector('.modal.open')) return;
   if (k === 'back') { cur.pop(); paintCurrent(); return; }
@@ -397,14 +401,12 @@ function submit() {
   if (win || rec.g.length === 6) { rec.done = true; rec.win = win; rec.at = Date.now(); }
   save();
   cur = [];
-  preview.textContent = '';
   busy = true;
   const row = rows()[r];
   [...row.children].slice(0, 6).forEach((t, i) => {
-    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, i * 230);
+    setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, 0); // 여섯 칸을 한 번에 뒤집어요
   });
   setTimeout(() => {
-    row.querySelector('.word').textContent = compose([...g]);
     busy = false;
     paintKb();
     if (rec.done) {
@@ -412,7 +414,7 @@ function submit() {
       else toast('아쉬워요! 정답은 ' + answer);
       setTimeout(() => openResult(), win ? 1300 : 1700);
     }
-  }, 6 * 230 + 260);
+  }, 480);
 }
 kb.addEventListener('click', e => { const b = e.target.closest('.k'); if (b) { press(b.dataset.k); b.blur(); } });
 
@@ -423,13 +425,14 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeModals(); return; }
   if (e.target.closest?.('textarea,input')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Enter') { if (document.activeElement?.tagName === 'BUTTON' && document.querySelector('.modal.open')) return; e.preventDefault(); press('enter'); return; }
-  if (e.key === 'Backspace') { e.preventDefault(); press('back'); return; }
+  if (e.key === 'Enter') { if (document.activeElement?.tagName === 'BUTTON' && document.querySelector('.modal.open')) return; e.preventDefault(); flash('enter'); press('enter'); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); flash('back'); press('back'); return; }
   let j = CODE[e.code];
   if (!j && /^[ㄱ-ㅣ]$/.test(e.key)) j = e.key;
   if (!j) return;
   e.preventDefault();
   if (e.shiftKey && SHIFT[j]) j = SHIFT[j];
+  flash(j);
   press(j);
 });
 
@@ -554,7 +557,7 @@ function showDay(k) {
   const ak = split(r.w);
   const mini = r.g.map(g => {
     const keys = [...g], res = judge(keys, ak);
-    return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}<span class="mw">${compose(keys)}</span></div>`;
+    return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}</div>`;
   }).join('');
   d.innerHTML = head + `<div class="w jua">${r.w}</div><p>${r.win ? r.g.length + '번 만에 맞혔어요' : '못 맞혔어요'}</p><div class="mini">${mini}</div>`;
 }
@@ -622,6 +625,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 
 // ── 시작 ─────────────────────────────────────────────
 buildKb();
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS 사파리에서 :active 눌림 효과가 보이게
 startDay();
 if (!store.help) { store.help = 1; save(); openModal('help'); }
 else if (rec.done) setTimeout(openResult, 400);
