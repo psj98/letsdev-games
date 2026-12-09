@@ -278,7 +278,8 @@ export function pickForTree(inv, sel, seed = 1) {
   for (const [c, d] of Object.entries(CATS)) {
     const ids = Object.keys(MATERIALS).filter(k => MATERIALS[k].cat === c && (inv[k] || 0) > 0 && (!sel || sel.has(k)));
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    let left = d.need;
+    // 10 are needed; with more of the chosen materials in the bag, the tree takes more of them, up to 15
+    let left = Math.min(15, Math.max(d.need, ids.reduce((a, k) => a + inv[k], 0)));
     for (const k of ids) { if (left <= 0) break; used[k] = 1; left--; }
     const w = Object.fromEntries(ids.map(k => [k, 0.15 + r()]));
     while (left > 0) {
