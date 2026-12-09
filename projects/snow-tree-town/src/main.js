@@ -1093,7 +1093,12 @@ loadPct(2);
 game.init((m, pct) => { $('#load').textContent = m; loadPct(pct); }).then(() => {
   $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
   const go = goBtn; go.classList.remove('slow'); go.style.removeProperty('--p'); go.disabled = false; go.textContent = '게임 시작';
-  go.onclick = () => { initAudio(); game.startMusic(); $('#start').remove(); game.canvas.focus(); game.startCoach(); };
+  // pressed: the button sinks with a chime, then the start screen fades away into the village
+  go.onclick = () => {
+    if (go.classList.contains('pressed')) return;
+    go.classList.add('pressed'); initAudio(); sfx.enter(); game.startMusic();
+    setTimeout(() => { const st = $('#start'); st.classList.add('out'); setTimeout(() => { st.remove(); game.canvas.focus(); game.startCoach(); }, 350); }, 160);
+  };
   game.loop();
 }).catch((e) => { console.error(e); $('#load').textContent = '시작하지 못했어요: ' + e.message; });
 }
