@@ -130,14 +130,16 @@ export class Items {
     for (const m of this.coins) if (!m.on && now - m.t > RESPAWN_COIN) m.on = true;
     // pickup
     if (collector) {
-      const r2 = radius * radius, cy = collector.y;
+      // a vehicle collects along its whole length (several points), a person from one point
+      const r2 = radius * radius, cy = collector.y, pts = collector.pts || [collector];
+      const near = (m) => pts.some(p => (m.x - p.x) ** 2 + (m.z - p.z) ** 2 < r2);
       this.mats.forEach((m, i) => {
-        if (!m.on) return; const dx = m.x - collector.x, dz = m.z - collector.z;
-        if (dx * dx + dz * dz < r2 && Math.abs(m.y + 1.2 - cy - 0.8) < 3) { m.on = false; m.t = now; this.burst(m.x, m.y + 1.2, m.z, 30); onMat?.(m, i); }
+        if (!m.on) return;
+        if (near(m) && Math.abs(m.y + 1.2 - cy - 0.8) < 3) { m.on = false; m.t = now; this.burst(m.x, m.y + 1.2, m.z, 30); onMat?.(m, i); }
       });
       this.coins.forEach((m, i) => {
-        if (!m.on) return; const dx = m.x - collector.x, dz = m.z - collector.z;
-        if (dx * dx + dz * dz < r2 && Math.abs(m.y + 1 - cy - 0.8) < 3) { m.on = false; m.t = now; this.burst(m.x, m.y + 1, m.z, 14); onCoin?.(m, i); }
+        if (!m.on) return;
+        if (near(m) && Math.abs(m.y + 1 - cy - 0.8) < 3) { m.on = false; m.t = now; this.burst(m.x, m.y + 1, m.z, 14); onCoin?.(m, i); }
       });
     }
     // photo mode: bubbles standing between the camera and the character step aside

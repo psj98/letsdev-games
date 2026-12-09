@@ -24,6 +24,7 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
+const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
@@ -62,6 +63,9 @@ class Game {
     this.camYaw = 0; this.camDist = 24; this.camPitch = 0.8; this.lastDrag = 0; this.mapRot = 0;
     this.resize(); addEventListener('resize', () => this.resize());
     this.input = new Input(this.canvas);
+    this.input.onSecond = () => { this._act2 = true; };
+    // mid-conversation, tapping the villager's speech bubble asks for the next line
+    document.addEventListener('pointerdown', (e) => { if (this._talkTap && e.target.closest?.('#npcBubble')) { e.preventDefault(); this.input.actionPressed = true; } });
     // the world changed shape in v2: keep coins, materials, tree and clothes but not positions
     const v2 = store(SAVE), saved = v2 || {}, v1 = v2 ? null : store('stt-save-v1');
     const base = v2 || v1 || {};
@@ -149,7 +153,7 @@ class Game {
         btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set(panel.hidden); });
         btn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) set(panel.hidden); }); // keyboard
       } else btn.addEventListener('click', (e) => { e.stopPropagation(); set(panel.hidden); });
-      const inGame = (t) => t === this.canvas || t.closest?.('#pad,#joy,#prompt');
+      const inGame = (t) => t === this.canvas || t.closest?.('#pad,#joy,#prompt,#prompt2,#npcBubble');
       addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target) && !(keepWhilePlaying && inGame(e.target))) set(false); });
       return set;
     };
@@ -546,10 +550,10 @@ class Game {
   enterPhoto() {
     const pl = this.player;
     if (this.photo || this.ui.open) return;
-    if (pl.vehicle) { this.ui.toast('탈것에서 내린 뒤에 찍을 수 있어요'); sfx.no(); return; }
     this.villagers.hush();
     // start in front of the character, so it looks straight into the lens
-    this.photo = { yaw: pl.heading, pitch: 0.15, dist: 4.2, look: false };
+    if (pl.vehicle) pl.vehicle.speed = 0; // parked for the photo
+    this.photo = { yaw: pl.vehicle ? pl.vehicle.riderHeading : pl.heading, pitch: pl.vehicle ? 0.25 : 0.15, dist: pl.vehicle ? (pl.mesh.visible ? 5.5 : 7.5) : 4.2, look: false };
     document.body.classList.add('photo'); $('#photoUI').hidden = false;
     $('#pLook').setAttribute('aria-pressed', 'false'); $('#pLook').textContent = '👀 다 같이 보기';
     this.input.enabled = false; this.input.move.x = this.input.move.y = 0;
@@ -587,11 +591,12 @@ class Game {
     u.phone.visible = !this.player.vehicle;
     u.armR.rotation.x = -2.15; u.armR.rotation.z = 0.32;
     u.head.rotation.z = 0.1 + Math.sin(t * 1.4) * 0.02;
-    gazeAt(this.player.mesh, this.player.heading, this.camera.position);
+    if (!this.player.vehicle) gazeAt(this.player.mesh, this.player.heading, this.camera.position);
   }
   photoCamera(dt) {
-    const P = this.photo, pl = this.player, W = this.world, p = pl.bench ? pl.mesh.position : pl.pos;
-    const ty = p.y + (pl.bench ? 0.9 : 1.15);
+    const P = this.photo, pl = this.player, W = this.world, v = pl.vehicle;
+    const p = v ? (pl.mesh.visible ? pl.mesh.getWorldPosition(this._wp || (this._wp = new THREE.Vector3())) : v.center) : pl.bench ? pl.mesh.position : pl.pos;
+    const ty = p.y + (v ? (pl.mesh.visible ? 0.8 : 1.0) : pl.bench ? 0.9 : 1.15);
     const cp = new THREE.Vector3(p.x + Math.sin(P.yaw) * Math.cos(P.pitch) * P.dist, ty + 0.2 + Math.sin(P.pitch) * P.dist, p.z + Math.cos(P.yaw) * Math.cos(P.pitch) * P.dist);
     const minY = W.heightAt(cp.x, cp.z) + 0.5; if (cp.y < minY) cp.y = minY;
     if (!P.init) { this.camera.position.copy(cp); P.init = true; } else this.camera.position.lerp(cp, Math.min(1, dt * 10));
@@ -612,6 +617,40 @@ class Game {
     const f = $('#pFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     sfx.pick();
     setTimeout(() => this.ui.showSelfie(c), 260);
+  }
+
+  // points along a vehicle's body (both reindeer and the sled for the sleigh), for pickups and bumps
+  vehicleBody(v) {
+    const c = v.center, pts = [];
+    if (v.sled) { pts.push({ x: v.pos.x, z: v.pos.z }, { x: (v.pos.x + c.x) / 2, z: (v.pos.z + c.z) / 2 }, { x: c.x, z: c.z }); }
+    else { const h = v.heading, fx = Math.sin(h), fz = Math.cos(h), k = Math.max(0, v.def.L / 2 - v.def.W / 2); for (const s of [-1, 0, 1]) pts.push({ x: c.x + fx * k * s, z: c.z + fz * k * s }); }
+    return { x: c.x, y: c.y, z: c.z, pts };
+  }
+  smashSnowman(sm) {
+    const W = this.world, y = sm.y ?? W.heightAt(sm.x, sm.z);
+    const pile = this.snow.piles.find(p => p.sm === sm);
+    if (pile) { this.snow.piles.splice(this.snow.piles.indexOf(pile), 1); this.snow.remove(pile); this.save(); }
+    else { this.scene.remove(sm.holder); if (sm.col) W.removeCollider(sm.col); const i = W.snowmen.indexOf(sm); if (i >= 0) W.snowmen.splice(i, 1); }
+    sfx.burst();
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; this.puff(sm.x + Math.cos(a) * 0.9, y + 0.6 + (i % 3) * 0.5, sm.z + Math.sin(a) * 0.9, 1.6); }
+    this.puff(sm.x, y + 1.4, sm.z, 2.6);
+  }
+
+  // a tappable bubble floating over a point in the world (x, y or ground, z, height above it)
+  placeBubble(el, html, label, at, tap, icon = true) {
+    if (!el) return;
+    if (!html) { if (el._h) { el.style.display = 'none'; el._h = ''; } return; }
+    el.style.display = 'block';
+    if (el._h !== html) { el.innerHTML = el._h = html; el.classList.toggle('ico', icon); el.setAttribute('aria-label', label); el.title = label; }
+    if (el._tap !== tap) { el.classList.toggle('tap', tap); el._tap = tap; }
+    if (this.photo) return;
+    const [ax, ay, az, ah] = at, q = this._pq || (this._pq = new THREE.Vector3());
+    q.set(ax, (ay ?? this.world.heightAt(ax, az)) + ah, az).project(this.camera);
+    if (q.z < 1) {
+      const w = innerWidth, hh = innerHeight, half = (el.offsetWidth || 160) / 2 + 8;
+      const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((el.offsetHeight || 40) + 70, (1 - q.y) / 2 * hh));
+      el.classList.add('float'); el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
+    } else { el.classList.remove('float'); el.style.left = el.style.top = ''; }
   }
 
   // ---------- update ----------
@@ -635,7 +674,7 @@ class Game {
     if (this.photo) { pl.heading += angDiff(this.photo.yaw, pl.heading) * Math.min(1, dt * 4); pl.waveT = 0; }
     pl.mesh.userData.wave = Math.max(0, pl.waveT);
 
-    let focus, prompt = '', btn = '탑승', act = null, ico = '', at = null;
+    let focus, prompt = '', btn = '탑승', act = null, ico = '', at = null, act2 = null, ico2 = '', at2 = null, talking = false;
     if (pl.vehicle) {
       const v = pl.vehicle;
       v.update(dt, inp, t);
@@ -654,7 +693,6 @@ class Game {
       animateCharacter(pl.mesh, t, 0, 'sit');
       focus = pl.pos;
       if (ev.action || ev.jump || Math.hypot(inp.x, inp.y) > 0.3) this.standUp();
-      prompt = '움직이면 일어나요';
       btn = '일어서기'; act = true;
     } else {
       $('#speed').style.display = 'none';
@@ -753,33 +791,40 @@ class Game {
       if (gift) { act = () => this.openGift(gift); label = '선물 상자 열기'; btn = '열기'; ico = '🎁'; at = [gift.x, null, gift.z, 1.6]; }
       else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; ico = '🚗'; at = [v.center.x, v.mesh?.position.y, v.center.z, 2.6]; }
       else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; ico = '💬'; at = [npc.x, npc.mesh?.position.y, npc.z, 2.7]; }
-      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = '🫳'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
+      else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = ANIMAL_ICO[h.a.kind] || '🐾'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
       else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; ico = '🪑'; at = [bench.x, bench.y, bench.z, 1.7]; }
       else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; ico = '👋'; at = [snow.x, snow.y, snow.z, (snow.h || 2.6) + 0.4]; }
       else if (nearTree) {
         if (canBuild(this.state.inv)) { act = () => this.ui.openBuild(); label = this.plazaTree ? '트리 다시 만들기' : '여기에 트리 만들기'; btn = '열기'; ico = '🎄'; }
         else label = '재료를 더 모아야 해요';
       }
+      // a villager out walking an animal: the animal can be stroked too, from its own bubble
+      if (npc && !gift && !v) { const h = this.nearestAnimal(); if (h) { act2 = () => this.pat(h); ico2 = ANIMAL_ICO[h.a.kind] || '🐾'; at2 = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; } }
+      // mid-conversation the speech bubble itself is what you tap for the next line
+      talking = !!(npc && this.villagers.active === npc && act);
       if (label) prompt = label;
       if (ev.action && act) act();
+      if (this._act2 && act2) act2();
     }
     // one button: 점프 on foot, 하차 in a vehicle (interactions happen by tapping the prompt)
     const bj = $('#btnJump'), jl = pl.vehicle ? '하차' : '점프'; if (bj._t !== jl) { bj.textContent = bj._t = jl; bj.classList.toggle('exit', !!pl.vehicle); }
     // the prompt floats as a speech bubble over what it's about (over the player's head otherwise)
     // (a thing to do shows just its picture; a hint with nothing to tap shows its words)
-    const pr = $('#prompt'), html = prompt ? (ico ? `<i class="pi">${ico}</i>` : prompt) : '';
-    if (html) { pr.style.display = 'block'; if (pr._h !== html) { pr.innerHTML = pr._h = html; pr.classList.toggle('ico', !!ico); pr.setAttribute('aria-label', prompt); pr.title = prompt; } } else pr.style.display = 'none';
-    if (html && !this.photo) {
-      const o = pl.vehicle ? pl.vehicle.center : pl.pos;
-      const [ax, ay, az, ah] = at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5];
-      const q = this._pq || (this._pq = new THREE.Vector3()); q.set(ax, (ay ?? W.heightAt(ax, az)) + ah, az).project(this.camera);
-      if (q.z < 1) {
-        const w = innerWidth, hh = innerHeight, half = (pr.offsetWidth || 160) / 2 + 8;
-        const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((pr.offsetHeight || 40) + 70, (1 - q.y) / 2 * hh));
-        pr.classList.add('float'); pr.style.left = x.toFixed(1) + 'px'; pr.style.top = y.toFixed(1) + 'px';
-      } else { pr.classList.remove('float'); pr.style.left = pr.style.top = ''; }
-    }
-    { const tap = !!(prompt && act); if (pr._tap !== tap) { pr.classList.toggle('tap', tap); pr._tap = tap; } }
+    this._act2 = false; this._talkTap = talking;
+    $('#npcBubble')?.classList.toggle('tap', talking);
+    this.placeBubble($('#prompt2'), act2 && !this.photo ? `<i class="pi">${ico2}</i>` : '', '쓰다듬기', at2, true);
+    if (talking) prompt = '';
+    { const o = pl.vehicle ? pl.vehicle.center : pl.pos;
+      this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
+    // the animal's bubble steps aside if it lands on the villager's bubble or speech
+    { const b2 = $('#prompt2'); if (b2._h && b2.classList.contains('float')) for (const o of [$('#prompt'), $('#npcBubble')]) {
+        if (!o || (o.id === 'prompt' ? !o._h : !o.classList.contains('on'))) continue;
+        const r = o.getBoundingClientRect(), q = b2.getBoundingClientRect(); if (!r.width || q.right < r.left - 4 || q.left > r.right + 4 || q.bottom < r.top - 4 || q.top > r.bottom + 4) continue;
+        const cx = q.left + q.width / 2, right = cx >= r.left + r.width / 2;
+        let x = right ? r.right + q.width / 2 + 8 : r.left - q.width / 2 - 8;
+        if (x + q.width / 2 > innerWidth - 4 || x - q.width / 2 < 4) x = right ? r.left - q.width / 2 - 8 : r.right + q.width / 2 + 8;
+        b2.style.left = x.toFixed(1) + 'px';
+      } }
 
     for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
     // tyre / runner tracks on snow
@@ -805,8 +850,10 @@ class Game {
 
     // items
     this.items.clearSeg = this.photo ? { ax: this.camera.position.x, az: this.camera.position.z, bx: pl.pos.x, bz: pl.pos.z } : null;
-    const col = pl.vehicle ? pl.vehicle.center : pl.pos;
-    const rad = pl.vehicle ? pl.vehicle.def.r + 1.3 : 1.9;
+    const col = pl.vehicle ? this.vehicleBody(pl.vehicle) : pl.pos;
+    const rad = pl.vehicle ? pl.vehicle.def.W / 2 + 1.2 : 1.9;
+    // driving into a snowman knocks it to pieces
+    if (pl.vehicle && Math.abs(pl.vehicle.speed) > 1.5) for (const sm of [...W.snowmen]) if (col.pts.some(p => Math.hypot(p.x - sm.x, p.z - sm.z) < pl.vehicle.def.W / 2 + 1.8)) this.smashSnowman(sm);
     this.items.update(dt, t, col, rad, (m) => {
       this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
       this.ui.updateHud(); this.ui.invPop(m.id);

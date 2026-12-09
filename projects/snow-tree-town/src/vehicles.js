@@ -352,7 +352,8 @@ export class Vehicle {
     dx /= dl; dz /= dl;
     const ROPE = 2.5; // hitch → sled centre
     let sx = hx - dx * ROPE, sz = hz - dz * ROPE;
-    if (dl < ROPE && !snap) { sx = this.sledPos.x; sz = this.sledPos.z; } // slack rope: the sled coasts
+    // slack rope: the sled coasts; backing up, the shafts push it back so the deer never walk into it
+    if (dl < ROPE && !snap && this.speed > -0.2 && dl > ROPE * 0.85) { sx = this.sledPos.x; sz = this.sledPos.z; }
     const res = this.world.resolve(sx, sz, 1.0); sx = res.x; sz = res.z;
     this.sledPos.x = sx; this.sledPos.z = sz;
     const h = Math.atan2(hx - sx, hz - sz);

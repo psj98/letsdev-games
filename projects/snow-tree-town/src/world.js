@@ -1029,8 +1029,8 @@ export class World {
     const body = new THREE.Mesh(merge(own), this.armMat); body.castShadow = true; body.receiveShadow = true;
     const holder = new THREE.Group(); holder.position.set(x, y, z); holder.rotation.y = rot; holder.add(body, pivot); this.scene.add(holder);
     pivot.rotation.z = -0.5;
-    this.snowmen.push({ x, z, y, rot, face: rot, holder, pivot, wave: 0, design, h: 2.6 * S });
-    this.addCircle(x, z, 0.85 * S + (two ? 0.1 : 0));
+    const col = this.addCircle(x, z, 0.85 * S + (two ? 0.1 : 0));
+    this.snowmen.push({ x, z, y, rot, face: rot, holder, pivot, wave: 0, design, h: 2.6 * S, col });
   }
 
   plaza() {

@@ -78,6 +78,10 @@ export class Input {
     const pr = document.getElementById('prompt');
     if (pr) pr.addEventListener('pointerdown', (e) => { if (!pr.classList.contains('tap')) return; e.preventDefault(); e.stopPropagation(); pr.classList.add('press'); this.actionPressed = true; });
     if (pr) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) pr.addEventListener(ev, () => pr.classList.remove('press'));
+    // the second bubble (stroking a villager's animal) and the speech bubble mid-conversation
+    const p2 = document.getElementById('prompt2');
+    if (p2) { p2.addEventListener('pointerdown', (e) => { if (!p2.classList.contains('tap')) return; e.preventDefault(); e.stopPropagation(); p2.classList.add('press'); this.onSecond?.(); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) p2.addEventListener(ev, () => p2.classList.remove('press')); }
   }
 
   // A finger tapping a button while another finger is on the joystick: some phones never send a
