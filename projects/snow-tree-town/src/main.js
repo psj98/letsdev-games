@@ -202,7 +202,7 @@ class Game {
     // map's picture is never shown stretched to the big size
     $('#mapClose').onclick = (e) => { e.stopPropagation(); $('#map').classList.remove('big'); };
     this.buildMapLegend();
-    new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
     $('#bSnow').addEventListener('click', () => this.snowAction());
     this.setupPhoto();
@@ -997,14 +997,16 @@ class Game {
 
     // minimap turns with the way you are heading
     const head = v ? v.riderHeading : pl.heading;
-    this.mapRot += angDiff(head - Math.PI, this.mapRot) * Math.min(1, dt * 4);
+    this.mapRot += angDiff(head - Math.PI, this.mapRot) * Math.min(1, dt * 3.2);
     const rt = performance.now() / 1000;
     this._mapArgs = [focus, head];
-    // redrawn only when something on it changed: the player moved or turned (at most ~12 times a
+    // redrawn only when something on it changed: the player moved or turned (see below for how often
     // second), or now and then for coins and bubbles coming back
     const L = this._mLast || (this._mLast = { x: 1e9, z: 0, r: 0 });
     const moved = Math.hypot(focus.x - L.x, focus.z - L.z) > 0.25 || Math.abs(angDiff(this.mapRot, L.r)) > 0.02;
-    if (!this._mt || (moved && rt - this._mt > 0.08) || rt - this._mt > 0.7) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
+    // turning: every frame, so the map swings round smoothly; just moving: about 30 times a second
+    const turning = Math.abs(angDiff(this.mapRot, L.r)) > 0.003;
+    if (!this._mt || turning || (moved && rt - this._mt > 0.033) || rt - this._mt > 0.7) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
   }
 
   // ---------- music ----------

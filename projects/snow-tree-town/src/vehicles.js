@@ -354,6 +354,15 @@ export class Vehicle {
     let sx = hx - dx * ROPE, sz = hz - dz * ROPE;
     // slack rope: the sled coasts; backing up, the shafts push it back so the deer never walk into it
     if (dl < ROPE && !snap && this.speed > -0.2 && dl > ROPE * 0.85) { sx = this.sledPos.x; sz = this.sledPos.z; }
+    // the deer may swing only so far round off the sled's line (no folding back onto it, however
+    // sharply they turn), and never come closer to it than this
+    if (!snap) {
+      const L = Math.max(ROPE * 0.85, Math.hypot(hx - sx, hz - sz)), LIM = 0.95;
+      let rel = Math.atan2(hx - sx, hz - sz) - this.heading; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      if (Math.abs(rel) > LIM) { const a2 = this.heading + Math.sign(rel) * LIM; sx = hx - Math.sin(a2) * L; sz = hz - Math.cos(a2) * L; }
+      const ex = sx - this.pos.x, ez = sz - this.pos.z, ed = Math.hypot(ex, ez) || 1, MIN = 3.2;
+      if (ed < MIN) { sx = this.pos.x + ex / ed * MIN; sz = this.pos.z + ez / ed * MIN; }
+    }
     const res = this.world.resolve(sx, sz, 1.0); sx = res.x; sz = res.z;
     this.sledPos.x = sx; this.sledPos.z = sz;
     const h = Math.atan2(hx - sx, hz - sz);
