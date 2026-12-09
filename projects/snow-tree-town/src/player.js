@@ -71,6 +71,12 @@ const TOPS = {
 };
 const BOTTOMS = { navy: 0x3a4a6a, jeans: 0x4f7fb5, red: 0xc8302d, check: 0x2f6f4a, white: 0xeef2f7, candy: 0xf7f7f7 };
 const SHOES = { boots: 0x4a3326, black: 0x22262c, redboots: 0xd8322f, fluffy: 0xf4efe6, elf: 0x2f8f5a, gold: 0xf2c14e };
+// hair colours the player can pick on the hair tab (null: each style's own colour)
+export const HAIR_COLORS = [
+  { id: 'red', name: '빨강', c: 0xe0402f }, { id: 'brown', name: '갈색', c: 0x6b4226 }, { id: 'blonde', name: '금발', c: 0xf0cd6a },
+  { id: 'black', name: '검정', c: 0x2b2522 }, { id: 'orange', name: '주황', c: 0xe0782f }, { id: 'pink', name: '분홍', c: 0xf29ab8 },
+  { id: 'sky', name: '하늘', c: 0x7fbfe8 }, { id: 'silver', name: '은발', c: 0xd5d9e0 },
+];
 const HAIRC = { red: 0xe0402f, brown: 0x6b4226, blonde: 0xf0cd6a, beanie: 0x6b4226, santa: 0xb87a3a, antler: 0x3a2a22, crown: 0x8a4b2a };
 
 const GLOVES = {
@@ -105,7 +111,7 @@ export function migrateOwned(owned = {}) {
 // Chunky toy-like character, ~1.6 m tall
 export function buildCharacter(look = DEFAULT_LOOK) {
   look = migrateLook({ ...DEFAULT_LOOK, ...look });
-  const top = TOPS[look.top] || TOPS.green, pants = BOTTOMS[look.bottom] ?? BOTTOMS.navy, shoe = SHOES[look.shoes] ?? SHOES.boots, hairC = HAIRC[look.hair] ?? HAIRC.red;
+  const top = TOPS[look.top] || TOPS.green, pants = BOTTOMS[look.bottom] ?? BOTTOMS.navy, shoe = SHOES[look.shoes] ?? SHOES.boots, hairC = HAIR_COLORS.find(c => c.id === look.hairColor)?.c ?? HAIRC[look.hair] ?? HAIRC.red;
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   // torso
