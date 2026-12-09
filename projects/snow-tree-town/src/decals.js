@@ -10,6 +10,12 @@ export const footTex = () => tex(64, 128, (g, w, h) => {
   g.fillStyle = 'rgba(40,60,95,0.55)';
   for (let i = 0; i < 4; i++) g.fillRect(w * 0.28, h * (0.14 + i * 0.1), w * 0.44, h * 0.035);
 });
+// a paw: a round pad and four toes
+export const pawTex = () => tex(64, 64, (g, w, h) => {
+  g.fillStyle = 'rgba(70,95,130,0.75)';
+  g.beginPath(); g.ellipse(w / 2, h * 0.66, w * 0.22, h * 0.19, 0, 0, Math.PI * 2); g.fill();
+  for (const [x, y] of [[0.24, 0.36], [0.41, 0.22], [0.59, 0.22], [0.76, 0.36]]) { g.beginPath(); g.ellipse(w * x, h * y, w * 0.09, h * 0.11, 0, 0, Math.PI * 2); g.fill(); }
+});
 export const tyreTex = () => tex(32, 64, (g, w, h) => {
   g.fillStyle = 'rgba(70,90,120,0.6)'; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(40,55,85,0.6)';
