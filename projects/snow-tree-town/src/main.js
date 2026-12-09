@@ -41,7 +41,14 @@ function mapMark(g, kind, x, y, r) {
     const s = r * 0.66; g.lineWidth = Math.max(1.2, r * 0.72 * 0.22); g.fillStyle = '#12a594'; g.beginPath(); g.roundRect ? g.roundRect(x - s, y - s, s * 2, s * 2, r * 0.3) : g.rect(x - s, y - s, s * 2, s * 2); g.fill(); g.stroke(); return;
   }
   if (kind === 'tree') {
-    g.fillStyle = '#1f5e45'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r * 1.1, a = i / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke(); return;
+    // a little Christmas tree: two green tiers on a brown trunk, a gold star on top, outlined in white
+    const u = r * 1.55, tree = () => { g.beginPath(); g.moveTo(x, y - u); g.lineTo(x + u * 0.55, y - u * 0.15); g.lineTo(x + u * 0.3, y - u * 0.15); g.lineTo(x + u * 0.75, y + u * 0.6); g.lineTo(x - u * 0.75, y + u * 0.6); g.lineTo(x - u * 0.3, y - u * 0.15); g.lineTo(x - u * 0.55, y - u * 0.15); g.closePath(); };
+    g.lineJoin = 'round'; g.lineWidth = Math.max(2, r * 0.35);
+    g.fillStyle = '#7a4a2a'; g.fillRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38); g.strokeRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38); g.fillRect(x - u * 0.13, y + u * 0.5, u * 0.26, u * 0.38);
+    tree(); g.stroke(); g.fillStyle = '#1f7a4d'; tree(); g.fill();
+    g.fillStyle = '#f2c230'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? u * 0.13 : u * 0.3, a = i / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * q, y - u + Math.sin(a) * q); } g.closePath(); g.lineWidth = Math.max(1.2, r * 0.18); g.stroke(); g.fill();
+    g.fillStyle = '#d8322f'; for (const [dx, dy] of [[-0.25, 0.3], [0.3, 0.15], [0.05, -0.3]]) { g.beginPath(); g.arc(x + u * dx, y + u * dy, u * 0.08, 0, 7); g.fill(); }
+    g.lineJoin = 'miter'; return;
   }
   g.fillStyle = kind === 'mat' ? '#29b6f6' : kind === 'coin' ? '#f2c230' : '#f28a1e';
   // materials and coins are many: smaller dots, so the landmarks, gifts and vehicles stand out
