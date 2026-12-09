@@ -819,6 +819,7 @@ class Game {
       if (npc && !gift && !v) { const h = this.nearestAnimal(); if (h) { act2 = () => this.pat(h); ico2 = ANIMAL_ICO[h.a.kind] || '🐾'; at2 = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; } }
       // mid-conversation the speech bubble itself is what you tap for the next line
       talking = !!(npc && this.villagers.active === npc && act);
+      if (talking) act2 = null; // no petting bubble while the conversation is open
       if (label) prompt = label;
       if (ev.action && act) act();
       if (this._act2 && act2) act2();
