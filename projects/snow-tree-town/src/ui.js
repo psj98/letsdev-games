@@ -98,7 +98,11 @@ export class Studio {
     ch.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.scene.add(ch);
     if (petOnly) view = 'full';
-    const bb = new THREE.Box3().setFromObject(ch), H = bb.max.y - bb.min.y;
+    const bb = new THREE.Box3().setFromObject(ch);
+    // a tall hat or crown would stretch the box and push the face out of frame: every view but the hair one
+    // is framed on the character up to the top of an ordinary head of hair, hat or no hat
+    if (!petOnly && view !== 'hair' && view !== 'full' && ch.userData.head) { const hy = ch.userData.head.getWorldPosition(new THREE.Vector3()).y; bb.max.y = Math.min(bb.max.y, hy + 0.86); }
+    const H = bb.max.y - bb.min.y;
     const focus = { full: [0.5, 1.0], face: [0.79, 0.3], hair: [0.84, 0.42], top: [0.6, 0.45], bottom: [0.3, 0.45], shoes: [0.07, 0.3], scarf: [0.66, 0.34], gloves: [0.4, 0.55] }[view] || [0.5, 1];
     const fy = bb.min.y + H * focus[0];
     // an animal on its own is longer than it is tall: frame its whole length, centred, with room round it
