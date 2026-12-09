@@ -142,6 +142,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #prompt .pi,#prompt2 .pi{font-style:normal}
 #prompt.ico,#prompt2.ico{padding:6px 11px;font-size:26px;line-height:1.15;border-radius:22px}
 #prompt.tap::after,#prompt2.tap::after{content:none}
+#prompt2.side::before,#prompt2.sideL::before{bottom:auto;top:50%;margin:-7px 0 0;border:7px solid transparent}
+#prompt2.side::before{left:-8px;border-left:0;border-right-color:var(--pine)}
+#prompt2.sideL::before{left:auto;right:-8px;border-right:0;border-left-color:var(--pine)}
 #prompt kbd{font:inherit;background:var(--pine);color:#fff;padding:1px 8px;border-radius:7px;margin-right:6px}
 #toasts{transition:top .15s;top:calc(66px + var(--safeT));left:calc(10px + var(--safeL));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .toast{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;font-size:15px;animation:tin .25s ease-out;pointer-events:none}

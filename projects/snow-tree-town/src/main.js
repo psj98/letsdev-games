@@ -828,14 +828,21 @@ class Game {
     if (talking) prompt = '';
     { const o = pl.vehicle ? pl.vehicle.center : pl.pos;
       this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
-    // the animal's bubble steps aside if it lands on the villager's bubble or speech
-    { const b2 = $('#prompt2'); if (b2._h && b2.classList.contains('float')) for (const o of [$('#prompt'), $('#npcBubble')]) {
-        if (!o || (o.id === 'prompt' ? !o._h : !o.classList.contains('on'))) continue;
-        const r = o.getBoundingClientRect(), q = b2.getBoundingClientRect(); if (!r.width || q.right < r.left - 4 || q.left > r.right + 4 || q.bottom < r.top - 4 || q.top > r.bottom + 4) continue;
-        const cx = q.left + q.width / 2, right = cx >= r.left + r.width / 2;
-        let x = right ? r.right + q.width / 2 + 8 : r.left - q.width / 2 - 8;
-        if (x + q.width / 2 > innerWidth - 4 || x - q.width / 2 < 4) x = right ? r.left - q.width / 2 - 8 : r.right + q.width / 2 + 8;
-        b2.style.left = x.toFixed(1) + 'px';
+    // the animal's bubble moves to the animal's side if it lands on the villager's bubble or speech
+    { const b2 = $('#prompt2'); b2.classList.remove('side', 'sideL');
+      if (b2._h && b2.classList.contains('float') && at2) {
+        const hit = [$('#prompt'), $('#npcBubble')].some(o => {
+          if (!o || (o.id === 'prompt' ? !o._h : !o.classList.contains('on'))) return false;
+          const r = o.getBoundingClientRect(), q = b2.getBoundingClientRect();
+          return r.width && !(q.right < r.left - 4 || q.left > r.right + 4 || q.bottom < r.top - 4 || q.top > r.bottom + 4);
+        });
+        if (hit) {
+          const q = this._pq.set(at2[0], (at2[1] ?? W.heightAt(at2[0], at2[2])) + 0.45, at2[2]).project(this.camera);
+          const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, w = b2.offsetWidth, h = b2.offsetHeight;
+          const right = ax + 14 + w < innerWidth - 4;
+          b2.classList.add(right ? 'side' : 'sideL');
+          b2.style.left = (right ? ax + 14 + w / 2 : ax - 14 - w / 2).toFixed(1) + 'px'; b2.style.top = (ay + h / 2).toFixed(1) + 'px';
+        }
       } }
 
     for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
