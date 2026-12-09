@@ -23,10 +23,12 @@ export class Items {
     const CAT_BOOST = { branch: 1.3 * 1.3, deco: 1.1 * 0.8 };
     const ids = Object.keys(MATERIALS).filter(k => MATERIALS[k].weight > 0);
     const wt = (k) => MATERIALS[k].weight * (CAT_BOOST[MATERIALS[k].cat] || 1);
-    const wsum = ids.reduce((s, k) => s + wt(k), 0);
-    const base = ids.reduce((s, k) => s + MATERIALS[k].weight, 0);
-    const pick = () => { let x = r() * wsum; for (const k of ids) { x -= wt(k); if (x <= 0) return k; } return ids[0]; };
-    const nMat = Math.round(totalCells * MAT_RATIO * wsum / base), nCoin = Math.round(totalCells * COIN_RATIO);
+    // a fixed number of each group on the map; within a group the kinds go by their weights
+    const CAT_COUNT = { branch: 60, deco: 60 };
+    const pick = (cat) => { const ks = ids.filter(k => MATERIALS[k].cat === cat), sum = ks.reduce((a, k) => a + wt(k), 0); let x = r() * sum; for (const k of ks) { x -= wt(k); if (x <= 0) return k; } return ks[0]; };
+    const catList = Object.entries(CAT_COUNT).flatMap(([c, n]) => Array(n).fill(c));
+    for (let i = catList.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [catList[i], catList[k]] = [catList[k], catList[i]]; }
+    const nMat = catList.length, nCoin = Math.round(totalCells * COIN_RATIO);
     this.stats = { totalCells, nMat, nCoin };
 
     // 75% of the materials and of the coins lie within 60% of the radius from the middle,
@@ -49,7 +51,7 @@ export class Items {
     const nIn = (n) => Math.round(n * 0.75);
     for (let i = 0; i < nMat; i++) {
       const s = findSpot(i < nIn(nMat)); if (!s) continue;
-      this.mats.push({ ...s, id: pick(), on: true, t: 0, ph: r() * 6.28 });
+      this.mats.push({ ...s, id: pick(catList[i]), on: true, t: 0, ph: r() * 6.28 });
     }
     for (let i = 0; i < nCoin; i++) {
       const s = findSpot(i < nIn(nCoin)); if (!s) continue;
