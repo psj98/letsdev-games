@@ -26,29 +26,25 @@ export const MATERIALS = {
   candy:  { name: '지팡이 사탕',  cat: 'deco',   weight: 2.0 },
   lights: { name: '전구 줄',      cat: 'deco',   weight: 1.2 },
   star:   { name: '별',           cat: 'deco',   weight: 0.35 },
-  teddy:  { name: '곰인형',       cat: 'deco',   weight: 1.6 },
   sock:   { name: '크리스마스 양말', cat: 'deco', weight: 2.0 },
-  penguin:{ name: '펭귄 인형',    cat: 'deco',   weight: 1.3 },
-  snowdoll:{ name: '눈사람 인형', cat: 'deco',   weight: 1.5 },
-  santa:  { name: '산타 인형',    cat: 'deco',   weight: 1.0 },
   globe:  { name: '스노우볼',     cat: 'deco',   weight: 0.8 },
   mitten: { name: '털장갑 한 쌍', cat: 'deco',   weight: 1.5 },
   cocoa:  { name: '핫초코 머그',  cat: 'deco',   weight: 1.4 },
   lantern:{ name: '작은 랜턴',    cat: 'deco',   weight: 1.0 },
-  polarbear:{ name: '북극곰 인형', cat: 'deco',  weight: 1.2 },
   gold:   { name: '금빛 볼',      cat: 'deco',   weight: 0 },
   flake:  { name: '눈꽃 장식',    cat: 'deco',   weight: 0 },
   gift:   { name: '선물 상자',    cat: 'deco',   weight: 0 },
   // hidden: only found inside gift boxes hidden around the map
-  heart:  { name: '하트 오너먼트', cat: 'deco',  weight: 0, hidden: true },
-  icicle: { name: '고드름 크리스털', cat: 'deco', weight: 0, hidden: true },
   ginger: { name: '진저브레드 쿠키', cat: 'deco', weight: 0, hidden: true },
-  angel:  { name: '천사 인형',     cat: 'deco',  weight: 0, hidden: true },
-  nutcracker: { name: '호두까기 인형', cat: 'deco', weight: 0, hidden: true },
+  // dolls last
+  teddy:  { name: '곰인형',       cat: 'deco',   weight: 1.6 },
+  snowdoll:{ name: '눈사람 인형', cat: 'deco',   weight: 1.5 },
+  santa:  { name: '산타 인형',    cat: 'deco',   weight: 1.0 },
+  polarbear:{ name: '북극곰 인형', cat: 'deco',  weight: 1.2 },
   rudolph:{ name: '루돌프 인형',   cat: 'deco',  weight: 0, hidden: true },
 };
 // gift boxes only give these: none of them is sold in the shop or found lying around
-export const HIDDEN_DECOS = ['heart', 'icicle', 'ginger', 'angel', 'nutcracker', 'rudolph'];
+export const HIDDEN_DECOS = ['ginger', 'rudolph'];
 
 export const CATS = {
   branch: { name: '가지', need: 10, hint: '솔가지·호랑가시·자작나무·철사…' },
@@ -182,26 +178,18 @@ export function itemGeometry(id) {
       P.push(part(new THREE.TorusGeometry(0.08, 0.03, 6, 12), 0xf2c14e, T(-0.07, 0.22, 0, 0, 0, 0.6)));
       P.push(part(new THREE.TorusGeometry(0.08, 0.03, 6, 12), 0xf2c14e, T(0.07, 0.22, 0, 0, 0, -0.6)));
       break;
-    case 'heart':
-      P.push(part(sph(0.2, 12, 10), 0xe8355a, T(-0.13, 0.08, 0)), part(sph(0.2, 12, 10), 0xe8355a, T(0.13, 0.08, 0)));
-      P.push(part(cone(0.27, 0.42, 4), 0xe8355a, T(0, -0.2, 0, Math.PI, Math.PI / 4, 0, 1.05, 1, 0.55)));
-      P.push(part(sph(0.06, 6, 4), 0xffffff, T(-0.17, 0.17, 0.15)));
-      P.push(part(new THREE.TorusGeometry(0.05, 0.015, 5, 10), 0xf2c14e, T(0, 0.3, 0)));
-      break;
-    case 'icicle':
-      P.push(part(cone(0.13, 0.8, 6), 0xbfe9ff, T(0, -0.1, 0, Math.PI, 0, 0)));
-      P.push(part(cone(0.07, 0.4, 6), 0xe6f7ff, T(0.13, 0.05, 0, Math.PI, 0, 0)), part(cone(0.07, 0.36, 6), 0xe6f7ff, T(-0.13, 0.07, 0, Math.PI, 0, 0)));
-      P.push(part(sph(0.1, 8, 6), 0x9fdcff, T(0, 0.32, 0)));
-      break;
     case 'ginger': {
       const c = 0xb8733a, ic = 0xffffff;
-      P.push(part(sph(0.15, 10, 8), c, T(0, 0.27, 0, 0, 0, 0, 1, 1, 0.5)));
-      P.push(part(box(0.26, 0.3, 0.1), c, T(0, 0.0, 0)));
-      P.push(part(box(0.32, 0.09, 0.09), c, T(0, 0.08, 0)));
-      P.push(part(box(0.09, 0.26, 0.09), c, T(-0.08, -0.24, 0, 0, 0, 0.2)), part(box(0.09, 0.26, 0.09), c, T(0.08, -0.24, 0, 0, 0, -0.2)));
-      P.push(part(sph(0.025, 5, 4), 0x222222, T(-0.05, 0.3, 0.07)), part(sph(0.025, 5, 4), 0x222222, T(0.05, 0.3, 0.07)));
-      P.push(part(sph(0.03, 5, 4), 0xd8322f, T(0, 0.05, 0.06)), part(sph(0.03, 5, 4), 0x2f8f5a, T(0, -0.05, 0.06)));
-      P.push(part(box(0.32, 0.02, 0.02), ic, T(0, 0.12, 0.05)));
+      P.push(part(sph(0.15, 14, 10), c, T(0, 0.27, 0, 0, 0, 0, 1, 1, 0.45)));
+      P.push(part(sph(0.15, 14, 10), c, T(0, 0.0, 0, 0, 0, 0, 0.95, 1.05, 0.42)));
+      for (const s of [-1, 1]) {
+        P.push(part(cyl(0.05, 0.05, 0.16, 10), c, T(s * 0.17, 0.08, 0, 0, 0, Math.PI / 2 + s * 0.3, 1, 1, 0.75)), part(sph(0.05, 10, 8), c, T(s * 0.25, 0.04, 0, 0, 0, 0, 1, 1, 0.75)));
+        P.push(part(cyl(0.055, 0.055, 0.18, 10), c, T(s * 0.08, -0.2, 0, 0, 0, s * 0.2, 1, 1, 0.75)), part(sph(0.055, 10, 8), c, T(s * 0.1, -0.29, 0, 0, 0, 0, 1, 1, 0.75)));
+      }
+      P.push(part(sph(0.025, 6, 4), 0x222222, T(-0.05, 0.3, 0.065)), part(sph(0.025, 6, 4), 0x222222, T(0.05, 0.3, 0.065)));
+      P.push(part(new THREE.TorusGeometry(0.05, 0.012, 5, 10, Math.PI), ic, T(0, 0.24, 0.06, 0, 0, Math.PI)));
+      P.push(part(sph(0.03, 8, 6), 0xd8322f, T(0, 0.06, 0.06)), part(sph(0.03, 8, 6), 0x2f8f5a, T(0, -0.05, 0.06)));
+      for (const s of [-1, 1]) P.push(part(new THREE.TorusGeometry(0.035, 0.01, 4, 8, Math.PI), ic, T(s * 0.22, 0.06, 0.035, 0, 0, Math.PI / 2 * s)));
       break;
     }
     case 'teddy': {
@@ -214,20 +202,18 @@ export function itemGeometry(id) {
       P.push(part(box(0.2, 0.06, 0.06), 0xd8322f, T(0, 0.06, 0.12)), part(sph(0.13, 10, 8), m, T(0, -0.12, 0.12, 0, 0, 0, 1, 1, 0.4)));
       break;
     }
-    case 'sock':
-      P.push(part(box(0.24, 0.42, 0.12), 0xd8322f, T(0, 0.05, 0)));
-      P.push(part(box(0.36, 0.18, 0.12), 0xd8322f, T(0.06, -0.2, 0)));
-      P.push(part(box(0.28, 0.12, 0.14), 0xffffff, T(0, 0.28, 0)));
-      P.push(part(box(0.12, 0.18, 0.13), 0xffffff, T(0.19, -0.2, 0)), part(box(0.25, 0.04, 0.125), 0x2f8f5a, T(0, 0.02, 0)));
+    case 'sock': {
+      const c = 0xd8322f;
+      P.push(part(cyl(0.12, 0.12, 0.34, 14), c, T(0, 0.06, 0)));
+      P.push(part(sph(0.12, 14, 10), c, T(0, -0.11, 0)));
+      P.push(part(cyl(0.11, 0.11, 0.22, 14), c, T(0.1, -0.17, 0, 0, 0, Math.PI / 2 - 0.15)));
+      P.push(part(sph(0.115, 14, 10), c, T(0.21, -0.19, 0, 0, 0, 0, 1, 0.95, 1)));
+      P.push(part(sph(0.1, 12, 8), 0xffffff, T(0.235, -0.19, 0, 0, 0, 0, 0.75, 0.95, 1.05)));
+      P.push(part(cyl(0.145, 0.145, 0.13, 16), 0xffffff, T(0, 0.27, 0)));
+      P.push(part(new THREE.TorusGeometry(0.145, 0.04, 8, 18), 0xffffff, T(0, 0.335, 0, Math.PI / 2, 0, 0)));
+      P.push(part(new THREE.TorusGeometry(0.122, 0.018, 6, 18), 0x2f8f5a, T(0, 0.04, 0, Math.PI / 2, 0, 0)));
       break;
-    case 'penguin':
-      P.push(part(sph(0.22, 12, 10), 0x22262e, T(0, -0.05, 0, 0, 0, 0, 1, 1.3, 1)));
-      P.push(part(sph(0.17, 12, 10), 0xffffff, T(0, -0.08, 0.08, 0, 0, 0, 1, 1.2, 0.8)));
-      P.push(part(cone(0.05, 0.1, 6), 0xf2a33a, T(0, 0.12, 0.2, Math.PI / 2, 0, 0)));
-      P.push(part(sph(0.025, 5, 4), 0xffffff, T(-0.07, 0.18, 0.17)), part(sph(0.025, 5, 4), 0xffffff, T(0.07, 0.18, 0.17)));
-      P.push(part(box(0.32, 0.06, 0.24), 0xd8322f, T(0, 0.05, 0)), part(cone(0.14, 0.2, 10), 0xd8322f, T(0, 0.36, 0)), part(sph(0.04, 6, 4), 0xffffff, T(0, 0.47, 0)));
-      for (const s of [-1, 1]) P.push(part(box(0.06, 0.03, 0.12), 0xf2a33a, T(s * 0.08, -0.33, 0.06)));
-      break;
+    }
     case 'snowdoll':
       P.push(part(sph(0.2, 12, 10), 0xffffff, T(0, -0.15, 0)), part(sph(0.15, 12, 10), 0xffffff, T(0, 0.15, 0)));
       P.push(part(cyl(0.1, 0.1, 0.14, 10), 0x22262e, T(0, 0.35, 0)), part(cyl(0.16, 0.16, 0.02, 10), 0x22262e, T(0, 0.28, 0)));
@@ -245,18 +231,6 @@ export function itemGeometry(id) {
       P.push(part(cyl(0.2, 0.24, 0.12, 14), 0x8a5a33, T(0, -0.26, 0)));
       P.push(part(sph(0.26, 14, 12), 0xcfeaff, T(0, 0.02, 0)));
       P.push(part(cone(0.1, 0.22, 7), 0x2f7d4a, T(0, 0.0, 0)), part(sph(0.15, 10, 6), 0xffffff, T(0, -0.15, 0, 0, 0, 0, 1, 0.35, 1)));
-      break;
-    case 'angel':
-      P.push(part(cone(0.18, 0.42, 10), 0xfdf8ec, T(0, -0.12, 0)));
-      P.push(part(sph(0.11, 10, 8), 0xf1c7a0, T(0, 0.15, 0)), part(new THREE.TorusGeometry(0.09, 0.02, 6, 14), 0xf2c14e, T(0, 0.32, 0, Math.PI / 2, 0, 0)));
-      for (const s of [-1, 1]) P.push(part(sph(0.15, 8, 6), 0xffffff, T(s * 0.14, 0.02, -0.06, 0, 0, 0, 0.6, 1, 0.25)));
-      P.push(part(sph(0.12, 8, 6), 0xf0cd6a, T(0, 0.19, -0.03, 0, 0, 0, 1, 0.9, 1)));
-      break;
-    case 'nutcracker':
-      P.push(part(box(0.2, 0.24, 0.16), 0xd8322f, T(0, -0.02, 0)), part(box(0.21, 0.04, 0.17), 0xf2c14e, T(0, -0.1, 0)));
-      for (const s of [-1, 1]) P.push(part(box(0.08, 0.24, 0.09), 0x1f2f5a, T(s * 0.05, -0.27, 0)), part(box(0.05, 0.2, 0.06), 0xd8322f, T(s * 0.13, 0.0, 0)));
-      P.push(part(box(0.16, 0.16, 0.15), 0xf1c7a0, T(0, 0.18, 0)), part(box(0.14, 0.05, 0.03), 0xffffff, T(0, 0.12, 0.08)));
-      P.push(part(cyl(0.09, 0.09, 0.18, 10), 0x22262e, T(0, 0.35, 0)), part(box(0.19, 0.03, 0.03), 0xf2c14e, T(0, 0.3, 0.09)));
       break;
     case 'rudolph':
       P.push(part(sph(0.2, 12, 10), 0x8a5a33, T(0, -0.1, 0, 0, 0, 0, 1, 1.05, 1)));

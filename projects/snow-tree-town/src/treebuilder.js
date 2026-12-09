@@ -19,7 +19,7 @@ export const DEFAULT_STYLE = 'classic';
 
 const ROD_COLS = [0xff6fa8, 0x6fe0c0, 0xffd84a, 0x7aa8ff, 0xc08aff];
 const BULB_COLS = [0xff4848, 0xffd84a, 0x4ad0ff, 0x7dff6a, 0xff7ae0, 0xffffff];
-const DECO_SCALE = { ball: 0.55, gold: 0.55, bell: 0.6, cone: 0.55, ribbon: 0.62, candy: 0.62, flake: 0.6, star: 0.6, gift: 1.1, heart: 0.55, icicle: 0.6, ginger: 0.62, teddy: 0.68, sock: 0.6, penguin: 0.62, snowdoll: 0.62, santa: 0.65, globe: 0.6, angel: 0.62, nutcracker: 0.62, rudolph: 0.62, mitten: 0.6, cocoa: 0.55, lantern: 0.62, polarbear: 0.66 };
+const DECO_SCALE = { ball: 0.55, gold: 0.55, bell: 0.6, cone: 0.55, ribbon: 0.62, candy: 0.62, flake: 0.6, star: 0.6, gift: 1.1, ginger: 0.62, teddy: 0.68, sock: 0.6, snowdoll: 0.62, santa: 0.65, globe: 0.6, rudolph: 0.62, mitten: 0.6, cocoa: 0.55, lantern: 0.62, polarbear: 0.66 };
 
 const geoCache = {};
 const decoGeo = (id) => (geoCache[id] ||= itemGeometry(id));
