@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { part, merge, T, box, cyl, sph, cone } from './geo.js';
-import { MATERIALS, COLORS, itemGeometry } from './data.js';
+import { MATERIALS, COLORS, itemGeometry, lanternGlass } from './data.js';
 import { mulberry32 } from './noise.js';
 
 export const STYLES = [
@@ -19,7 +19,7 @@ export const DEFAULT_STYLE = 'classic';
 
 const ROD_COLS = [0xff6fa8, 0x6fe0c0, 0xffd84a, 0x7aa8ff, 0xc08aff];
 const BULB_COLS = [0xff4848, 0xffd84a, 0x4ad0ff, 0x7dff6a, 0xff7ae0, 0xffffff];
-const DECO_SCALE = { ball: 0.55, gold: 0.55, bell: 0.6, cone: 0.55, ribbon: 0.62, candy: 0.62, flake: 0.6, star: 0.6, gift: 1.1, heart: 0.55, icicle: 0.6, ginger: 0.62, teddy: 0.68, sock: 0.6, penguin: 0.62, snowdoll: 0.62, santa: 0.65, globe: 0.6, angel: 0.62, nutcracker: 0.62, rudolph: 0.62 };
+const DECO_SCALE = { ball: 0.55, gold: 0.55, bell: 0.6, cone: 0.55, ribbon: 0.62, candy: 0.62, flake: 0.6, star: 0.6, gift: 1.1, heart: 0.55, icicle: 0.6, ginger: 0.62, teddy: 0.68, sock: 0.6, penguin: 0.62, snowdoll: 0.62, santa: 0.65, globe: 0.6, angel: 0.62, nutcracker: 0.62, rudolph: 0.62, mitten: 0.6, cocoa: 0.55, lantern: 0.62, polarbear: 0.66 };
 
 const geoCache = {};
 const decoGeo = (id) => (geoCache[id] ||= itemGeometry(id));
@@ -97,9 +97,47 @@ function branchParts(type, L, idx, r, leaf = 1) {
     const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new THREE.Vector3(t * L, Math.sin(t * 14) * 0.07, Math.cos(t * 14) * 0.07)); }
     P.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.02, 4), COLORS.wire));
     for (let i = 1; i <= 3; i++) P.push(part(sph(0.04, 6, 4), BULB_COLS[(i + idx) % 5], T(L * i / 3.5, 0.06, 0)));
+  } else if (type === 'holly') {
+    P.push(part(cyl(0.02, 0.035, L, 5), 0x5a3a22, T(L / 2, 0, 0, 0, 0, Math.PI / 2)));
+    const n = Math.max(3, Math.round(L / 0.13));
+    for (let i = 0; i < n; i++) {
+      const x = 0.12 + (i / n) * (L - 0.12), a = i * 2.2 + idx;
+      P.push(part(sph(0.11, 6, 3), (i + idx) % 3 ? 0x1f6b38 : 0x2a8048, T(x, Math.cos(a) * 0.07, Math.sin(a) * 0.07, a, 0.35, 0, 1.5, 0.22, 0.7)));
+    }
+    for (const f of [0.45, 0.85]) for (let k = 0; k < 3; k++) P.push(part(sph(0.042, 6, 4), 0xd61f2a, T(L * f + (k - 1) * 0.045, 0.08 + (k % 2) * 0.035, (k - 1) * 0.03)));
+  } else if (type === 'snowfir') {
+    P.push(part(cyl(0.025, 0.04, L, 5), COLORS.twig, T(L / 2, 0, 0, 0, 0, Math.PI / 2)));
+    needles(P, L, idx, Math.max(2, Math.round(L / 0.16 * (0.55 + 0.5 * lush))), 1.05 + 0.12 * lush, 0.08, 3 + Math.round(lush * 1.9));
+    const n = Math.max(2, Math.round(L / 0.3));
+    for (let i = 0; i < n; i++) P.push(part(sph(0.09, 6, 4), 0xffffff, T(0.15 + (i + 0.4) / n * (L - 0.2), 0.12, (i % 2 - 0.5) * 0.06, 0, 0, 0, 1.8, 0.5, 1.4)));
+  } else if (type === 'mistletoe') {
+    P.push(part(cyl(0.018, 0.03, L, 5), 0x7a8a3a, T(L / 2, 0, 0, 0, 0, Math.PI / 2)));
+    const n = Math.max(3, Math.round(L / 0.15));
+    for (let i = 0; i < n; i++) {
+      const x = 0.12 + (i / n) * (L - 0.12), a = i * 2.5 + idx;
+      P.push(part(sph(0.09, 6, 3), i % 2 ? 0x8fbf5a : 0x7aab4a, T(x, Math.cos(a) * 0.06, Math.sin(a) * 0.06, a, 0, -0.7, 1.4, 0.22, 0.45)));
+    }
+    for (let k = 0; k < 4; k++) P.push(part(sph(0.035, 6, 4), 0xf6f6ee, T(L * (0.5 + k * 0.12), 0.06 + (k % 2) * 0.03, (k % 2 - 0.5) * 0.06)));
+    P.push(part(new THREE.TorusGeometry(0.06, 0.022, 5, 10), 0xd8322f, T(L * 0.3 - 0.06, 0, 0, Math.PI / 2, 0, 0.4, 1, 1, 0.7)));
+    P.push(part(new THREE.TorusGeometry(0.06, 0.022, 5, 10), 0xd8322f, T(L * 0.3 + 0.06, 0, 0, Math.PI / 2, 0, -0.4, 1, 1, 0.7)));
+  } else if (type === 'birch') {
+    P.push(part(cyl(0.025, 0.045, L, 7), 0xefebe0, T(L / 2, 0, 0, 0, 0, Math.PI / 2)));
+    const n = Math.max(3, Math.round(L / 0.11));
+    for (let i = 0; i < n; i++) { const a = i * 2.3 + idx; P.push(part(box(0.022 + ((i * 7 + idx) % 3) * 0.012, 0.04, 0.02), 0x26262a, T(0.06 + (i + 0.3) / n * (L - 0.1), Math.cos(a) * 0.035, Math.sin(a) * 0.035, a, 0, 0))); }
+    for (let i = 0; i < 2; i++) {
+      const x = L * (0.4 + i * 0.28), sl = L * 0.3, a = (i ? 1 : -1) * 0.7;
+      P.push(part(cyl(0.01, 0.018, sl, 4), 0x6e4a2a, T(x + Math.cos(a) * sl / 2, 0.04, Math.sin(a) * sl / 2, 0, -a, Math.PI / 2 - 0.25)));
+    }
+  } else if (type === 'goldbranch') {
+    P.push(part(cyl(0.022, 0.04, L, 6), 0xe0ac2e, T(L / 2, 0, 0, 0, 0, Math.PI / 2)));
+    for (let i = 0; i < 2; i++) {
+      const x = L * (0.35 + i * 0.3), sl = L * 0.32, a = (i ? 1 : -1) * 0.7;
+      P.push(part(cyl(0.012, 0.022, sl, 4), 0xf2c94a, T(x + Math.cos(a) * sl / 2, 0.04, Math.sin(a) * sl / 2, 0, -a, Math.PI / 2 - 0.25)));
+    }
+    for (let i = 1; i <= 3; i++) P.push(part(sph(0.035, 6, 4), 0xfff3b0, T(L * i / 3.4, 0.05, ((i + idx) % 2 - 0.5) * 0.05)));
   }
   // the player's rods and wires get greenery tucked along them too once the slider goes past sparse
-  if ((type === 'rod' || type === 'wire') && lush > 0) needles(P, L * 0.85, idx, Math.round(L / 0.24 * lush * 0.7), 0.65 + 0.1 * lush, L * 0.15, 3 + Math.round(lush));
+  if ((type === 'rod' || type === 'wire' || type === 'birch' || type === 'goldbranch') && lush > 0) needles(P, L * 0.85, idx, Math.round(L / 0.24 * lush * 0.7), 0.65 + 0.1 * lush, L * 0.15, 3 + Math.round(lush));
   return P;
 }
 
@@ -263,8 +301,11 @@ export function buildTree(inv, styleId, seed = 1, leaf = 1, color = 'green') {
     const drop = hang ? 0.35 : 0.14;
     if (hang) solid.push(part(cyl(0.008, 0.008, drop, 3), 0xdddddd, T(p.x, p.y - drop / 2, p.z)));
     const g = decoGeo(id).clone();
-    g.applyMatrix4(T(p.x, p.y - drop - 0.12 * s, p.z, 0, r() * 6.28, 0, s));
+    const yaw = r() * 6.28;
+    g.applyMatrix4(T(p.x, p.y - drop - 0.12 * s, p.z, 0, yaw, 0, s));
     solid.push(g);
+    // a lantern's glass is lit, like the light strands, so it glows after dark
+    if (id === 'lantern') { const gl = lanternGlass(0xffc65a).clone(); gl.applyMatrix4(T(p.x, p.y - drop - 0.12 * s, p.z, 0, yaw, 0, s * 1.02)); bulbs.push(gl); }
   });
   // gifts around base
   gifts.slice(0, 14).forEach((id, k) => {
