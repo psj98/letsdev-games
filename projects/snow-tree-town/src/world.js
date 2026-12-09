@@ -306,6 +306,22 @@ export class World {
       }
       this.forestHill = top;
     }
+    // the snowy lots between the town's roads: smooth out the lumps (blend toward a blurred copy),
+    // away from the roads themselves, the skating lakes, the snowfield and the forest hill
+    {
+      const blur = (src) => { const t = new Float32Array(src.length), o = new Float32Array(src.length), R = 5;
+        for (let j = 0; j <= N; j++) { let acc = 0, n = 0; for (let i = -R; i <= N + R; i++) { if (i + R <= N && i + R >= 0) { acc += src[j * W + i + R]; n++; } if (i - R - 1 >= 0 && i - R - 1 <= N) { acc -= src[j * W + i - R - 1]; n--; } if (i >= 0 && i <= N) t[j * W + i] = acc / n; } }
+        for (let i = 0; i <= N; i++) { let acc = 0, n = 0; for (let j = -R; j <= N + R; j++) { if (j + R <= N && j + R >= 0) { acc += t[(j + R) * W + i]; n++; } if (j - R - 1 >= 0 && j - R - 1 <= N) { acc -= t[(j - R - 1) * W + i]; n--; } if (j >= 0 && j <= N) o[j * W + i] = acc / n; } }
+        return o; };
+      const S1 = blur(blur(H)), FH = this.forestHill;
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+        const x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, idx = j * W + i, r = Math.hypot(x, z);
+        if (r > 140 || inField(x, z, 10) || (FH && Math.hypot(x - FH.x, z - FH.z) < 26) || SKATES.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 16)) continue;
+        const w = smoothstep(ROAD_W / 2 + 3, ROAD_W / 2 + 9, bestD[idx]) * (1 - smoothstep(118, 140, r)) * 0.9;
+        if (w > 0) H[idx] = lerp(H[idx], S1[idx], w);
+      }
+      this.hDirty = true;
+    }
     // a gentle ramp from where each road ends down to its skating lake's gate, so the ice sits
     // a little below the road with no bump in between
     for (const k of SKATES) for (const g of k.gates) {
@@ -403,6 +419,7 @@ export class World {
       const patch = fbm(nz3, x * 0.045, z * 0.045, 3);
       let snowAmt = clamp(0.8 + patch * 1.3, 0, 1);
       if (this.inVillage(x, z)) snowAmt = Math.max(snowAmt, 0.9);
+      snowAmt = Math.max(snowAmt, 1 - smoothstep(125, 150, Math.hypot(x, z))); // the whole town round the roads is under snow: no grass showing
       if (inField(x, z, 8)) snowAmt = 1; // the snowfield is deep, clean snow all over
       c.copy(patch > 0.1 ? grass : dirt).lerp(grass, 0.5);
       if (h < 0.9) { c.copy(h < 0 ? wet : sand); snowAmt = h < 0 ? 0 : snowAmt * 0.45; }
@@ -602,7 +619,7 @@ export class World {
         if (w > 0 && H[idx] > floor) { H[idx] = lerp(H[idx], floor, w); changed = true; }
       }
     }
-    if (!changed || !this.terrainGeo) return;
+    if (!(changed || this.hDirty) || !this.terrainGeo) return;
     const pos = this.terrainGeo.attributes.position;
     for (let k = 0; k < pos.count; k++) { const i = Math.round((pos.getX(k) + SIZE / 2) / RES), j = Math.round((pos.getZ(k) + SIZE / 2) / RES); pos.setY(k, H[j * W + i]); }
     pos.needsUpdate = true; this.terrainGeo.computeVertexNormals(); this.terrainGeo.computeBoundingSphere();
