@@ -6,7 +6,7 @@ import { Villagers, Skaters, setSkaterNight } from './npcs.js';
 import { PlayerPet, WildAnimals, Hearts } from './pets.js';
 import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
 import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
-import { Decals, footTex, tyreTex, rollTex } from './decals.js';
+import { Decals, footTex, tyreTex, rollTex, pawTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
 import { Gifts } from './gifts.js';
@@ -134,7 +134,8 @@ class Game {
       this.skaters = { groups, update: (dt, t, pp, w) => groups.forEach(g => g.update(dt, t, pp, w)), waveAt: (x, z, r) => groups.reduce((n, g) => n + g.waveAt(x, z, r), 0), pushOut: (x, z, r) => { for (const g of groups) [x, z] = g.pushOut(x, z, r); return [x, z]; } };
       for (const v of this.vehicles) v.others = this.vehicles;
       this.pet = new PlayerPet(this.scene, W); this.pet.setKind(this.state.look.pet, this.player);
-      this.feet = new Decals(this.scene, footTex(), this.q.low ? 260 : 420, 20);
+      this.feet = new Decals(this.scene, footTex(), this.q.low ? 420 : 760, 20);
+      this.paws = new Decals(this.scene, pawTex(), this.q.low ? 300 : 520, 20);
       this.tyres = new Decals(this.scene, tyreTex(), this.q.low ? 700 : 1400, 20);
       this.rolls = new Decals(this.scene, rollTex(), this.q.low ? 300 : 600, 30);
       this.stepAcc = 0; this.stepSide = 1; this.trackLast = new Map();
@@ -913,7 +914,24 @@ class Game {
         l.x = p.x; l.z = p.z;
       });
     }
-    this.feet.update(t); this.tyres.update(t); this.rolls.update(t);
+    // everyone else walking on snow leaves prints too: villagers boots, the pets and animals paws
+    // (only near the player, where they can be seen)
+    { const tracks = this._tracks || (this._tracks = new WeakMap()), px = pl.pos.x, pz = pl.pos.z;
+      const step = (o, paw, x, z, big) => {
+        if (Math.abs(x - px) > 45 || Math.abs(z - pz) > 45) return;
+        let l = tracks.get(o); if (!l) { tracks.set(o, { x, z, s: 1 }); return; }
+        const dx = x - l.x, dz = z - l.z, d = Math.hypot(dx, dz), stride = paw ? 0.32 * big : 0.55;
+        if (d < stride) return; if (d > 3) { l.x = x; l.z = z; return; }
+        const h = Math.atan2(dx, dz), side = l.s = -l.s, off = (paw ? 0.09 * big : 0.13) * side;
+        const fx = x + Math.cos(h) * off, fz = z - Math.sin(h) * off;
+        if (W.isSnow(fx, fz)) paw ? this.paws.add(W, fx, fz, h + Math.PI, 0.13 * big, 0.13 * big, t) : this.feet.add(W, fx, fz, h + Math.PI, 0.28, 0.44, t);
+        l.x = x; l.z = z;
+      };
+      if (this.pet.mesh?.visible) step(this.pet, true, this.pet.x, this.pet.z, 1);
+      for (const n of this.villagers.list) { if (n.mesh?.visible !== false) step(n, false, n.x, n.z); if (n.pet) step(n.pet, true, n.pet.x, n.pet.z, 1); }
+      for (const a of this.wild.list) step(a, true, a.x, a.z, a.kind === 'turtle' ? 0.8 : 1.2);
+    }
+    this.feet.update(t); this.paws.update(t); this.tyres.update(t); this.rolls.update(t);
     // snowmen wave back after a short beat
     for (const s of W.snowmen) if (s.delay > 0) { s.delay -= dt; if (s.delay <= 0) { s.delay = 0; s.wave = 2.6; } }
 

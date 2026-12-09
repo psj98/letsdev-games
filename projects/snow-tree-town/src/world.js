@@ -836,8 +836,9 @@ export class World {
         this.buildCarousel(x, y, z);
         this.rinks = (this.rinks || []).concat({ x, z, r: 8, y });
       }
-      const nb = rink ? 4 : 3;
-      for (let i = 0; i < nb; i++) { const b = i / nb * Math.PI * 2 + 0.4, br = rink ? 9.8 : 5.5; this.bench(x + Math.cos(b) * br, z + Math.sin(b) * br, Math.atan2(-Math.cos(b), -Math.sin(b))); }
+      // benches scattered loosely round a plain park (none round the merry-go-round), never evenly spaced
+      const nb = rink ? 0 : 3;
+      for (let i = 0; i < nb; i++) { const b = i / nb * Math.PI * 2 + 0.4 + (r2(i + 20) - 0.5) * 1.1, br = 5.1 + r2(i + 30) * 1.0; this.bench(x + Math.cos(b) * br, z + Math.sin(b) * br, Math.atan2(-Math.cos(b), -Math.sin(b))); }
       for (let i = 0; i < 5; i++) { const b = r2(i) * Math.PI * 2, br = R - 1 + r2(i + 9) * 1.5; this.parkSpots.push([x + Math.cos(b) * br, z + Math.sin(b) * br]); }
       return;
     }
@@ -1035,6 +1036,11 @@ export class World {
   buildCarousel(x, y, z) {
     const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }));
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffc870, emissiveIntensity: 0.3, roughness: 0.4 });
+    // under the roof it is shaded all day: the turning parts carry a soft glow of their own colours,
+    // stronger at night, so the horses and the platform read bright and cheerful
+    const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.35 });
+    inMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;'); };
+    inMat.customProgramCacheKey = () => 'carousel-in';
     const mesh = (parts, m = mat) => { const o = new THREE.Mesh(merge(parts), m); o.castShadow = true; o.receiveShadow = true; return o; };
     const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g);
     const R = 4.6, gold = 0xf2c14e, ROOF_Y = 4.0;
@@ -1055,7 +1061,8 @@ export class World {
     // gold poles, one per horse
     const N = 8, HR = 3.25, horses = [];
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; P.push(part(cyl(0.05, 0.05, ROOF_Y - 0.55, 6), gold, T(Math.sin(a) * HR, 0.55 + (ROOF_Y - 0.55) / 2, Math.cos(a) * HR))); }
-    rot.add(mesh(P));
+    rot.add(mesh([...P.slice(0, 6), P[7], ...P.slice(P.length - N)], inMat)); // platform, column, ceiling, poles
+    rot.add(mesh([P[6], ...P.slice(8, P.length - N)])); // roof, outside
     const bulbs = [];
     for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; bulbs.push(part(sph(0.08, 6, 4), 0xffffff, T(Math.sin(a) * (R + 0.45), ROOF_Y + 0.02, Math.cos(a) * (R + 0.45)))); }
     for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; for (const k of [0.3, 0.6]) bulbs.push(part(sph(0.07, 6, 4), 0xffffff, T(Math.sin(a) * (R + 0.5) * (1 - k), ROOF_Y + 0.3 + k * 1.9 * 0.95, Math.cos(a) * (R + 0.5) * (1 - k)))); }
@@ -1073,13 +1080,13 @@ export class World {
         part(box(0.1, 0.5, 0.12), coat, T(0.13, -0.3, 0.42, -0.9, 0, 0)), part(box(0.1, 0.5, 0.12), coat, T(-0.13, -0.3, 0.42, -0.9, 0, 0)),
         part(box(0.1, 0.55, 0.12), coat, T(0.13, -0.42, -0.36, 0.25, 0, 0)), part(box(0.1, 0.55, 0.12), coat, T(-0.13, -0.42, -0.36, 0.25, 0, 0)),
         part(box(0.46, 0.08, 0.42), saddle, T(0, 0.25, -0.02)), part(box(0.48, 0.03, 0.44), gold, T(0, 0.21, -0.02)),
-      ]);
+      ], inMat);
       h.geometry.translate(0, 0, -0.32); // the pole goes through the withers, in front of the saddle
       h.position.set(Math.sin(a) * HR, 1.4, Math.cos(a) * HR); h.rotation.y = a + Math.PI / 2; rot.add(h);
       horses.push({ mesh: h, a, i });
     }
     this.addCircle(x, z, R + 0.45);
-    this.carousel = { x, y, z, g, rot, horses, bulbMat, R, HR, spin: 0 };
+    this.carousel = { x, y, z, g, rot, horses, bulbMat, inMat, R, HR, spin: 0 };
   }
   // the horse's saddle in the world, and the way it is facing
   carouselSeat(h) {
@@ -1092,6 +1099,7 @@ export class World {
     c.spin += dt * 0.45; c.rot.rotation.y = c.spin;
     for (const h of c.horses) h.mesh.position.y = 1.4 + Math.sin(t * 2.2 + h.i * Math.PI / 2) * 0.22;
     c.bulbMat.emissiveIntensity = 0.3 + night * (2.6 + Math.sin(t * 3) * 0.4);
+    c.inMat.emissiveIntensity = 0.32 + night * 0.45;
   }
 
   bench(x, z, rot) {

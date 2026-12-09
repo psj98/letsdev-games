@@ -180,7 +180,11 @@ export class PlayerPet {
     // trail just behind and beside the player; sniff around while the player stands still
     const side = pl.heading + Math.PI * 0.78;
     let tx = px + Math.sin(side) * 1.25, tz = pz + Math.cos(side) * 1.25;
-    const idle = pl.speed < 0.3;
+    // the player riding the merry-go-round: trot round outside it the same way, just behind
+    const C = pl.bench?.carousel && W.carousel;
+    const pspeed = C ? 2.8 : pl.speed;
+    if (C) { const a = Math.atan2(px - C.x, pz - C.z) - 0.28, r = C.R + 1.25; tx = C.x + Math.sin(a) * r; tz = C.z + Math.cos(a) * r; }
+    const idle = !C && pl.speed < 0.3;
     if (idle && !look) { this.sniff -= dt; if (this.sniff <= 0) { const a = Math.random() * Math.PI * 2, r = 0.9 + Math.random() * 1.1; this.sx = px + Math.sin(a) * r; this.sz = pz + Math.cos(a) * r; this.sniff = 1.6 + Math.random() * 2.4; } tx = this.sx; tz = this.sz; }
     if (look) { tx = this.x; tz = this.z; }
     const far = Math.hypot(px - this.x, pz - this.z);
@@ -207,7 +211,7 @@ export class PlayerPet {
       if (this.pick && Math.hypot(tx - this.x, tz - this.z) < 0.5) this.pickT = 0; // reached it: look for the next one
     } else { this.pick = null; this.seq = null; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
-    const want = d < 0.25 ? 0 : Math.min(pl.speed * 1.15 + 1.2 + (far > 6 ? 3 : 0), d * 2.4 + (far > 4 ? 3 : 0));
+    const want = d < 0.25 ? 0 : Math.min(pspeed * 1.15 + 1.2 + (far > 6 ? 3 : 0), d * 2.4 + (far > 4 ? 3 : 0));
     this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (d > 0.05 && this.speed > 0.05) this.heading += angDiff(Math.atan2(dx, dz), this.heading) * Math.min(1, dt * 8);
     const nx = this.x + Math.sin(this.heading) * this.speed * dt, nz = this.z + Math.cos(this.heading) * this.speed * dt;
