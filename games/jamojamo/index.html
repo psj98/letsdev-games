@@ -44,8 +44,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @keyframes hop{40%{transform:translateY(-14px)}70%{transform:translateY(2px)}}
-#preview{height:24px;margin-top:8px;font-size:15px;color:var(--sub)}
-#preview b{color:var(--ink);font-size:17px}
 
 /* 키보드 */
 #kb{width:100%;max-width:520px;margin:0 auto;padding:4px 6px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:7px}
@@ -142,7 +140,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 </header>
 <main>
   <div id="board" aria-live="polite"></div>
-  <div id="preview"></div>
 </main>
 <div id="kb"></div>
 
@@ -301,7 +298,7 @@ function judge(guess, answer) { // 초록(g)·노랑(y)·회색(b)
 
 // ── 화면 ─────────────────────────────────────────────
 const $ = id => document.getElementById(id);
-const board = $('board'), kb = $('kb'), preview = $('preview');
+const board = $('board'), kb = $('kb');
 let today, answer, ansKeys, rec, cur = [], busy = false;
 
 function buildBoard() {
@@ -323,10 +320,8 @@ function paintRow(r, keys, res) {
   }
 }
 function paintCurrent() {
-  if (rec.done) { preview.textContent = ''; return; }
+  if (rec.done) return;
   paintRow(rec.g.length, cur);
-  preview.innerHTML = cur.length ? '<b></b>' : '';
-  if (cur.length) preview.firstChild.textContent = compose(cur);
 }
 
 const KB_ROWS = [['ㅃ','ㅉ','ㄸ','ㄲ','ㅆ','ㅒ','ㅖ'], [...'ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ'], [...'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'], ['enter', ...'ㅋㅌㅊㅍㅠㅜㅡ', 'back']];
@@ -407,7 +402,6 @@ function submit() {
   if (win || rec.g.length === 6) { rec.done = true; rec.win = win; rec.at = Date.now(); }
   save();
   cur = [];
-  preview.textContent = '';
   busy = true;
   const row = rows()[r];
   [...row.children].slice(0, 6).forEach((t, i) => {
