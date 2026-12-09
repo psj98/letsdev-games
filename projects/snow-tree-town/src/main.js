@@ -499,9 +499,27 @@ class Game {
     pl.pos.set(b.x + Math.sin(b.rot) * 0.03, b.y, b.z + Math.cos(b.rot) * 0.03);
     sfx.enter();
   }
+  // the merry-go-round: climb onto the horse nearest the player, and ride round until getting off
+  rideCarousel() {
+    const pl = this.player, W = this.world, C = W.carousel; if (!C) return;
+    let best = null, bd = 1e9;
+    for (const h of C.horses) { const s = W.carouselSeat(h), d = Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z); if (d < bd) { bd = d; best = h; } }
+    const s = W.carouselSeat(best);
+    pl.bench = { carousel: true, horse: best, x: s.x, z: s.z, y: C.y, rot: s.rot }; pl.speed = 0; pl.vy = 0;
+    pl.pos.set(s.x, C.y, s.z); pl.heading = s.rot;
+    sfx.enter();
+  }
   standUp() {
     const pl = this.player, b = pl.bench; if (!b) return;
     const W = this.world;
+    if (b.carousel) { // step off outward, just past the edge of the platform
+      const C = W.carousel, dx = pl.pos.x - C.x, dz = pl.pos.z - C.z, d = Math.hypot(dx, dz) || 1;
+      for (const k of [0, 0.4, -0.4, 0.8, -0.8]) {
+        const a = Math.atan2(dx / d, dz / d) + k, x = C.x + Math.sin(a) * (C.R + 1.3), z = C.z + Math.cos(a) * (C.R + 1.3);
+        if (!W.blocked(x, z, 0.45)) { pl.pos.set(x, W.walkHeight(x, z), z); pl.heading = a; break; }
+      }
+      pl.bench = null; return;
+    }
     for (const d of [1.2, 1.6, 2.2, -1.2]) {
       const x = b.x + Math.sin(b.rot) * d, z = b.z + Math.cos(b.rot) * d;
       if (!W.blocked(x, z, 0.45)) { pl.pos.set(x, W.walkHeight(x, z), z); break; }
@@ -726,11 +744,17 @@ class Game {
     } else if (pl.bench) {
       $('#speed').style.display = 'none';
       const b = pl.bench;
+      if (b.carousel) { // carried round on the horse, rising and falling with it
+        const s = this.world.carouselSeat(b.horse); pl.pos.set(s.x, b.y, s.z); pl.heading = s.rot;
+        pl.mesh.position.set(s.x, s.y - 0.4, s.z); pl.mesh.rotation.y = s.rot;
+        animateCharacter(pl.mesh, t, 0, 'rideHorse');
+      } else {
       pl.mesh.position.set(pl.pos.x, b.y - 0.08, pl.pos.z); pl.mesh.rotation.y = pl.heading;
       animateCharacter(pl.mesh, t, 0, 'sit');
+      }
       focus = pl.pos;
       if (ev.action || ev.jump || Math.hypot(inp.x, inp.y) > 0.3) this.standUp();
-      btn = '일어서기'; act = true;
+      btn = b.carousel ? '내리기' : '일어서기'; act = true;
     } else {
       $('#speed').style.display = 'none';
       // walking
@@ -836,6 +860,7 @@ class Game {
       else if (v) { act = () => this.enterVehicle(v); label = `${v.def.name} 타기`; btn = '탑승'; ico = '🚗'; at = [v.center.x, v.mesh?.position.y, v.center.z, 2.6]; }
       else if (npc) { act = () => { this.villagers.talk(npc, pl.pos.x, pl.pos.z); pl.heading = Math.atan2(npc.x - pl.pos.x, npc.z - pl.pos.z); sfx.talk(); }; label = npc.talkT > 0 && npc.line < npc.talk.length - 1 ? `${npc.name}의 이야기 더 듣기` : `${npc.name}에게 말 걸기`; btn = '💬'; ico = '💬'; at = [npc.x, npc.mesh?.position.y, npc.z, 2.7]; }
       else if (this.nearestAnimal() && !(snow && sd < this.nearestAnimal().d)) { const h = this.nearestAnimal(); act = () => this.pat(h); label = `${h.name} 쓰다듬기`; btn = '🤚'; ico = ANIMAL_ICO[h.a.kind] || '🐾'; at = [h.a.x, h.a.mesh?.position.y, h.a.z, 1.3]; }
+      else if (W.carousel && Math.hypot(pl.pos.x - W.carousel.x, pl.pos.z - W.carousel.z) < W.carousel.R + 2.3) { const C = W.carousel; act = () => this.rideCarousel(); label = '회전목마 타기'; btn = '타기'; ico = '🎠'; at = [C.x, C.y, C.z, 6.9]; }
       else if (bench) { act = () => this.sitDown(bench); label = bench.log ? '통나무 의자에 앉기' : '벤치에 앉기'; btn = '앉기'; ico = '🪑'; at = [bench.x, bench.y, bench.z, 1.7]; }
       else if (snow) { act = () => this.wave(snow); label = '눈사람에게 손 흔들기'; btn = '👋'; ico = '👋'; at = [snow.x, snow.y, snow.z, (snow.h || 2.6) + 0.4]; }
       else if (nearTree) {

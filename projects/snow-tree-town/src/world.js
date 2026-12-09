@@ -832,8 +832,8 @@ export class World {
       this.reserved.push({ x, z, r: R + 1 });
       const P = this.P, y = this.heightAt(x, z);
       if (rink) {
-        P.solid.push(part(cyl(8, 8, 0.6, 32), 0xbfe3f2, T(x, y - 0.22, z)));
-        P.solid.push(part(new THREE.TorusGeometry(8.1, 0.25, 6, 40), 0xffffff, T(x, y + 0.1, z, Math.PI / 2)));
+        // (once a little ice rink; now a merry-go-round on a level, swept circle)
+        this.buildCarousel(x, y, z);
         this.rinks = (this.rinks || []).concat({ x, z, r: 8, y });
       }
       const nb = rink ? 4 : 3;
@@ -1028,6 +1028,70 @@ export class World {
         for (const ry of [0, Math.PI / 2]) D(sg, 0xffd84a, T(tx, h + 6.1, tz, 0, ry, 0));
         top([0xffd25a, 0xfff1c9]); break; }
     }
+  }
+
+  // A merry-go-round: a striped tent roof on a turning platform, eight prancing horses on gold poles
+  // going up and down, and a ring of little bulbs that glow at night. Its horses can be ridden.
+  buildCarousel(x, y, z) {
+    const mat = lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }));
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffc870, emissiveIntensity: 0.3, roughness: 0.4 });
+    const mesh = (parts, m = mat) => { const o = new THREE.Mesh(merge(parts), m); o.castShadow = true; o.receiveShadow = true; return o; };
+    const g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g);
+    const R = 4.6, gold = 0xf2c14e, ROOF_Y = 4.0;
+    // the round step it stands on (does not turn)
+    g.add(mesh([part(cyl(R + 0.35, R + 0.45, 0.36, 40), 0xe9dfcf, T(0, 0.18, 0)), part(new THREE.TorusGeometry(R + 0.36, 0.05, 5, 48), gold, T(0, 0.36, 0, Math.PI / 2))]));
+    const rot = new THREE.Group(); g.add(rot);
+    const P = [
+      part(cyl(R, R, 0.2, 40), 0xb8344a, T(0, 0.46, 0)), part(new THREE.TorusGeometry(R, 0.06, 5, 48), gold, T(0, 0.56, 0, Math.PI / 2)),
+      part(cyl(0.6, 0.6, ROOF_Y - 0.5, 12), 0x7fb3d5, T(0, 0.55 + (ROOF_Y - 0.5) / 2, 0)), // the mirrored centre column
+      ...[1.0, 2.0, 3.0].map(h => part(cyl(0.64, 0.64, 0.1, 12), gold, T(0, h, 0))),
+      part(new THREE.CylinderGeometry(R + 0.4, R + 0.4, 0.5, 40, 1, true), gold, T(0, ROOF_Y, 0)), part(cyl(R + 0.38, R + 0.38, 0.06, 40), 0xf7f1e6, T(0, ROOF_Y - 0.22, 0)), // roof rim and ceiling
+      part(sph(0.28, 10, 8), gold, T(0, ROOF_Y + 2.1, 0)), part(cone(0.06, 0.5, 6), gold, T(0, ROOF_Y + 2.5, 0)), part(box(0.4, 0.25, 0.02), 0xc62f2f, T(0.2, ROOF_Y + 2.6, 0)),
+    ];
+    // the striped tent roof: twelve wedges, red and white turn about
+    for (let i = 0; i < 12; i++) P.push(part(new THREE.ConeGeometry(R + 0.55, 1.9, 2, 1, false, i / 12 * Math.PI * 2, Math.PI * 2 / 12), i % 2 ? 0xf7f1e6 : 0xc62f2f, T(0, ROOF_Y + 1.2, 0)));
+    // scalloped valance under the rim
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; P.push(part(new THREE.SphereGeometry(0.32, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), i % 2 ? 0xc62f2f : 0xf7f1e6, T(Math.sin(a) * (R + 0.42), ROOF_Y - 0.25, Math.cos(a) * (R + 0.42), Math.PI, 0, 0, 1, 1, 0.35))); }
+    // gold poles, one per horse
+    const N = 8, HR = 3.25, horses = [];
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; P.push(part(cyl(0.05, 0.05, ROOF_Y - 0.55, 6), gold, T(Math.sin(a) * HR, 0.55 + (ROOF_Y - 0.55) / 2, Math.cos(a) * HR))); }
+    rot.add(mesh(P));
+    const bulbs = [];
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; bulbs.push(part(sph(0.08, 6, 4), 0xffffff, T(Math.sin(a) * (R + 0.45), ROOF_Y + 0.02, Math.cos(a) * (R + 0.45)))); }
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; for (const k of [0.3, 0.6]) bulbs.push(part(sph(0.07, 6, 4), 0xffffff, T(Math.sin(a) * (R + 0.5) * (1 - k), ROOF_Y + 0.3 + k * 1.9 * 0.95, Math.cos(a) * (R + 0.5) * (1 - k)))); }
+    const bm = new THREE.Mesh(merge(bulbs), bulbMat); rot.add(bm);
+    // the horses, each facing the way it travels
+    const COATS = [[0xf7f3ea, 0xd9b45a], [0x8a5a3a, 0x3a2418], [0xe8d2b0, 0xf7f3ea], [0x9aa0a8, 0x2e3238]];
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2, [coat, mane] = COATS[i % 4], saddle = [0xc62f2f, 0x2f7d4a, 0x2f5fa8, 0x7a2a5a][i % 4];
+      const h = mesh([
+        part(box(0.42, 0.44, 1.0), coat, T(0, 0, 0)), part(box(0.3, 0.6, 0.32), coat, T(0, 0.35, 0.42, -0.5, 0, 0)),
+        part(box(0.26, 0.28, 0.52), coat, T(0, 0.66, 0.62, 0.25, 0, 0)), part(box(0.27, 0.12, 0.2), 0x4a3a32, T(0, 0.6, 0.86, 0.25, 0, 0)),
+        part(cone(0.05, 0.14, 4), coat, T(0.08, 0.86, 0.52)), part(cone(0.05, 0.14, 4), coat, T(-0.08, 0.86, 0.52)),
+        part(box(0.08, 0.62, 0.2), mane, T(0, 0.48, 0.32, -0.5, 0, 0)), part(box(0.1, 0.42, 0.12), mane, T(0, -0.05, -0.56, 0.5, 0, 0)),
+        // front legs tucked up mid-prance, back legs down
+        part(box(0.1, 0.5, 0.12), coat, T(0.13, -0.3, 0.42, -0.9, 0, 0)), part(box(0.1, 0.5, 0.12), coat, T(-0.13, -0.3, 0.42, -0.9, 0, 0)),
+        part(box(0.1, 0.55, 0.12), coat, T(0.13, -0.42, -0.36, 0.25, 0, 0)), part(box(0.1, 0.55, 0.12), coat, T(-0.13, -0.42, -0.36, 0.25, 0, 0)),
+        part(box(0.46, 0.08, 0.42), saddle, T(0, 0.25, -0.02)), part(box(0.48, 0.03, 0.44), gold, T(0, 0.21, -0.02)),
+      ]);
+      h.geometry.translate(0, 0, -0.32); // the pole goes through the withers, in front of the saddle
+      h.position.set(Math.sin(a) * HR, 1.4, Math.cos(a) * HR); h.rotation.y = a + Math.PI / 2; rot.add(h);
+      horses.push({ mesh: h, a, i });
+    }
+    this.addCircle(x, z, R + 0.45);
+    this.carousel = { x, y, z, g, rot, horses, bulbMat, R, HR, spin: 0 };
+  }
+  // the horse's saddle in the world, and the way it is facing
+  carouselSeat(h) {
+    const c = this.carousel, a = h.a + c.spin;
+    const r = a + Math.PI / 2, x = c.x + Math.sin(a) * c.HR - Math.sin(r) * 0.36, z = c.z + Math.cos(a) * c.HR - Math.cos(r) * 0.36;
+    return { x, z, y: c.y + h.mesh.position.y + 0.29, rot: r };
+  }
+  updateCarousel(dt, t, night) {
+    const c = this.carousel; if (!c) return;
+    c.spin += dt * 0.45; c.rot.rotation.y = c.spin;
+    for (const h of c.horses) h.mesh.position.y = 1.4 + Math.sin(t * 2.2 + h.i * Math.PI / 2) * 0.22;
+    c.bulbMat.emissiveIntensity = 0.3 + night * (2.6 + Math.sin(t * 3) * 0.4);
   }
 
   bench(x, z, rot) {
@@ -1863,6 +1927,7 @@ export class World {
 
   update(dt, t, night) {
     this.updateFire(dt, t, night);
+    this.updateCarousel(dt, t, night);
     if (this.plazaGlowMat) this.plazaGlowMat.emissiveIntensity = night * (1.3 + Math.sin(t * 1.6) * 0.15);
     if (this.iceMats) for (const m of this.iceMats) { m.emissive.setHex(0x13283a).lerp(this._iceN || (this._iceN = new THREE.Color(0x5d8fc0)), night); m.emissiveIntensity = 0.25 + night * 0.75; }
     this.windowMat.emissiveIntensity = night * 1.6;
