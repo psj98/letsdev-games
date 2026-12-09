@@ -587,10 +587,12 @@ export class UI {
       const secret = it.hidden && !has;
       return `<div class="outfit${wear ? ' wear' : ''}${secret ? ' secret' : ''}"><img src="${this.outIcon(slot, it.id)}" alt=""><div>${secret ? '???' : esc(it.name)}</div>${btn}</div>`;
     }).join('');
-    // hair tab: a row of colour swatches above the styles (free; '기본' keeps each style's own colour)
+    // hair and hat tabs: a row of free colour swatches above the items
     const hcHex = (c) => '#' + c.toString(16).padStart(6, '0');
     const cset = { hair: ['hairColor', '머리색', HAIR_COLORS], hat: ['hatColor', '모자색', HAT_COLORS] }[slot];
-    const colors = cset ? `<div class="hairCols" role="radiogroup" aria-label="${cset[1]}"><span>${cset[1]}</span>${[{ id: '', name: '기본' }, ...cset[2]].map(c => `<button role="radio" aria-checked="${(st.look[cset[0]] || '') === c.id}" aria-label="${c.name}" title="${c.name}" data-hc="${c.id}" class="${(st.look[cset[0]] || '') === c.id ? 'on' : ''}${c.c == null ? ' def' : ''}" ${c.c != null ? `style="background:${hcHex(c.c)}"` : ''}>${c.c == null ? '기본' : ''}</button>`).join('')}</div>` : '';
+    // with no colour picked yet, the swatch matching the style's own colour shows as chosen
+    const curC = cset && (st.look[cset[0]] || cset[2].find(c => c.c === ({ hair: { red: 0xe0402f, brown: 0x6b4226, blonde: 0xf0cd6a }, hat: { beanie: 0x3f7fb0, santa: 0xd8322f, antler: 0xd8322f, crown: 0xf2c14e } }[slot][st.look[slot]]))?.id);
+    const colors = cset ? `<div class="hairCols" role="radiogroup" aria-label="${cset[1]}"><span>${cset[1]}</span>${cset[2].map(c => `<button role="radio" aria-checked="${curC === c.id}" aria-label="${c.name}" title="${c.name}" data-hc="${c.id}" class="${curC === c.id ? 'on' : ''}" style="background:${hcHex(c.c)}"></button>`).join('')}</div>` : '';
     const tabEl = shop ? null : $('#wardTabs'), keep = el.scrollTop;
     if (tabEl) { tabEl.innerHTML = tabs; el.innerHTML = colors + `<div class="outfits">${cards}</div>`; el.scrollTop = keep; }
     else el.innerHTML = tabs + (shop ? `<div class="note" style="margin-bottom:10px">산 옷은 바로 입혀져요.</div>` : '') + colors + `<div class="outfits">${cards}</div>`;
