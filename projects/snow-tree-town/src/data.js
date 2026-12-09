@@ -28,7 +28,7 @@ export const MATERIALS = {
   star:   { name: '별',           cat: 'deco',   weight: 0.35 },
   sock:   { name: '크리스마스 양말', cat: 'deco', weight: 2.0 },
   globe:  { name: '스노우볼',     cat: 'deco',   weight: 0.8 },
-  mitten: { name: '털장갑 한 쌍', cat: 'deco',   weight: 1.5 },
+  mitten: { name: '털장갑', cat: 'deco',   weight: 1.5 },
   cocoa:  { name: '핫초코 머그',  cat: 'deco',   weight: 1.4 },
   lantern:{ name: '작은 랜턴',    cat: 'deco',   weight: 1.0 },
   gold:   { name: '금빛 볼',      cat: 'deco',   weight: 0 },
