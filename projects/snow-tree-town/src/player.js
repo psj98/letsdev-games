@@ -266,11 +266,15 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
       u.body.position.y = Math.abs(Math.sin(f)) * 0.04 * s;
     }
   }
-  // stroking an animal: lean over, the right hand reaching down and moving back and forth
+  // stroking an animal: crouched down on one knee (left foot planted in front, right knee in the
+  // snow), the left hand on the knee and the right hand stroking the animal's back
   if (u.pat > 0) {
-    const k = Math.min(1, u.pat * 3);
-    u.body.rotation.x += 0.35 * k;
-    u.armR.rotation.x = (-0.75 + Math.sin(t * 7) * 0.28) * k; u.armR.rotation.z = 0.12 * k;
+    const k = Math.min(1, u.pat * 3), L = (a, b) => a + (b - a) * k;
+    u.body.position.y = L(u.body.position.y, -0.36 + Math.sin(t * 7) * 0.01);
+    u.body.rotation.x = L(u.body.rotation.x, 0.22);
+    u.legL.rotation.x = L(u.legL.rotation.x, -1.0); u.legR.rotation.x = L(u.legR.rotation.x, 0.35);
+    u.armL.rotation.x = L(u.armL.rotation.x, -0.75); u.armL.rotation.z = L(u.armL.rotation.z, 0.12);
+    u.armR.rotation.x = L(u.armR.rotation.x, -1.05 + Math.sin(t * 6) * 0.22); u.armR.rotation.z = L(u.armR.rotation.z, 0.1);
     u.head.rotation.z = 0;
   }
   // waving hand (raised to the side, swinging)
