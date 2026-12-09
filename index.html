@@ -33,15 +33,15 @@
    IDEA a shelf of game cartridges: each game is a chunky labelled cartridge with a printed cover
    PICTURE the featured game's real screenshot, framed as a big cartridge label with a hard sticker shadow
    COLOUR sunny yellow ground, ink black outlines, coral play buttons, blue for small links; night is ink ground with yellow
-   TYPE Jua for titles and buttons, Gothic A1 for body
+   TYPE Jua for titles and buttons, the device's own Korean font for body
    LAYOUT laptop: header, featured cartridge (picture 60% + text), shelf grid; phone: header, picture, text, one-column shelf */
 :root{color-scheme:light dark;--bg:light-dark(#faf8f4,#18160f);--ink:light-dark(#1c1a17,#fff6da);--card:light-dark(#ffffff,#262219);--line:light-dark(#1c1a17,#fff6da);--mute:light-dark(#5e5a52,#c9bd99);--coral:#ff4f3b;--blue:light-dark(#1f4fd6,#8fb0ff);--shelf:light-dark(#f0ece4,#2f2a1e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-h1,h2,h3,.btn,.logo{font-family:Jua,"Gothic A1",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
+h1,h2,h3,.btn,.logo{font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 header{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-size:28px;letter-spacing:-.02em;text-decoration:none;line-height:1}
@@ -71,11 +71,11 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .bar{display:flex;align-items:end;gap:14px 20px;flex-wrap:wrap;margin-bottom:22px}
 .bar h2{font-size:34px;line-height:1.05;margin:0}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{font:700 15px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.chips button{font:700 15px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .search{margin-left:auto;position:relative}
 .chips[hidden],.search[hidden]{display:none}
-.search input{font:16px "Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
+.search input{font:16px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px}
 .card{display:flex;flex-direction:column;border:3px solid var(--line);border-radius:18px;background:var(--card);box-shadow:6px 6px 0 var(--line);text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
 a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
@@ -97,7 +97,7 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .rrow img{width:54px;height:34px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
 .rrow small{font-weight:400;color:var(--mute)}
 .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,"Gothic A1",sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
+.btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
 .btn2:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
 .btn2 svg{width:20px;height:20px}
 .card.soon{flex-direction:row;align-items:center;gap:14px;padding:16px;grid-column:1/-1;max-width:560px}
@@ -118,8 +118,6 @@ footer p{margin:0}
 @media(max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}nav a{padding:8px 12px}.search{margin-left:0;width:100%}.search input{width:100%}}
 @media(prefers-reduced-motion:reduce){.cart,.card,.btn{transition:none}}
 </style>
-<script src="games.js"></script>
-<script src="share.js"></script>
 </head>
 <body>
 <header class="wrap">
@@ -131,7 +129,18 @@ footer p{margin:0}
 </header>
 
 <main>
-  <section class="wrap feat" id="feat" aria-label="추천 게임"></section>
+  <section class="wrap feat" id="feat" aria-label="추천 게임"><!-- build:feat (scripts/make-game-pages.mjs 가 games.js 로 미리 그려요) -->
+      <a class="cart" href="g/snow-tree-town/" aria-label="스노우 트리 타운 플레이">
+        <div class="shot" style="--tone:#1f5e45"><img src="games/snow-tree-town/cover-640.webp" srcset="games/snow-tree-town/cover-640.webp 640w, games/snow-tree-town/cover.webp 960w" sizes="(max-width: 760px) 92vw, 680px" width="960" height="600" alt="스노우 트리 타운 게임 화면" fetchpriority="high" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='games/snow-tree-town/cover.jpg'"><span class="badge">새 게임</span></div>
+      </a>
+      <div>
+        <h1>스노우 트리 타운</h1>
+        <p>눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만들어요.</p>
+        <ul class="tags"><li>3D</li><li>오픈월드</li><li>크리스마스</li></ul>
+        <div class="meta"><span>장르 <b>어드벤처</b></span><span>기기 <b>모바일 · PC</b></span><span>올린 날 <b>2026년 12월 8일</b></span></div>
+        <div class="acts"><a class="btn" href="g/snow-tree-town/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>지금 플레이</a><button type="button" class="btn2" id="shareFeat"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M4 11v5h12v-5"/></svg>공유하기</button></div>
+      </div>
+  <!-- /build:feat --></section>
 
   <section class="shelf" id="games">
     <div class="wrap">
@@ -141,10 +150,18 @@ footer p{margin:0}
       </div>
       <div class="bar">
         <h2>모든 게임</h2>
-        <div class="chips" id="chips" role="group" aria-label="장르"></div>
-        <label class="search" id="searchBox"><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
+        <div class="chips" id="chips" role="group" aria-label="장르" hidden></div>
+        <label class="search" id="searchBox" hidden><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="grid" id="grid"><!-- build:grid -->
+      <a class="card" href="g/snow-tree-town/" data-id="snow-tree-town">
+        <div class="shot" style="--tone:#1f5e45"><img src="games/snow-tree-town/cover-640.webp" srcset="games/snow-tree-town/cover-640.webp 640w, games/snow-tree-town/cover.webp 960w" sizes="(max-width: 600px) 92vw, 320px" width="960" height="600" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='games/snow-tree-town/cover.jpg'"></div>
+        <div class="body"><h3>스노우 트리 타운</h3><p>눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만들어요.</p>
+          <div class="foot"><span>어드벤처 · 모바일 · PC</span><span class="go">플레이 ▶</span></div></div>
+      </a>
+      <div class="card soon"><div class="soonart"><svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M18 28v10M13 33h10"/><circle cx="44" cy="30" r="2.5" fill="currentColor"/><circle cx="50" cy="36" r="2.5" fill="currentColor"/></svg></div>
+        <div class="body"><h3>다음 게임</h3><p>새 게임을 만들고 있어요. 곧 여기에서 만나요!</p></div></div>
+      <!-- /build:grid --></div>
     </div>
   </section>
 </main>
@@ -160,93 +177,57 @@ footer p{margin:0}
 </section>
 
 <footer class="wrap">
-  <p><b id="footName">letsdev.games</b> · <span id="footTag"></span></p>
+  <p><b id="footName">letsdev.games</b> · <span id="footTag">브라우저에서 바로 하는 작은 게임들</span></p>
   <p>게임은 모두 무료예요.</p>
 </footer>
 
+<script src="games.js"></script>
+<script src="home.js"></script>
+<script src="share.js"></script>
 <script>
 {
+  // 추천 게임과 게임 목록은 HTML 에 미리 그려져 있어요 (scripts/make-game-pages.mjs). 여기서는 움직이는 부분만 붙여요.
   const SITE = window.SITE || { name: '게임', tagline: '' };
   const GAMES = window.GAMES || [];
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const playUrl = g => 'g/' + encodeURIComponent(g.id) + '/'; // each game's own address, so a shared link shows that game's title and cover
-  const cover = g => 'games/' + encodeURIComponent(g.id) + '/cover.jpg';
-  const ymd = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
-  const playIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>';
-  const soonIcon = '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M18 28v10M13 33h10"/><circle cx="44" cy="30" r="2.5" fill="currentColor"/><circle cx="50" cy="36" r="2.5" fill="currentColor"/></svg>';
+  const H = window.HOME;
+  const live = H.live(GAMES);
+  const feat = H.featured(GAMES);
+  const featEl = document.getElementById('feat');
+  const grid = document.getElementById('grid');
 
-  const shareIcon = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M4 11v5h12v-5"/></svg>';
-  // '새 게임' 딱지는 올린 날부터 이 기간 동안만 보여요.
-  const NEW_DAYS = 14;
-  const isNew = g => { if (!g.added) return false; const [y, m, d] = g.added.split('-').map(Number); return (Date.now() - new Date(y, m - 1, d).getTime()) / 864e5 < NEW_DAYS; };
+  // 미리 그린 내용이 없을 때(로컬에서 스크립트를 안 돌렸을 때 등)만 여기서 그려요.
+  if (!featEl.querySelector('.cart') && feat) featEl.innerHTML = H.featHtml(feat);
+  if (!grid.querySelector('.card, .empty')) grid.innerHTML = H.gridHtml(GAMES);
 
-  document.title = SITE.name;
-  for (const id of ['siteName', 'footName']) document.getElementById(id).textContent = SITE.name;
-  document.getElementById('footTag').textContent = SITE.tagline;
-
-  const live = GAMES.filter(g => g.status === 'live');
-  const feat = live.find(g => g.featured) || live[0];
-  if (feat) {
-    document.getElementById('feat').innerHTML = `
-      <a class="cart" href="${playUrl(feat)}" aria-label="${esc(feat.title)} 플레이">
-        <div class="shot" style="--tone:${esc(feat.color)}"><img src="${cover(feat)}" alt="${esc(feat.title)} 게임 화면">${isNew(feat) ? '<span class="badge">새 게임</span>' : ''}</div>
-      </a>
-      <div>
-        <h1>${esc(feat.title)}</h1>
-        <p>${esc(feat.desc)}</p>
-        <ul class="tags">${feat.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-        <div class="meta"><span>장르 <b>${esc(feat.genre)}</b></span><span>기기 <b>${esc(feat.devices)}</b></span>${feat.added ? `<span>올린 날 <b>${esc(ymd(feat.added))}</b></span>` : ''}</div>
-        <div class="acts"><a class="btn" href="${playUrl(feat)}">${playIcon}지금 플레이</a><button type="button" class="btn2" id="shareFeat">${shareIcon}공유하기</button></div>
-      </div>`;
-  }
-
+  // '새 게임' 딱지: 미리 그린 날이 아니라 오늘 날짜로 다시 판단해요.
+  const badge = featEl.querySelector('.badge');
+  if (badge && feat) badge.hidden = !H.isNew(feat);
   document.getElementById('shareFeat')?.addEventListener('click', () => window.shareGame?.(feat));
 
-  const genres = ['전체', ...new Set(live.map(g => g.genre))];
+  // 장르 버튼과 검색창: 플레이 가능한 게임이 이 수 이상일 때만 보여요.
+  const FILTER_MIN = 4;
   let genre = '전체', q = '';
   const chips = document.getElementById('chips');
-  chips.innerHTML = genres.map(x => `<button type="button" aria-pressed="${x === genre}" data-g="${esc(x)}">${esc(x)}</button>`).join('');
-  // 게임이 적을 때는 장르 버튼과 검색창을 숨겨요. 플레이 가능한 게임이 이 수 이상이면 보여요.
-  const FILTER_MIN = 4;
-  const fewGames = live.length < FILTER_MIN;
-  chips.hidden = fewGames;
-  document.getElementById('searchBox').hidden = fewGames;
+  if (live.length >= FILTER_MIN) {
+    const genres = ['전체', ...new Set(live.map(g => g.genre))];
+    chips.innerHTML = genres.map(x => `<button type="button" aria-pressed="${x === genre}" data-g="${H.esc(x)}">${H.esc(x)}</button>`).join('');
+    chips.hidden = false;
+    document.getElementById('searchBox').hidden = false;
+  }
   chips.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     genre = b.dataset.g;
     for (const c of chips.children) c.setAttribute('aria-pressed', c === b);
-    render();
+    grid.innerHTML = H.gridHtml(GAMES, genre, q);
   });
-  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); grid.innerHTML = H.gridHtml(GAMES, genre, q); });
 
-  function card(g) {
-    if (g.status !== 'live') return `
-      <div class="card soon"><div class="soonart">${soonIcon}</div>
-        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p></div></div>`;
-    return `
-      <a class="card" href="${playUrl(g)}">
-        <div class="shot" style="--tone:${esc(g.color)}"><img src="${cover(g)}" alt="" loading="lazy"></div>
-        <div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p>
-          <div class="foot"><span>${esc(g.genre)} · ${esc(g.devices)}</span><span class="go">플레이 ▶</span></div></div>
-      </a>`;
-  }
-
-  function render() {
-    const list = GAMES.filter(g => {
-      if (g.status !== 'live') return genre === '전체' && !q;
-      if (genre !== '전체' && g.genre !== genre) return false;
-      if (q && !(g.title + ' ' + g.tags.join(' ')).toLowerCase().includes(q)) return false;
-      return true;
-    });
-    document.getElementById('grid').innerHTML = list.length ? list.map(card).join('') : '<p class="empty">찾는 게임이 없어요.</p>';
-  }
-  render();
-
+  // 최근에 한 게임: 게임이 2개 이상일 때만 (하나뿐이면 바로 아래 카드와 겹쳐요)
   let recent = [];
   try { recent = JSON.parse(localStorage.getItem('portal:recent') || '[]'); } catch {}
   const rg = recent.map(r => ({ r, g: live.find(g => g.id === r.id) })).filter(x => x.g).slice(0, 4);
-  if (rg.length && live.length >= 2) { // 게임이 하나뿐이면 바로 아래 카드와 겹쳐서 숨겨요
-    document.getElementById('rrow').innerHTML = rg.map(({ r, g }) => `<a href="${playUrl(g)}"><img src="${cover(g)}" alt=""><span>${esc(g.title)}<br><small>${esc(ago(r.t))}</small></span></a>`).join('');
+  if (rg.length && live.length >= 2) {
+    document.getElementById('rrow').innerHTML = rg.map(({ r, g }) => `<a href="${H.playUrl(g)}" data-id="${H.esc(g.id)}"><img src="${H.dir(g)}cover-640.webp" alt="" width="54" height="34" onerror="this.onerror=null;this.src='${H.dir(g)}cover.jpg'"><span>${H.esc(g.title)}<br><small>${H.esc(ago(r.t))}</small></span></a>`).join('');
     document.getElementById('recent').hidden = false;
   }
   function ago(t) {
@@ -255,6 +236,25 @@ footer p{margin:0}
     const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
     return Math.round(h / 24) + '일 전';
   }
+
+  // 게임 미리 받아 두기: 홈을 보는 동안 추천 게임을, 다른 카드는 손가락·마우스를 올릴 때 받아 둬요.
+  // 데이터 절약 모드나 느린 연결(2G)에서는 받지 않아요.
+  const done = new Set();
+  const linkPrefetch = document.createElement('link').relList?.supports?.('prefetch');
+  function prefetch(id) {
+    const c = navigator.connection;
+    if (!id || done.has(id) || (c && (c.saveData || /2g/.test(c.effectiveType || '')))) return;
+    done.add(id);
+    for (const href of ['g/' + encodeURIComponent(id) + '/', 'games/' + encodeURIComponent(id) + '/index.html']) {
+      if (linkPrefetch) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = href; document.head.append(l); }
+      else fetch(href, { credentials: 'same-origin' }).catch(() => {});
+    }
+  }
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
+  addEventListener('load', () => idle(() => prefetch(feat?.id)));
+  for (const type of ['pointerenter', 'touchstart']) document.addEventListener(type, e => {
+    const a = e.target.closest?.('a[data-id], #feat a'); if (a) prefetch(a.dataset.id || feat?.id);
+  }, { capture: true, passive: true });
 }
 </script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>

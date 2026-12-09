@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
+# 게임 파일 자체는 검색에서 빼되, 링크 미리보기에 쓰는 표지 이미지는 허용해요.
+Allow: /games/*/cover.jpg
+Allow: /games/*/cover.webp
+Allow: /games/*/cover-640.webp
 Disallow: /games/
 
 Sitemap: https://letsdev-games.vercel.app/sitemap.xml

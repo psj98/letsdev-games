@@ -41,3 +41,20 @@ for (const g of live) {
 }
 // 더 이상 live 가 아닌 게임의 페이지는 지워요
 if (fs.existsSync(root + 'g')) for (const d of fs.readdirSync(root + 'g')) if (!live.some((g) => g.id === d)) { fs.rmSync(`${root}g/${d}`, { recursive: true }); console.log('removed g/' + d + '/'); }
+
+// 홈(index.html)의 추천 게임·게임 목록·사이트 이름을 미리 그려 둬요.
+// 스크립트를 기다리지 않고 첫 화면이 바로 뜨고, 검색엔진·미리보기 수집기도 내용을 볼 수 있어요.
+// 그리는 틀은 home.js 하나를 브라우저와 같이 써요.
+vm.runInNewContext(fs.readFileSync(root + 'home.js', 'utf8'), ctx);
+const H = ctx.window.HOME;
+const fill = (html, name, inner) => {
+  const re = new RegExp(`(<!-- build:${name}[^>]*-->)[\\s\\S]*?(<!-- /build:${name} -->)`);
+  if (!re.test(html)) throw new Error('index.html 에 build:' + name + ' 표시가 없어요');
+  return html.replace(re, (_, a, b) => a + inner + b);
+};
+let home = fs.readFileSync(root + 'index.html', 'utf8');
+home = fill(home, 'feat', H.featHtml(H.featured(GAMES)));
+home = fill(home, 'grid', H.gridHtml(GAMES));
+home = home.replace(/<span id="footTag">[^<]*<\/span>/, `<span id="footTag">${H.esc(SITE.tagline || '')}</span>`);
+fs.writeFileSync(root + 'index.html', home);
+console.log('index.html (미리 그리기)');

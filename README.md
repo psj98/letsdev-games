@@ -25,20 +25,22 @@
 ## 📁 저장소 구조
 
 ```
-├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임
+├── index.html        # 홈: 추천 게임, 장르 필터, 검색, 최근에 한 게임 (추천 게임·목록은 미리 그려 둠)
+├── home.js           # 홈을 그리는 틀 (브라우저와 미리 그리기 스크립트가 같이 써요)
 ├── play.html         # 플레이 화면: play.html#게임id 로 열면 게임을 화면 가득 실행
 ├── g/<게임id>/       # 게임별 주소 (play.html 에 공유 미리보기를 붙여 자동 생성, scripts/make-game-pages.mjs)
 ├── 404.html          # 없는 주소로 들어왔을 때 보이는 안내 페이지
 ├── robots.txt · sitemap.xml # 검색엔진용 (sitemap 에 홈 주소)
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
 ├── share.js          # 게임 링크 공유 (휴대폰은 공유 창, PC는 링크 복사)
-├── fonts/            # 사이트 글꼴 Jua · Gothic A1 (직접 올려 둔 파일, OFL 라이선스)
+├── fonts/            # 제목·버튼 글꼴 Jua (직접 올려 둔 파일, OFL 라이선스). 본문은 기기 기본 글꼴
 ├── icons/            # 사이트 아이콘(탭, 홈 화면), 링크 공유 미리보기 이미지(og.jpg)
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
 ├── games/            # 사이트에 올라가는 게임 (빌드 결과)
 │   └── snow-tree-town/
 │       ├── index.html   # 게임 빌드 결과 (한 파일, 자동 생성)
-│       └── cover.jpg    # 카드 표지 (16:10, 960×600 정도)
+│       ├── cover.jpg    # 표지 원본 (16:10, 960×600 정도). 링크 공유 미리보기에 써요
+│       └── cover.webp · cover-640.webp  # 화면에 쓰는 가벼운 표지 (자동 생성, scripts/make-covers.py)
 ├── projects/         # 게임 소스 (사이트에는 올라가지 않아요)
 │   └── snow-tree-town/  # 스노우 트리 타운 소스 · README
 ├── scripts/          # 로컬 빌드 스크립트
@@ -81,7 +83,11 @@
 }
 ```
 
-4. 푸시하면 GitHub Actions 가 게임 주소 `g/<게임id>/` 를 자동으로 만들어요 (`node scripts/make-game-pages.mjs` 로 직접 만들어도 돼요). 이 주소를 공유하면 카톡 등에서 그 게임의 제목·설명·표지가 미리보기로 떠요.
+4. 푸시하면 GitHub Actions(**게임 페이지 만들기**)가 알아서 해요:
+   - WebP 표지(`cover.webp`, `cover-640.webp`) 만들기 — 직접: `python3 scripts/make-covers.py`
+   - 게임 주소 `g/<게임id>/` 만들기, 홈(`index.html`)의 추천 게임·목록 미리 그리기 — 직접: `node scripts/make-game-pages.mjs`
+
+   `g/<게임id>/` 주소를 공유하면 카톡 등에서 그 게임의 제목·설명·표지가 미리보기로 떠요.
 
 ## 💻 로컬에서 보기
 
@@ -98,6 +104,12 @@ Vercel Web Analytics 스크립트가 홈·플레이·404 페이지에 들어 있
 
 ## 홈 화면 규칙
 
-- **새 게임 딱지:** `games.js` 의 `added` 날짜부터 14일 동안만 보여요 (`index.html` 의 `NEW_DAYS`).
+- **새 게임 딱지:** `games.js` 의 `added` 날짜부터 14일 동안만 보여요 (`home.js` 의 `NEW_DAYS`).
 - **최근에 한 게임:** 플레이 가능한 게임이 2개 이상일 때만 보여요.
 - **공유하기:** 홈의 추천 게임 옆, 그리고 플레이 화면의 게임 시작 화면 오른쪽 위에 있어요. `g/<게임id>/` 주소를 공유해요.
+- **게임 미리 받기:** 홈을 보는 동안 추천 게임을, 다른 카드는 손가락·마우스를 올리면 미리 받아 둬요. 데이터 절약 모드와 2G 에서는 받지 않아요.
+
+## 캐시
+
+`vercel.json` 에서 정해요. 글꼴 파일은 1년, 아이콘·표지는 하루(그 뒤 일주일은 쓰면서 새로 확인), `games.js`·`home.js`·`share.js`·`fonts.css` 는 5분. 페이지(HTML)와 게임 파일은 매번 바뀌었는지 확인해요.
+아이콘을 바꾸면 페이지들의 아이콘 주소 뒤 `?v=` 숫자를 올려 주세요.
