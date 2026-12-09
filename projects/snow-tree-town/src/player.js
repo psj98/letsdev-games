@@ -238,9 +238,15 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
     u.legL.rotation.z = -Math.max(0, push) * 0.22 * s; u.legR.rotation.z = Math.max(0, -push) * 0.22 * s;
     u.armL.rotation.x = u.armR.rotation.x = -0.15; u.armL.rotation.z = -0.75 - 0.1 * push; u.armR.rotation.z = 0.75 - 0.1 * push;
     u.body.rotation.x = 0.08 + 0.22 * s; u.body.rotation.z = push * 0.07 * s; u.body.position.y = 0; u.head.rotation.y = 0;
-  } else if (mode === 'sit') {
+  } else if (mode === 'sit' || mode === 'rideMoto' || mode === 'rideSleigh') {
     u.legL.rotation.x = u.legR.rotation.x = -1.45; u.armL.rotation.x = u.armR.rotation.x = -0.5;
     u.body.position.y = 0; u.body.rotation.x = 0; u.head.rotation.y = Math.sin(t * 0.6) * 0.25;
+    if (mode === 'rideMoto') { // leaning in, both hands out on the grips
+      u.body.rotation.x = 0.3; u.armL.rotation.x = u.armR.rotation.x = -1.3; u.armL.rotation.z = -0.3; u.armR.rotation.z = 0.3; u.head.rotation.y = 0;
+      u.legL.rotation.x = u.legR.rotation.x = -1.15; u.legL.rotation.z = 0.18; u.legR.rotation.z = -0.18;
+    } else if (mode === 'rideSleigh') { // both hands out in front, holding the reins
+      u.body.rotation.x = 0.06; u.armL.rotation.x = u.armR.rotation.x = -1.0 + Math.sin(t * 3) * 0.04; u.armL.rotation.z = 0.08; u.armR.rotation.z = -0.08; u.head.rotation.y *= 0.4;
+    }
   } else {
     const s = Math.min(1, speed / 6);
     // advance the stride phase by this frame's step only, so speeding up never makes the legs jump

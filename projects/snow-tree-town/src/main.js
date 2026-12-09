@@ -717,7 +717,7 @@ class Game {
       v.update(dt, inp, t);
       if (ev.action || ev.jump) this.exitVehicle(); // in a vehicle the jump button reads 하차 (get out)
       focus = v.center;
-      if (pl.mesh.visible) animateCharacter(pl.mesh, t, 0, 'sit');
+      if (pl.mesh.visible) animateCharacter(pl.mesh, t, 0, v.type === 'moto' ? 'rideMoto' : v.type === 'sleigh' ? 'rideSleigh' : 'sit'); // hands on the handlebars / the reins
       if (Math.abs(v.speed) > 3 && t - this.lastDrag > 1.5) { const d = angDiff(v.riderHeading + Math.PI, this.camYaw); this.camYaw += d * Math.min(1, dt * 1.8); }
       if (Math.abs(v.speed) > 6 && Math.random() < dt * 20) { const c = v.center, hh = v.riderHeading, back = v.sled ? 2 : v.def.L * 0.5; this.puff(c.x - Math.sin(hh) * back, c.y + 0.3, c.z - Math.cos(hh) * back, 1.4); }
       prompt = '';
