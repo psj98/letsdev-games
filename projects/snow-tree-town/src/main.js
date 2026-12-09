@@ -561,6 +561,7 @@ class Game {
     this.photo = { yaw: pl.vehicle ? pl.vehicle.riderHeading : pl.heading, pitch: pl.vehicle ? 0.25 : 0.15, dist: pl.vehicle ? (pl.mesh.visible ? 5.5 : 7.5) : 4.2, look: false };
     document.body.classList.add('photo'); $('#photoUI').hidden = false;
     $('#pLook').setAttribute('aria-pressed', 'false'); $('#pLook').textContent = '👀 카메라 보기';
+    $('#pLook').hidden = !!pl.vehicle && !pl.mesh.visible; // in a car the rider can't be seen: only the motorbike and the sleigh
     this.input.enabled = false; this.input.move.x = this.input.move.y = 0;
     pl.speed = 0; // pressed while walking: stop at once
     sfx.enter();
@@ -575,7 +576,7 @@ class Game {
     this.input.enabled = !this.ui.open;
   }
   togglePhotoLook() {
-    const P = this.photo; if (!P) return;
+    const P = this.photo; if (!P || $('#pLook').hidden) return;
     P.look = !P.look;
     const btn = $('#pLook'); btn.setAttribute('aria-pressed', String(P.look)); btn.textContent = P.look ? '👀 보는 중…' : '👀 카메라 보기';
     if (P.look) {
