@@ -145,7 +145,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   if (h === 'blonde') for (const s of [-1, 1]) { hp.push(part(sph(0.14, 10, 8), hairC, T(s * 0.42, 0.25, -0.12, 0, 0, 0, 0.9, 1.3, 0.9)), part(sph(0.05, 6, 4), 0xd8322f, T(s * 0.38, 0.42, -0.1))); }
   if (h === 'beanie') {
     hp.push(part(new THREE.SphereGeometry(0.41, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x3f7fb0, T(0, 0.42, -0.02, 0, 0, 0, 1, 0.95, 1)));
-    hp.push(part(cyl(0.42, 0.42, 0.14, 16), 0xffffff, T(0, 0.45, -0.02)));
+    hp.push(part(new THREE.TorusGeometry(0.38, 0.085, 12, 28), 0xffffff, T(0, 0.46, -0.02, Math.PI / 2, 0, 0)));
     hp.push(part(sph(0.12, 8, 6), 0xffffff, T(0, 0.85, -0.02)));
     hp.push(part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(0.33, 0.32, -0.08)), part(rbox(0.12, 0.3, 0.3, 0.5), HAIRC.beanie, T(-0.33, 0.32, -0.08)));
   }
