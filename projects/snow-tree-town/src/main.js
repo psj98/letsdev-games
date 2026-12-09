@@ -4,7 +4,7 @@ import { Sky } from './sky.js';
 import { Input } from './input.js';
 import { Villagers, Skaters, setSkaterNight } from './npcs.js';
 import { PlayerPet, WildAnimals, Hearts } from './pets.js';
-import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT } from './player.js';
+import { Player, animateCharacter, gazeAt, DEFAULT_LOOK, OUTFITS, wearSkates, SKATE_LIFT, migrateLook, migrateOwned } from './player.js';
 import { Vehicle, pushOutBox, setVehicleNight } from './vehicles.js';
 import { Decals, footTex, tyreTex, rollTex, pawTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
@@ -73,8 +73,9 @@ class Game {
     // the world changed shape in v2: keep coins, materials, tree and clothes but not positions
     const v2 = store(SAVE), saved = v2 || {}, v1 = v2 ? null : store('stt-save-v1');
     const base = v2 || v1 || {};
-    const owned = {}; for (const [slot, o] of Object.entries(OUTFITS)) owned[slot] = [...new Set([...o.items.filter(i => !i.price && !i.hidden).map(i => i.id), ...((base.owned || {})[slot] || [])])];
-    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: { ...DEFAULT_LOOK, ...(base.look || {}) }, owned };
+    const bOwned = migrateOwned(base.owned || {});
+    const owned = {}; for (const [slot, o] of Object.entries(OUTFITS)) owned[slot] = [...new Set([...o.items.filter(i => !i.price && !i.hidden).map(i => i.id), ...(bOwned[slot] || [])])];
+    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: migrateLook({ ...DEFAULT_LOOK, ...(base.look || {}) }), owned };
     this.saved = saved;
   }
 
