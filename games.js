@@ -20,6 +20,17 @@ window.GAMES = [
     color: '#1f5e45',
   },
   {
+    id: 'jamojamo',
+    title: '자모자모',
+    desc: '하루에 한 단어, 자음·모음 6칸을 6번 안에 맞혀요. 맞힌 날은 잔디처럼 쌓여요.',
+    tags: ['단어', '퍼즐', '매일'],
+    genre: '퍼즐',
+    devices: '모바일 · PC',
+    added: '2026-12-09',
+    status: 'live',
+    color: '#3a9a4f',
+  },
+  {
     id: 'next-game',
     title: '다음 게임',
     desc: '새 게임을 만들고 있어요. 곧 여기에서 만나요!',
