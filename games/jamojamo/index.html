@@ -33,7 +33,6 @@ header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:8px 0}
 #board{display:grid;gap:6px}
 .row{display:grid;grid-template-columns:repeat(6,var(--t));gap:5px;align-items:center;position:relative}
-.row .word{position:absolute;left:calc(100% + 6px);font-size:13px;color:var(--sub);white-space:nowrap}
 .tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);font-weight:700;background:var(--card);transition:transform .08s}
 .tile.on{border-color:#9b958a;animation:pop .1s}
 .tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
@@ -311,7 +310,6 @@ function buildBoard() {
     const row = document.createElement('div');
     row.className = 'row';
     for (let c = 0; c < 6; c++) { const t = document.createElement('div'); t.className = 'tile'; row.append(t); }
-    const w = document.createElement('span'); w.className = 'word'; row.append(w);
     board.append(row);
   }
 }
@@ -323,7 +321,6 @@ function paintRow(r, keys, res) {
     t.textContent = keys[c] || '';
     t.className = 'tile' + (res ? ' ' + res[c] : keys[c] ? ' on' : '');
   }
-  row.querySelector('.word').textContent = res ? compose(keys) : '';
 }
 function paintCurrent() {
   if (rec.done) { preview.textContent = ''; return; }
@@ -417,7 +414,6 @@ function submit() {
     setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.className = 'tile flip ' + res[i]; }, 210); }, 0); // 여섯 칸을 한 번에 뒤집어요
   });
   setTimeout(() => {
-    row.querySelector('.word').textContent = compose([...g]);
     busy = false;
     paintKb();
     if (rec.done) {
