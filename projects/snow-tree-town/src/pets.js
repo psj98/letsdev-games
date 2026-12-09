@@ -158,6 +158,12 @@ export class PlayerPet {
     if (this.W.blocked(this.x, this.z, 0.25)) { this.x = pl.pos.x; this.z = pl.pos.z; }
     this.heading = pl.heading; this.speed = 0; this.sniff = 1; this.sx = this.x; this.sz = this.z;
   }
+  // nothing in the way along a straight walk from a to b?
+  clear(ax, az, bx, bz) {
+    const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.4);
+    for (let i = 1; i <= n; i++) { const k = i / n; if (this.W.blocked(ax + (bx - ax) * k, az + (bz - az) * k, 0.25)) return false; }
+    return true;
+  }
   update(dt, t, pl, look) {
     const m = this.mesh; if (!m) return;
     if (pl.vehicle) { m.visible = false; this.away = true; this.patT = 0; return; }
@@ -179,12 +185,41 @@ export class PlayerPet {
     if (look) { tx = this.x; tz = this.z; }
     const far = Math.hypot(px - this.x, pz - this.z);
     if (far > 16) this.place(pl);
+    // the player's footsteps: where they walked is always clear, so when a wall, a tree or a fence
+    // stands between the pet and the player, the pet follows the trail round it instead of pressing on
+    const tr = this.trail || (this.trail = []), last = tr[tr.length - 1];
+    if (!last || Math.hypot(px - last.x, pz - last.z) > 0.6) { tr.push({ x: px, z: pz }); if (tr.length > 80) tr.shift(); }
+    if (!this.clear(this.x, this.z, tx, tz)) {
+      if (idle && !look) this.sniff = 0; // a sniffing spot behind something: pick another next time
+      // (looked up a few times a second: the newest footstep the pet can walk straight to)
+      this.pickT = (this.pickT || 0) - dt;
+      if (this.pickT <= 0 || !this.pick) {
+        this.pickT = 0.25; this.pick = null;
+        for (let i = tr.length - 1; i >= 0 && i >= tr.length - 40; i--) if (this.clear(this.x, this.z, tr[i].x, tr[i].z)) { this.pick = tr[i]; break; }
+      }
+      if (this.pick) { tx = this.pick.x; tz = this.pick.z; }
+      if (this.pick && Math.hypot(tx - this.x, tz - this.z) < 0.5) this.pickT = 0; // reached it: look for the next one
+    } else this.pick = null;
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
     const want = d < 0.25 ? 0 : Math.min(pl.speed * 1.15 + 1.2, d * 2.4 + (far > 4 ? 3 : 0));
     this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (d > 0.05 && this.speed > 0.05) this.heading += angDiff(Math.atan2(dx, dz), this.heading) * Math.min(1, dt * 8);
     const nx = this.x + Math.sin(this.heading) * this.speed * dt, nz = this.z + Math.cos(this.heading) * this.speed * dt;
-    if (!W.blocked(nx, nz, 0.25)) { this.x = nx; this.z = nz; } else this.sniff = 0;
+    let moved = false;
+    if (!W.blocked(nx, nz, 0.25)) { this.x = nx; this.z = nz; moved = true; }
+    else {
+      // brushing an obstacle: slide along it, or try a little to either side
+      const r = W.resolve(nx, nz, 0.26);
+      if (!W.blocked(r.x, r.z, 0.25) && Math.hypot(r.x - this.x, r.z - this.z) > 1e-3) { this.x = r.x; this.z = r.z; moved = true; }
+      else for (const o of [0.6, -0.6, 1.2, -1.2]) {
+        const hx = this.heading + o, mx = this.x + Math.sin(hx) * this.speed * dt, mz = this.z + Math.cos(hx) * this.speed * dt;
+        if (!W.blocked(mx, mz, 0.25)) { this.x = mx; this.z = mz; moved = true; break; }
+      }
+      if (!moved) this.sniff = 0;
+    }
+    // stuck for a moment (nothing works) while the player is away: hop back beside them
+    this.stuck = !moved && want > 0.5 ? (this.stuck || 0) + dt : 0;
+    if (this.stuck > 1.2 && far > 2.5) { this.stuck = 0; this.place(pl); }
     // never stand inside the player
     const ox = this.x - px, oz = this.z - pz, od = Math.hypot(ox, oz);
     if (od < 0.7 && od > 1e-3) { this.x = px + ox / od * 0.7; this.z = pz + oz / od * 0.7; }
