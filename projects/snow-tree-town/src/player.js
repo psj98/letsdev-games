@@ -151,7 +151,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   }
   if (h === 'santa') {
     hp.push(part(cone(0.38, 0.7, 16), 0xd8322f, T(0, 0.88, -0.02)));
-    hp.push(part(cyl(0.41, 0.41, 0.14, 16), 0xffffff, T(0, 0.5, -0.02)));
+    hp.push(part(new THREE.TorusGeometry(0.37, 0.085, 12, 28), 0xffffff, T(0, 0.51, -0.02, Math.PI / 2, 0, 0)));
     hp.push(part(sph(0.1, 10, 8), 0xffffff, T(0, 1.25, -0.02)));
     hp.push(part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(0.33, 0.33, -0.08)), part(rbox(0.12, 0.25, 0.3, 0.5), hairC, T(-0.33, 0.33, -0.08)));
   }
