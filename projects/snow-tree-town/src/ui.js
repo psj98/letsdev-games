@@ -364,7 +364,7 @@ export class UI {
       const n = selCount(inv, sel, c);
       const chips = Object.entries(MATERIALS).filter(([id, m]) => m.cat === c && (!m.hidden || inv[id])).map(([id, m]) => {
         const has = (inv[id] || 0) > 0, on = has && sel.has(id);
-        return `<button type="button" class="chip${has ? '' : ' zero'}${on ? ' on' : ''}" data-id="${id}"${has ? '' : ' disabled'} aria-pressed="${on}"><img src="${this.icon(id)}" alt="">${esc(m.name)} ${inv[id] || 0}</button>`;
+        return `<button type="button" class="chip${has ? '' : ' zero'}${on ? ' on' : ''}" data-id="${id}"${has ? '' : ' disabled'} aria-pressed="${on}"><img src="${this.icon(id)}" alt=""><span class="nm">${esc(m.name)}</span><b class="ct">${inv[id] || 0}</b></button>`;
       }).join('');
       return `<div class="cat${n >= d.need ? ' ok' : ''}"><div class="ch"><h3 style="margin:0">${d.name}</h3><span>${d.name}${c === 'branch' ? '를' : '을'} 골라주세요.</span></div><div class="chips">${chips}</div></div>`;
     }).join('') + '<p class="note pickNote">달고 싶은 재료를 눌러 고르세요. 고른 재료 안에서 개수는 랜덤으로 정해져요.</p>';
