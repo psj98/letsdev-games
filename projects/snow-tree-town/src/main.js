@@ -631,6 +631,13 @@ class Game {
     else { const h = v.heading, fx = Math.sin(h), fz = Math.cos(h), k = Math.max(0, v.def.L / 2 - v.def.W / 2); for (const s of [-1, 0, 1]) pts.push({ x: c.x + fx * k * s, z: c.z + fz * k * s }); }
     return { x: c.x, y: c.y, z: c.z, pts };
   }
+  smashPile(sp) {
+    const y = sp.y ?? this.world.heightAt(sp.x, sp.z), r = sp.balls.reduce((m, b) => Math.max(m, b.r), 0.4);
+    this.snow.piles.splice(this.snow.piles.indexOf(sp), 1); this.snow.remove(sp); this.save();
+    sfx.burst();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; this.puff(sp.x + Math.cos(a) * r * 0.8, y + r * 0.6, sp.z + Math.sin(a) * r * 0.8, 1 + r); }
+    this.puff(sp.x, y + r, sp.z, 1.4 + r * 1.5);
+  }
   smashSnowman(sm) {
     const W = this.world, y = sm.y ?? W.heightAt(sm.x, sm.z);
     const pile = this.snow.piles.find(p => p.sm === sm);
@@ -859,6 +866,11 @@ class Game {
     const rad = pl.vehicle ? pl.vehicle.def.W / 2 + 1.2 : 1.9;
     // driving into a snowman knocks it to pieces
     if (pl.vehicle && Math.abs(pl.vehicle.speed) > 1.5) for (const sm of [...W.snowmen]) if (col.pts.some(p => Math.hypot(p.x - sm.x, p.z - sm.z) < pl.vehicle.def.W / 2 + 1.8)) this.smashSnowman(sm);
+    // and into a snowball (a lone ball or an unfinished pile) the same
+    if (pl.vehicle && Math.abs(pl.vehicle.speed) > 1.5) for (const sp of [...this.snow.piles]) {
+      if (sp.sm) continue; const br = sp.balls[0]?.r || 0.5;
+      if (col.pts.some(p => Math.hypot(p.x - sp.x, p.z - sp.z) < pl.vehicle.def.W / 2 + br + 0.9)) this.smashPile(sp);
+    }
     this.items.update(dt, t, col, rad, (m) => {
       this.state.inv[m.id] = (this.state.inv[m.id] || 0) + 1; sfx.pick();
       this.ui.updateHud(); this.ui.invPop(m.id);
