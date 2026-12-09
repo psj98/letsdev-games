@@ -619,6 +619,16 @@ export class World {
         if (w > 0 && H[idx] > floor) { H[idx] = lerp(H[idx], floor, w); changed = true; }
       }
     }
+    // the little park rinks: the ground under the ice is held flat just beneath it, so no snowy
+    // bump can rise through the ice, easing back to the slope a few metres past the rim
+    for (const k of this.rinks || []) {
+      const R = 12, i0 = Math.floor((k.x - R + SIZE / 2) / RES), i1 = Math.ceil((k.x + R + SIZE / 2) / RES), j0 = Math.floor((k.z - R + SIZE / 2) / RES), j1 = Math.ceil((k.z + R + SIZE / 2) / RES);
+      for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
+        const idx = j * W + i, d = Math.hypot(-SIZE / 2 + i * RES - k.x, -SIZE / 2 + j * RES - k.z), floor = k.y - 0.04;
+        if (d < 8.6) { if (H[idx] !== floor) { H[idx] = floor; changed = true; } }
+        else { const w = 1 - smoothstep(8.6, R, d); if (w > 0 && H[idx] > floor) { H[idx] = lerp(H[idx], floor, w); changed = true; } }
+      }
+    }
     if (!(changed || this.hDirty) || !this.terrainGeo) return;
     const pos = this.terrainGeo.attributes.position;
     for (let k = 0; k < pos.count; k++) { const i = Math.round((pos.getX(k) + SIZE / 2) / RES), j = Math.round((pos.getZ(k) + SIZE / 2) / RES); pos.setY(k, H[j * W + i]); }
@@ -824,7 +834,7 @@ export class World {
       if (rink) {
         P.solid.push(part(cyl(8, 8, 0.6, 32), 0xbfe3f2, T(x, y - 0.22, z)));
         P.solid.push(part(new THREE.TorusGeometry(8.1, 0.25, 6, 40), 0xffffff, T(x, y + 0.1, z, Math.PI / 2)));
-        this.rinks = (this.rinks || []).concat({ x, z, r: 8 });
+        this.rinks = (this.rinks || []).concat({ x, z, r: 8, y });
       }
       const nb = rink ? 4 : 3;
       for (let i = 0; i < nb; i++) { const b = i / nb * Math.PI * 2 + 0.4, br = rink ? 9.8 : 5.5; this.bench(x + Math.cos(b) * br, z + Math.sin(b) * br, Math.atan2(-Math.cos(b), -Math.sin(b))); }
