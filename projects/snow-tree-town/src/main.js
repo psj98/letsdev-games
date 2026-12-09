@@ -560,7 +560,7 @@ class Game {
     if (pl.vehicle) pl.vehicle.speed = 0; // parked for the photo
     this.photo = { yaw: pl.vehicle ? pl.vehicle.riderHeading : pl.heading, pitch: pl.vehicle ? 0.25 : 0.15, dist: pl.vehicle ? (pl.mesh.visible ? 5.5 : 7.5) : 4.2, look: false };
     document.body.classList.add('photo'); $('#photoUI').hidden = false;
-    $('#pLook').setAttribute('aria-pressed', 'false'); $('#pLook').textContent = '👀 다 같이 보기';
+    $('#pLook').setAttribute('aria-pressed', 'false'); $('#pLook').textContent = '👀 카메라 보기';
     this.input.enabled = false; this.input.move.x = this.input.move.y = 0;
     pl.speed = 0; // pressed while walking: stop at once
     sfx.enter();
@@ -577,10 +577,10 @@ class Game {
   togglePhotoLook() {
     const P = this.photo; if (!P) return;
     P.look = !P.look;
-    const btn = $('#pLook'); btn.setAttribute('aria-pressed', String(P.look)); btn.textContent = P.look ? '👀 보는 중…' : '👀 다 같이 보기';
+    const btn = $('#pLook'); btn.setAttribute('aria-pressed', String(P.look)); btn.textContent = P.look ? '👀 보는 중…' : '👀 카메라 보기';
     if (P.look) {
-      const pl = this.player, n = this.villagers.cameraLook(true, pl.pos.x, pl.pos.z, 16) + this.wild.cameraLook(true, pl.pos.x, pl.pos.z, 16);
-      const s = this.world.snowmen.filter(o => Math.hypot(o.x - pl.pos.x, o.z - pl.pos.z) < 16).length;
+      const pl = this.player, c = pl.vehicle ? pl.vehicle.center : pl.pos, n = this.villagers.cameraLook(true, c.x, c.z, 16) + this.wild.cameraLook(true, c.x, c.z, 16);
+      const s = this.world.snowmen.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < 16).length;
       this.ui.toast(n + s ? `근처 친구 ${n + s}명이 카메라를 봐요!` : '근처에 주민이나 눈사람이 없어요');
     } else { this.villagers.cameraLook(false); this.wild.cameraLook(false); }
   }
@@ -596,7 +596,12 @@ class Game {
     u.phone.visible = !this.player.vehicle;
     u.armR.rotation.x = -2.15; u.armR.rotation.z = 0.32;
     u.head.rotation.z = 0.1 + Math.sin(t * 1.4) * 0.02;
-    if (!this.player.vehicle) gazeAt(this.player.mesh, this.player.heading, this.camera.position);
+    const m = this.player.mesh;
+    if (!this.player.vehicle) gazeAt(m, this.player.heading, this.camera.position);
+    else { // riding: the mesh sits inside the vehicle, so gaze in world space
+      const wp = m.getWorldPosition(this._gp || (this._gp = new THREE.Vector3())), f = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(this._gq || (this._gq = new THREE.Quaternion())));
+      gazeAt({ position: wp, scale: m.scale, userData: m.userData }, Math.atan2(f.x, f.z), this.camera.position);
+    }
   }
   photoCamera(dt) {
     const P = this.photo, pl = this.player, W = this.world, v = pl.vehicle;
@@ -864,7 +869,7 @@ class Game {
 
     if (this.photo) this.selfiePose(t);
     this.pet.update(dt, t, pl, this.photo ? this.camera.position : null);
-    // snowmen near the camera keep looking at it while "다 같이 보기" is on
+    // snowmen near the camera keep looking at it while "카메라 보기" is on
     if (this.photo?.look) for (const s of W.snowmen) if (Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z) < 16) s.face = Math.atan2(this.camera.position.x - s.x, this.camera.position.z - s.z);
 
     // items
