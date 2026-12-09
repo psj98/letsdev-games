@@ -348,9 +348,6 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 #go{position:relative;overflow:hidden;isolation:isolate}
 #go{transition:transform .08s,box-shadow .08s,filter .08s;-webkit-tap-highlight-color:transparent}
 #go:not(:disabled):active,#go.pressed{transform:translateY(4px) scale(.97);box-shadow:0 1px 0 var(--red2);filter:brightness(.92)}
-#go.pressed::after{content:'';position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:rgba(255,255,255,.45);z-index:-1;animation:goRip .45s ease-out forwards}
-@keyframes goRip{to{transform:scale(18);opacity:0}}
-#start{transition:opacity .35s}#start.out{opacity:0;pointer-events:none}
 #go:disabled{background:#8f5a5a;box-shadow:0 5px 0 #6b3a3a} /* while loading, the button fills up like a progress bar */
 #go:disabled::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--red);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .35s ease-out}
 #go.slow::before{animation:goFill 5s cubic-bezier(.2,.7,.3,1) forwards} /* building the world blocks the page, so this part runs on its own */
