@@ -57,7 +57,8 @@ class Game {
     this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4) };
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.q.low, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, this.q.low ? 1.5 : 2));
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = this.q.low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    r.shadowMap.autoUpdate = false; this._shF = 0; // shadows are redrawn every other frame (see loop)
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.88; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1000);
@@ -616,6 +617,7 @@ class Game {
   snapPhoto() {
     if (!this.photo) return;
     // draw one fresh frame and copy it before the browser clears the buffer
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     const src = this.canvas, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.drawImage(src, 0, 0);
@@ -1165,6 +1167,7 @@ class Game {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
+    if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
   }

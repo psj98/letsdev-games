@@ -65,7 +65,7 @@ export class Items {
         diffuseColor.a = mix(diffuseColor.a, 0.9, fr);`);
     };
     this.bubbleMat = bubbleMat;
-    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 20, 14), bubbleMat, this.mats.length);
+    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 14, 9), bubbleMat, this.mats.length);
     this.bubbles.renderOrder = 5;
     // rim glow ring under bubbles
     // the item inside glows in its own colours at night
@@ -87,7 +87,7 @@ export class Items {
     this.coinMat = lampify(new THREE.MeshStandardMaterial({ color: 0xf6c12f, metalness: 0.7, roughness: 0.25, emissive: 0xb07a00, emissiveIntensity: 0.25 }));
     this.coinMesh = new THREE.InstancedMesh(coinGeo, this.coinMat, this.coins.length);
     this.coinRim = new THREE.InstancedMesh(coinRim, this.coinMat, this.coins.length);
-    this.coinMesh.castShadow = true;
+    // coins are small and spin: no shadow (they still sit over a soft blob)
     scene.add(this.coinMesh, this.coinRim);
     // a soft golden halo round every coin, shown at night
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.coins.length * 3), 3));
