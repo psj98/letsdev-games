@@ -98,10 +98,11 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .recent{margin-bottom:30px}
 .recent[hidden]{display:none}
 .recent h3{font-size:20px;margin:0 0 10px}
-.rrow{display:flex;gap:10px;flex-wrap:wrap}
-.rrow a{display:flex;align-items:center;gap:10px;background:var(--card);border:2.5px solid var(--line);border-radius:14px;padding:6px 14px 6px 6px;text-decoration:none;font-weight:700}
-.rrow img{width:54px;height:34px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
-.rrow small{font-weight:400;color:var(--mute)}
+.rrow{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.rrow::-webkit-scrollbar{display:none}
+.rrow a{flex:0 0 150px;display:flex;flex-direction:column;gap:6px;text-decoration:none;font-weight:700;font-size:15px;line-height:1.3}
+.rrow img{display:block;width:100%;aspect-ratio:16/10;height:auto;object-fit:cover;border-radius:12px;border:2.5px solid var(--line);background:var(--card)}
+.rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
 .btn2:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
@@ -258,14 +259,8 @@ footer p{margin:0}
   try { recent = JSON.parse(localStorage.getItem('portal:recent') || '[]'); } catch {}
   const rg = recent.map(r => ({ r, g: live.find(g => g.id === r.id) })).filter(x => x.g).slice(0, 4);
   if (rg.length && live.length >= 2) {
-    document.getElementById('rrow').innerHTML = rg.map(({ r, g }) => `<a href="${H.playUrl(g)}" data-id="${H.esc(g.id)}"><img src="${H.dir(g)}cover-640.webp" alt="" width="54" height="34" onerror="this.onerror=null;this.src='${H.dir(g)}cover.jpg'"><span>${H.esc(g.title)}<br><small>${H.esc(ago(r.t))}</small></span></a>`).join('');
+    document.getElementById('rrow').innerHTML = rg.map(({ g }) => `<a href="${H.playUrl(g)}" data-id="${H.esc(g.id)}"><img src="${H.dir(g)}cover-640.webp" alt="" width="150" height="94" loading="lazy" onerror="this.onerror=null;this.src='${H.dir(g)}cover.jpg'"><span>${H.esc(g.title)}</span></a>`).join('');
     document.getElementById('recent').hidden = false;
-  }
-  function ago(t) {
-    const m = Math.round((Date.now() - t) / 60000);
-    if (m < 1) return '방금 전'; if (m < 60) return m + '분 전';
-    const h = Math.round(m / 60); if (h < 24) return h + '시간 전';
-    return Math.round(h / 24) + '일 전';
   }
 
   // 게임 미리 받아 두기: 홈을 보는 동안 추천 게임을, 다른 카드는 손가락·마우스를 올릴 때 받아 둬요.
