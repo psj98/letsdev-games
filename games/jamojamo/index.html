@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>자모자모</title>
 <meta name="description" content="하루에 한 단어, 자음·모음 6칸을 맞혀요. 맞힌 날은 잔디로 쌓여요.">
-<script>try{if(JSON.parse(localStorage.getItem('jamojamo:v1')||'{}').cb)document.documentElement.classList.add('cb')}catch(e){}</script>
+<script>try{var h=document.documentElement;if(JSON.parse(localStorage.getItem('jamojamo:v1')||'{}').cb)h.classList.add('cb');var t=localStorage.getItem('theme');if(t==='light'||t==='dark')h.dataset.theme=t}catch(e){}</script>
 <meta name="theme-color" content="#fbf8f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<script>(function(){var t=document.documentElement.dataset.theme;if(t)document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=t==='dark'?'#171614':'#fbf8f1'})})()</script>
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <style>
 :root{
@@ -20,7 +21,7 @@
   color-scheme:light;
 }
 /* 어두운 화면: 기기 설정이 다크 모드면 자동으로 바뀌어요. 잔디는 잘한 날일수록 밝은 초록이에요 */
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#171614;--card:#22211e;--ink:#eeebe4;--sub:#a29d93;--line:#3a3833;
   --g:#3f9b52;--y:#c99a1c;--b:#5d6066;--key:#3a3833;
   --l5:#39d353;--l4:#2bb04a;--l3:#23893b;--l2:#1a6630;--l1:#134524;--lx:#9a4842;--l0:#2c2a27;
@@ -28,17 +29,30 @@
   --bar:#4a4741;--bar0:#2f2d29;--barx:#8a443e;--barxh:#c4524a;--ytext:#e0b33a;--toast:#eeebe4;--toastc:#171614;
   color-scheme:dark;
 }}
+:root[data-theme=dark]{
+  --bg:#171614;--card:#22211e;--ink:#eeebe4;--sub:#a29d93;--line:#3a3833;
+  --g:#3f9b52;--y:#c99a1c;--b:#5d6066;--key:#3a3833;
+  --l5:#39d353;--l4:#2bb04a;--l3:#23893b;--l2:#1a6630;--l1:#134524;--lx:#9a4842;--l0:#2c2a27;
+  --hover:#ffffff12;--on:#7a756c;--used:#232426;--usedc:#6c6e72;--shade:rgba(0,0,0,.6);--soft:#2c2a27;--field:#1b1a18;--dash:#3a3833;
+  --bar:#4a4741;--bar0:#2f2d29;--barx:#8a443e;--barxh:#c4524a;--ytext:#e0b33a;--toast:#eeebe4;--toastc:#171614;
+  color-scheme:dark;
+}
 /* 색약 모드: 초록·노랑 대신 주황·파랑. 잔디도 주황 단계, 실패는 파랑 */
 html.cb{
   --g:#f5793a;--y:#4f9ee8;--ytext:#2f7fcc;
   --l5:#a8430f;--l4:#d9631f;--l3:#f5893f;--l2:#f9b88a;--l1:#fde0c9;--lx:#a9c8ec;
   --barx:#8fb6e3;--barxh:#3f87cf;
 }
-@media (prefers-color-scheme:dark){html.cb{
+@media (prefers-color-scheme:dark){html.cb:not([data-theme=light]){
   --g:#e8702f;--y:#3f87cf;--ytext:#6fb0f0;
   --l5:#ff8c42;--l4:#e0702a;--l3:#b0561f;--l2:#7d3e18;--l1:#4d2812;--lx:#345a85;
   --barx:#2f5680;--barxh:#4f9ee8;
 }}
+html.cb[data-theme=dark]{
+  --g:#e8702f;--y:#3f87cf;--ytext:#6fb0f0;
+  --l5:#ff8c42;--l4:#e0702a;--l3:#b0561f;--l2:#7d3e18;--l1:#4d2812;--lx:#345a85;
+  --barx:#2f5680;--barxh:#4f9ee8;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
@@ -270,6 +284,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
       <li>문제는 <b>한국 시간 자정</b>에 바뀌고, 모두 같은 문제를 풀어요.</li>
       <li>지난 날 문제는 다시 풀 수 없어요. 맞힌 날은 <b>잔디</b>로 쌓여요.</li>
     </ul>
+    <label class="opt"><span><b>다크 모드</b><small>사이트 홈의 밝기 버튼과 같은 설정이에요</small></span><input type="checkbox" id="darkMode" role="switch"></label>
     <label class="opt"><span><b>색약 모드</b><small>초록·노랑 대신 주황·파랑으로 보여요</small></span><input type="checkbox" id="cbMode" role="switch"></label>
     <div class="btns"><button class="btn main jua" data-close>시작하기</button></div>
   </div>
@@ -743,6 +758,27 @@ function homeGuide() {
 }
 $('homeBtn').onclick = homeGuide;
 if (standalone()) $('homeBtn').hidden = true;
+
+// ── 다크 모드: 사이트 홈의 밝기 버튼과 같은 'theme' 값을 써요. 기기와 같은 쪽을 고르면 다시 기기 설정을 따라가요 ──
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : darkMq.matches; };
+function applyTheme() {
+  const h = document.documentElement;
+  let t = null; try { t = localStorage.getItem('theme'); } catch {}
+  if (t === 'light' || t === 'dark') h.dataset.theme = t; else delete h.dataset.theme;
+  const d = isDark();
+  $('darkMode').checked = d;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = h.dataset.theme ? (d ? '#171614' : '#fbf8f1') : (m.media.includes('dark') ? '#171614' : '#fbf8f1'); });
+}
+$('darkMode').addEventListener('change', e => {
+  const want = e.target.checked;
+  try { if (want === darkMq.matches) localStorage.removeItem('theme'); else localStorage.setItem('theme', want ? 'dark' : 'light'); } catch {}
+  applyTheme();
+});
+darkMq.addEventListener('change', applyTheme);
+addEventListener('storage', e => { if (e.key === 'theme') applyTheme(); });
+addEventListener('pageshow', applyTheme);
+applyTheme();
 
 // ── 색약 모드 ─────────────────────────────────────────
 function applyCb() {
