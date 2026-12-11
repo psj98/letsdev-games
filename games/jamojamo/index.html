@@ -68,9 +68,14 @@ header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
 .ibtn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--ink)}
 .ibtn:hover{background:var(--hover)}
 .ibtn svg{width:24px;height:24px}
-#themeBtn svg{width:22px;height:22px}
-#themeBtn .sun,html.is-dark #themeBtn .moon{display:none}
-html.is-dark #themeBtn .sun{display:block}
+/* 메뉴(오른쪽 위 ☰) */
+.menu{position:fixed;z-index:15;top:calc(58px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));width:240px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 14px 36px rgba(0,0,0,.22);animation:fade .12s}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 12px;border-radius:10px;font-size:16px;text-align:left;color:var(--ink);cursor:pointer}
+.mi:hover{background:var(--hover)}
+.mi span{flex:1;line-height:1.3}
+.mi small{display:block;font-size:12px;color:var(--sub)}
+#menuBtn[aria-expanded=true]{background:var(--hover)}
 
 /* 입력판 */
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:8px 0}
@@ -153,11 +158,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .opt{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--soft);cursor:pointer}
 .opt span{flex:1;line-height:1.35}
 .opt small{display:block}
-.opt input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:var(--on);position:relative;margin:0;cursor:pointer;transition:background .15s}
-.opt input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
-.opt input:checked{background:var(--g)}
-.opt input:checked::after{transform:translateX(18px)}
-.opt input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.opt input,.mi input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:var(--on);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.opt input::after,.mi input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.opt input:checked,.mi input:checked{background:var(--g)}
+.opt input:checked::after,.mi input:checked::after{transform:translateX(18px)}
+.opt input:focus-visible,.mi input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* 잔디 */
 #grass .sheet{max-width:920px}
@@ -206,10 +211,17 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 <body>
 <header>
   <h1 class="jua">자모자모 <small id="no"></small></h1>
-  <button class="ibtn" id="themeBtn" aria-label="다크 모드로 바꾸기" title="화면 밝기 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
-  <button class="ibtn" id="helpBtn" aria-label="도움말"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg></button>
   <button class="ibtn" id="grassBtn" aria-label="잔디 기록 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1.3" style="fill:var(--l2)"/><rect x="9.5" y="3" width="5" height="5" rx="1.3" style="fill:var(--l4)"/><rect x="16" y="3" width="5" height="5" rx="1.3" style="fill:var(--l1)"/><rect x="3" y="9.5" width="5" height="5" rx="1.3" style="fill:var(--l5)"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.3" style="fill:var(--l0)"/><rect x="16" y="9.5" width="5" height="5" rx="1.3" style="fill:var(--l3)"/><rect x="3" y="16" width="5" height="5" rx="1.3" style="fill:var(--l3)"/><rect x="9.5" y="16" width="5" height="5" rx="1.3" style="fill:var(--l5)"/><rect x="16" y="16" width="5" height="5" rx="1.3" style="fill:var(--l2)"/></svg></button>
+  <button class="ibtn" id="menuBtn" aria-label="메뉴" aria-haspopup="true" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
+<div class="menu" id="menu" hidden>
+  <label class="mi"><span>다크 모드</span><input type="checkbox" id="darkSw" role="switch"></label>
+  <label class="mi"><span>색약 모드<small>초록·노랑 대신 주황·파랑</small></span><input type="checkbox" id="cbMode" role="switch"></label>
+  <hr>
+  <button class="mi" id="mHelp">도움말</button>
+  <button class="mi" id="mMove">기록 옮기기</button>
+  <button class="mi" id="mHome">홈 화면에 추가하기</button>
+</div>
 <main>
   <div id="board" aria-live="polite"></div>
 </main>
@@ -287,8 +299,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
       <li>국어사전(표준국어대사전)에 있는 단어만 넣을 수 있어요.</li>
       <li>문제는 <b>한국 시간 자정</b>에 바뀌고, 모두 같은 문제를 풀어요.</li>
       <li>지난 날 문제는 다시 풀 수 없어요. 맞힌 날은 <b>잔디</b>로 쌓여요.</li>
+      <li>다크 모드·색약 모드는 오른쪽 위 <b>☰ 메뉴</b>에서 바꿀 수 있어요.</li>
     </ul>
-    <label class="opt"><span><b>색약 모드</b><small>초록·노랑 대신 주황·파랑으로 보여요</small></span><input type="checkbox" id="cbMode" role="switch"></label>
     <div class="btns"><button class="btn main jua" data-close>시작하기</button></div>
   </div>
 </div>
@@ -515,7 +527,7 @@ kb.addEventListener('click', e => { const b = e.target.closest('.k'); if (b) { p
 const CODE = { KeyQ:'ㅂ',KeyW:'ㅈ',KeyE:'ㄷ',KeyR:'ㄱ',KeyT:'ㅅ',KeyY:'ㅛ',KeyU:'ㅕ',KeyI:'ㅑ',KeyO:'ㅐ',KeyP:'ㅔ',KeyA:'ㅁ',KeyS:'ㄴ',KeyD:'ㅇ',KeyF:'ㄹ',KeyG:'ㅎ',KeyH:'ㅗ',KeyJ:'ㅓ',KeyK:'ㅏ',KeyL:'ㅣ',KeyZ:'ㅋ',KeyX:'ㅌ',KeyC:'ㅊ',KeyV:'ㅍ',KeyB:'ㅠ',KeyN:'ㅜ',KeyM:'ㅡ' };
 const SHIFT = { 'ㅂ':'ㅃ','ㅈ':'ㅉ','ㄷ':'ㄸ','ㄱ':'ㄲ','ㅅ':'ㅆ','ㅐ':'ㅒ','ㅔ':'ㅖ' };
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeModals(); return; }
+  if (e.key === 'Escape') { closeModals(); setMenu(false); return; }
   if (e.target.closest?.('textarea,input')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Enter') { if (document.activeElement?.tagName === 'BUTTON' && document.querySelector('.modal.open')) return; e.preventDefault(); flash('enter'); press('enter'); return; }
@@ -535,7 +547,13 @@ function closeModals() { for (const m of document.querySelectorAll('.modal.open'
 for (const m of document.querySelectorAll('.modal')) {
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('open'); });
 }
-$('helpBtn').onclick = () => openModal('help');
+const menu = $('menu');
+function setMenu(open) { menu.hidden = !open; $('menuBtn').setAttribute('aria-expanded', open); }
+$('menuBtn').onclick = e => { e.stopPropagation(); setMenu(menu.hidden); };
+document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) setMenu(false); });
+$('mHelp').onclick = () => { setMenu(false); openModal('help'); };
+$('mMove').onclick = () => { setMenu(false); $('moveBtn').click(); };
+$('mHome').onclick = () => { setMenu(false); homeGuide(); };
 $('grassBtn').onclick = () => openGrass();
 $('rGrass').onclick = () => { $('result').classList.remove('open'); openGrass(); };
 
@@ -760,9 +778,9 @@ function homeGuide() {
   openModal('home');
 }
 $('homeBtn').onclick = homeGuide;
-if (standalone()) $('homeBtn').hidden = true;
+if (standalone()) $('homeBtn').hidden = $('mHome').hidden = true;
 
-// ── 다크 모드(오른쪽 위 달/해 버튼): 사이트 홈의 밝기 버튼과 같은 'theme' 값을 써요. 기기와 같은 쪽을 고르면 다시 기기 설정을 따라가요 ──
+// ── 다크 모드(☰ 메뉴 안 스위치): 사이트 홈의 밝기 버튼과 같은 'theme' 값을 써요. 기기와 같은 쪽을 고르면 다시 기기 설정을 따라가요 ──
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : darkMq.matches; };
 function applyTheme() {
@@ -770,12 +788,11 @@ function applyTheme() {
   let t = null; try { t = localStorage.getItem('theme'); } catch {}
   if (t === 'light' || t === 'dark') h.dataset.theme = t; else delete h.dataset.theme;
   const d = isDark();
-  h.classList.toggle('is-dark', d);
-  $('themeBtn').setAttribute('aria-label', d ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기');
+  $('darkSw').checked = d;
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = h.dataset.theme ? (d ? '#171614' : '#fbf8f1') : (m.media.includes('dark') ? '#171614' : '#fbf8f1'); });
 }
-$('themeBtn').addEventListener('click', () => {
-  const want = !isDark();
+$('darkSw').addEventListener('change', e => {
+  const want = e.target.checked;
   try { if (want === darkMq.matches) localStorage.removeItem('theme'); else localStorage.setItem('theme', want ? 'dark' : 'light'); } catch {}
   applyTheme();
 });
