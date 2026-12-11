@@ -5,6 +5,7 @@
   옛말로만 실린 단어는 빼요.
 - 정답 단어: projects/jamojamo/answers.txt (한 줄 = 하루, 첫 줄이 1번 문제). 순서를 바꾸면 지난 문제가 바뀌니
   새 단어는 끝에만 덧붙여 주세요. 모든 정답은 위 사전에 있어야 해요 (없으면 멈춰요).
+- 정답 뜻풀이: projects/jamojamo/meanings.tsv (scripts/make-jamojamo-meanings.py 가 만들어요). 정답마다 하나씩 있어야 해요.
 
 실행: python3 scripts/make-jamojamo-words.py [사전 폴더]
       사전 폴더에 wordslistUnique.txt, korean_dictionary1.json, korean_dictionary2.json 이 없으면 내려받아요.
@@ -62,8 +63,18 @@ if bad or dup:
 w2 = ''.join(w for w in valid if len(w) == 2)
 w3 = ''.join(w for w in valid if len(w) == 3)
 assert len(w2) // 2 + len(w3) // 3 == len(valid)
-# 정답은 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집어서 base64)
-enc = base64.b64encode('|'.join(answers)[::-1].encode()).decode()
+meanings = {}
+for line in (root / 'projects/jamojamo/meanings.tsv').read_text(encoding='utf-8').split('\n'):
+    if line.strip():
+        w, *m = line.split('\t')
+        meanings[w] = m
+nomean = [w for w in answers if not meanings.get(w)]
+if nomean:
+    sys.exit(f'뜻풀이가 없어요 (python3 scripts/make-jamojamo-meanings.py 를 먼저 실행해 주세요): {nomean}')
+# 정답과 뜻풀이는 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집어서 base64)
+# 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2
+payload = '\n'.join('\t'.join([w] + meanings[w]) for w in answers)
+enc = base64.b64encode(payload[::-1].encode()).decode()
 js = ('// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.txt 를 고친 뒤 python3 scripts/make-jamojamo-words.py 를 실행해요.\n'
       '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리 (2음절·3음절 단어를 이어 붙인 문자열)\n'
       f'window.JAMO_WORDS = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)}, a: {json.dumps(enc)} }};\n')
