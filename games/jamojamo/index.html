@@ -95,6 +95,15 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 
 /* 잔디 */
 #grass .sheet{max-width:920px}
+.dist{margin:4px 0 14px}
+.dist h3{margin:0 0 6px;font-size:15px;text-align:center}
+.dist .dr{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:center;margin:3px 0;font-size:13px}
+.dist .dr>span{text-align:right;color:var(--sub)}
+.dist .bar{min-width:24px;height:20px;border-radius:6px;background:#cfcac0;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;transition:width .35s ease}
+.dist .bar.zero{background:#e6e1d7;color:var(--sub)}
+.dist .dr.x .bar:not(.zero){background:#e88c84}
+.dist .dr.hl .bar{background:var(--g);color:#fff}
+.dist .dr.x.hl .bar{background:#d9534a}
 .gsum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:6px 0 14px}
 .gsum div{background:#f4f1ea;border-radius:14px;padding:10px 4px}
 .gsum b{display:block;font-size:24px}
@@ -146,6 +155,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <h2 class="jua" id="rTitle"></h2>
     <div class="answer"><b class="jua" id="rWord"></b><span id="rJamo"></span></div>
     <div class="stats" id="rStats"></div>
+    <div class="dist" id="rDist"></div>
     <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
     <div class="btns"><button class="btn" id="rGrass">잔디 보기</button><button class="btn main jua" id="rShare">결과 공유</button></div>
   </div>
@@ -156,6 +166,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <h2 class="jua" id="gTitle">나의 잔디</h2>
     <div class="gsum" id="gSum"></div>
+    <div class="dist" id="gDist"></div>
     <div class="ynav"><button id="yPrev" aria-label="이전 해">‹</button><b class="jua" id="yLabel"></b><button id="yNext" aria-label="다음 해">›</button></div>
     <div class="gwrap" id="gWrap"><div class="gcal" id="gCal"></div></div>
     <div class="legend">
@@ -451,19 +462,31 @@ function stats() {
   let streak = 0, n = keyToNum(kstKey());
   if (!store.days[numToKey(n)]?.done) n--; // 오늘 아직 안 풀었으면 어제부터 세요
   while (store.days[numToKey(n)]?.win) { streak++; n--; }
-  return { played, wins, best, streak, rate: played ? Math.round(wins / played * 100) : 0 };
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, x: 0 }; // 몇 번 만에 맞혔는지
+  for (const k of keys) dist[store.days[k].win ? store.days[k].g.length : 'x']++;
+  return { played, wins, best, streak, dist, rate: played ? Math.round(wins / played * 100) : 0 };
 }
 function statHtml(s) {
   return [[s.streak, '연속 성공'], [s.best, '최고 연속'], [s.rate + '%', '정답률'], [s.played, '푼 날']]
     .map(([v, l]) => `<div><b class="jua">${v}</b><span>${l}</span></div>`).join('');
 }
 
+function distHtml(s, hl) { // hl: 오늘 결과 칸 (1~6 또는 'x')를 진하게
+  const max = Math.max(1, ...Object.values(s.dist));
+  return '<h3>몇 번 만에 맞혔나</h3>' + ['1', '2', '3', '4', '5', '6', 'x'].map(t => {
+    const n = s.dist[t];
+    return `<div class="dr${t === 'x' ? ' x' : ''}${String(hl) === t ? ' hl' : ''}"><span>${t === 'x' ? '실패' : t + '번'}</span>`
+      + `<div class="bar${n ? '' : ' zero'}" style="width:${Math.max(8, n / max * 100)}%">${n}</div></div>`;
+  }).join('');
+}
 function openResult() {
   if (!rec.done) return;
   $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
   $('rWord').textContent = answer;
   $('rJamo').textContent = ansKeys.join(' ');
-  $('rStats').innerHTML = statHtml(stats());
+  const st = stats();
+  $('rStats').innerHTML = statHtml(st);
+  $('rDist').innerHTML = distHtml(st, rec.win ? rec.g.length : 'x');
   tick();
   openModal('result');
 }
@@ -496,7 +519,9 @@ const level = r => !r?.done ? '' : !r.win ? 'lvx' : r.g.length <= 2 ? 'lv5' : 'l
 function openGrass() {
   gYear = +kstKey().slice(0, 4);
   gSel = null;
-  $('gSum').innerHTML = statHtml(stats());
+  const st = stats();
+  $('gSum').innerHTML = statHtml(st);
+  $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
   drawGrass();
   $('gDetail').innerHTML = '<p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p>';
   openModal('grass');
@@ -602,7 +627,9 @@ $('xLoad').onclick = () => {
   toast(n ? `${n}일치 기록을 가져왔어요` : '새로 가져올 기록이 없어요', 2200);
   if (n) {
     startDay();
-    $('gSum').innerHTML = statHtml(stats());
+    const st = stats();
+    $('gSum').innerHTML = statHtml(st);
+    $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
     drawGrass();
   }
 };
