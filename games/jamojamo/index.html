@@ -141,8 +141,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 
 /* 잔디 */
 #grass .sheet{max-width:920px}
-.dist{margin:4px 0 14px}
-.dist h3{margin:0 0 6px;font-size:15px;text-align:center}
+.dist{margin:14px 0 14px}
 .dist .dr{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:center;margin:3px 0;font-size:13px}
 .dist .dr>span{text-align:right;color:var(--sub)}
 .dist .bar{min-width:24px;height:20px;border-radius:6px;background:var(--bar);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;transition:width .35s ease}
@@ -542,7 +541,7 @@ function statHtml(s) {
 
 function distHtml(s, hl) { // hl: 오늘 결과 칸 (1~6 또는 'x')를 진하게
   const max = Math.max(1, ...Object.values(s.dist));
-  return '<h3>몇 번 만에 맞혔나</h3>' + ['1', '2', '3', '4', '5', '6', 'x'].map(t => {
+  return ['1', '2', '3', '4', '5', '6', 'x'].map(t => {
     const n = s.dist[t];
     return `<div class="dr${t === 'x' ? ' x' : ''}${String(hl) === t ? ' hl' : ''}"><span>${t === 'x' ? '실패' : t + '번'}</span>`
       + `<div class="bar${n ? '' : ' zero'}" style="width:${Math.max(8, n / max * 100)}%">${n}</div></div>`;
