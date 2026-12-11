@@ -213,6 +213,12 @@ footer p{margin:0}
     else { root.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} }
     paint();
   });
+  // 게임 안(자모자모 도움말)에서 바꾼 설정도 돌아왔을 때 반영해요
+  var sync = function () { var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t === 'light' || t === 'dark') root.dataset.theme = t; else { delete root.dataset.theme;
+      document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { m.content = m.media.indexOf('dark') > -1 ? '#18160f' : '#faf8f4'; }); }
+    paint(); };
+  addEventListener('pageshow', sync); addEventListener('storage', function (e) { if (e.key === 'theme') sync(); });
   mq.addEventListener('change', paint); paint();
 })();
 </script>
