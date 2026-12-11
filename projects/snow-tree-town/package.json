@@ -17,7 +17,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "three": "^0.170.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "vite": "^5.4.21",
