@@ -35,6 +35,15 @@ for (const g of live) {
     .replace(/<meta name="description"[^>]*>\n?/, '')
     .replace('<head>\n', `<head>\n<!-- 자동 생성 파일이에요. 고치려면 play.html 이나 games.js 를 고친 뒤 node scripts/make-game-pages.mjs 를 실행해요. -->\n<base href="../../">\n<meta name="description" content="${esc(g.desc)}">\n`)
     .replace('<script src="games.js"></script>', `<script>window.GAME_ID = ${JSON.stringify(g.id)};</script>\n<script src="games.js"></script>`);
+  // 게임 폴더에 manifest.webmanifest 가 있으면, 홈 화면에 추가했을 때 그 게임이 바로 열리는 아이콘이 돼요
+  if (fs.existsSync(`${root}games/${g.id}/manifest.webmanifest`)) {
+    const dir = `games/${encodeURIComponent(g.id)}/`;
+    html = html
+      .replace(/<link rel="manifest" href="[^"]*">/, `<link rel="manifest" href="${dir}manifest.webmanifest">`)
+      .replace(/<meta name="apple-mobile-web-app-title" content="[^"]*">/, `<meta name="apple-mobile-web-app-title" content="${esc(g.title)}">`);
+    if (fs.existsSync(`${root}games/${g.id}/apple-touch-icon.png`))
+      html = html.replace(/<link rel="apple-touch-icon" href="[^"]*">/, `<link rel="apple-touch-icon" href="${dir}apple-touch-icon.png">`);
+  }
   fs.mkdirSync(`${root}g/${g.id}`, { recursive: true });
   fs.writeFileSync(`${root}g/${g.id}/index.html`, html);
   console.log('g/' + g.id + '/');

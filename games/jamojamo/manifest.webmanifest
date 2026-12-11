@@ -1,0 +1,17 @@
+{
+  "id": "/g/jamojamo/",
+  "name": "자모자모",
+  "short_name": "자모자모",
+  "description": "하루에 한 단어, 자음·모음 6칸을 6번 안에 맞혀요.",
+  "lang": "ko",
+  "start_url": "/g/jamojamo/",
+  "scope": "/g/jamojamo/",
+  "display": "standalone",
+  "background_color": "#fbf8f1",
+  "theme_color": "#fbf8f1",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
