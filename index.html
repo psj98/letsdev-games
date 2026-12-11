@@ -50,10 +50,12 @@ header{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:10px
 nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 nav a{font-weight:700;text-decoration:none;padding:10px 14px;border-radius:999px}
 nav a:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.themeBtn{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:none;color:inherit;cursor:pointer}
-.themeBtn:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.themeBtn{order:2;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:none;color:inherit;cursor:pointer}
+@media (hover:hover){.themeBtn:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}}
 .themeBtn svg{width:22px;height:22px}
 .themeBtn .sun{display:none}
+nav{order:1}
+@media (max-width:760px){.themeBtn{order:0;margin-left:auto}}
 :root.is-dark .themeBtn .sun{display:block}:root.is-dark .themeBtn .moon{display:none}
 .feat{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center;padding-top:20px;padding-bottom:clamp(28px,4vw,56px)}
 .cart{position:relative;display:block;border:3px solid var(--line);border-radius:22px;background:var(--card);padding:12px;box-shadow:8px 8px 0 var(--line);text-decoration:none;transition:transform .15s,box-shadow .15s}
@@ -132,7 +134,8 @@ footer p{margin:0}
     <svg viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><rect x="4" y="4" width="40" height="40" rx="11" fill="#1f4fd6" shape-rendering="geometricPrecision"/><g fill="#7ee07a"><rect x="22" y="9" width="4" height="4"/><rect x="26" y="7" width="4" height="4"/></g><g fill="#fff"><rect x="18" y="13" width="12" height="4"/><rect x="14" y="17" width="20" height="4"/><rect x="10" y="21" width="28" height="12"/><rect x="12" y="33" width="24" height="3"/></g><rect x="16" y="24" width="4" height="5" fill="#1c1a17"/><rect x="28" y="24" width="4" height="5" fill="#1c1a17"/><rect x="21" y="29" width="6" height="2" fill="#ff4f3b"/></svg>
     <span id="siteName">letsdev.games</span>
   </a>
-  <nav aria-label="바로가기"><a href="#games">모든 게임</a><a href="#about">소개</a><button type="button" id="themeBtn" class="themeBtn" aria-label="다크 모드로 바꾸기" title="화면 밝기 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button></nav>
+  <button type="button" id="themeBtn" class="themeBtn" aria-label="다크 모드로 바꾸기" title="화면 밝기 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+  <nav aria-label="바로가기"><a href="#games">모든 게임</a><a href="#about">소개</a></nav>
 </header>
 
 <main>
