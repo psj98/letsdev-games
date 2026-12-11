@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>스노우 트리 타운</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Do+Hyeon&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 /*
 VOICE: cozy winter toy-town, playful and warm, never noisy.
@@ -18,7 +16,7 @@ LAYOUT: status tag top-left, clock + map top-right, actions bottom; sheets slide
 :root{--red:#d8322f;--red2:#b5241f;--pine:#1f5e45;--pine2:#174a36;--gold:#f2b632;--snow:#fbfdff;--ink:#1d2a33;--mute:#5d6b75;--line:rgba(29,42,51,.12);
   --safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#0d1730;color:var(--ink);font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1730;color:var(--ink);font:16px/1.45 Jua,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -84,7 +82,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .ib{width:44px;height:44px;display:grid;place-items:center;font-size:22px;line-height:1;padding:0}
 .ib:active{transform:translateY(2px)}
 #dn{width:44px;height:44px;display:grid;place-items:center;padding:0}
-#gfx{width:44px;height:44px;display:grid;place-items:center;padding:0;font:800 13px/1 system-ui,sans-serif;color:#8a949c;letter-spacing:.02em}#gfx.on{color:#d8322f}
+#gfx{width:44px;height:44px;display:grid;place-items:center;padding:0;font:800 13px/1 Pretendard,system-ui,sans-serif;color:#8a949c;letter-spacing:.02em}#gfx.on{color:#d8322f}
 #dn svg{width:28px;height:28px}
 #music{width:44px;height:44px;display:grid;place-items:center}
 #music.on{box-shadow:0 0 0 3px var(--gold),0 6px 18px rgba(10,20,40,.18)}
@@ -338,7 +336,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 @media (max-width:860px){.pcHint{font-size:12px;gap:6px}.pcHint .keys{gap:7px}.pcHint kbd{font-size:11px;padding:0 5px;margin-right:4px}}
 .pcHint kbd{font:inherit;font-size:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:6px;padding:1px 7px;margin-right:6px}
 #pad .round{position:relative}
-.kb{position:absolute;right:-3px;bottom:-3px;font:700 11px/1 system-ui,sans-serif;background:#1d2a33;color:#fff;border-radius:6px;padding:3px 5px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.kb{position:absolute;right:-3px;bottom:-3px;font:700 11px/1 Pretendard,system-ui,sans-serif;background:#1d2a33;color:#fff;border-radius:6px;padding:3px 5px;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .outfit.fresh{animation:freshGlow 1.2s ease-in-out 3}
 @keyframes freshGlow{0%,100%{box-shadow:0 0 0 0 rgba(242,182,50,0)}50%{box-shadow:0 0 0 5px rgba(242,182,50,.9)}}
 .leafRow{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:8px 12px;background:#eef6f0;border:2px solid #cfe5d6;border-radius:14px}
