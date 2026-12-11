@@ -40,6 +40,7 @@ html.cb{
   --barx:#2f5680;--barxh:#4f9ee8;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
@@ -122,6 +123,13 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .help ul{padding-left:20px;margin:8px 0}
 .help li{margin:4px 0}
 .help small{color:var(--sub)}
+.homeic{display:flex;align-items:center;gap:12px;margin:6px 0 12px;padding:10px 12px;border-radius:14px;background:var(--soft)}
+.homeic img{border-radius:14px;flex:none}
+.homeic small{display:block;color:var(--sub);margin-top:2px}
+#home ol{padding-left:22px;margin:8px 0;line-height:1.55}
+#home small{color:var(--sub)}
+#home .warn{padding:10px 12px;border-radius:12px;background:var(--soft);margin:8px 0}
+#home .warn a{color:var(--g);font-weight:700}
 .opt{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--soft);cursor:pointer}
 .opt span{flex:1;line-height:1.35}
 .opt small{display:block}
@@ -197,6 +205,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <div class="dist" id="rDist"></div>
     <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
     <div class="btns"><button class="btn" id="rGrass">잔디 보기</button><button class="btn main jua" id="rShare">결과 공유</button></div>
+    <button class="move" id="homeBtn">홈 화면에 추가하기</button>
   </div>
 </div>
 
@@ -213,6 +222,17 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     </div>
     <div class="gdetail" id="gDetail"><p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p></div>
     <button class="move" id="moveBtn">기록 옮기기</button>
+  </div>
+</div>
+
+<div class="modal" id="home" role="dialog" aria-modal="true" aria-labelledby="hmTitle">
+  <div class="sheet">
+    <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 class="jua" id="hmTitle">홈 화면에 추가하기</h2>
+    <div class="homeic"><img src="icon-192.png" alt="" width="64" height="64"><span><b>자모자모</b><small>아이콘을 누르면 바로 오늘 문제가 열려요</small></span></div>
+    <div id="hmBody"></div>
+    <p><small>홈 화면에서 열면 앱처럼 전체 화면으로 떠요. 브라우저가 오래 안 쓴 사이트의 기록을 지우는 일도 줄어요.</small></p>
+    <div class="btns"><button class="btn main jua" data-close>알겠어요</button></div>
   </div>
 </div>
 
@@ -545,7 +565,9 @@ function openResult() {
 function shareText(r) {
   const emoji = store.cb ? { g: '🟧', y: '🟦', b: '⬜' } : { g: '🟩', y: '🟨', b: '⬜' };
   const lines = r.g.map(g => judge([...g], split(r.w)).map(x => emoji[x]).join(''));
-  return `자모자모 #${r.n} ${r.win ? r.g.length : 'X'}/6\n${lines.join('\n')}\nhttps://letsdev-games.vercel.app/g/jamojamo/`;
+  const st = r === rec ? stats().streak : 0;
+  const fire = r.win && st >= 2 ? ` 🔥${st}일 연속` : '';
+  return `자모자모 #${r.n} ${r.win ? r.g.length : 'X'}/6${fire}\n${lines.join('\n')}\nhttps://letsdev-games.vercel.app/g/jamojamo/`;
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
@@ -693,6 +715,32 @@ function tick() {
 }
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+// ── 홈 화면에 추가 ─────────────────────────────────────
+function topWin() { try { return window.top.location.href ? window.top : window; } catch { return window; } }
+function standalone() {
+  const t = topWin();
+  return t.matchMedia?.('(display-mode: standalone)').matches || t.navigator.standalone === true;
+}
+function homeGuide() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const steps = inApp
+    ? `<div class="warn">지금은 앱 안의 브라우저라 홈 화면에 추가할 수 없어요. 오른쪽 위(또는 아래) 메뉴에서 <b>다른 브라우저로 열기</b>를 누른 뒤, 거기서 다시 이 버튼을 눌러 주세요.</div>`
+    : ios
+    ? `<ol><li>사파리 화면 아래(또는 위)의 <b>공유 버튼</b>을 눌러요.</li><li>목록을 내려 <b>홈 화면에 추가</b>를 눌러요.</li><li>오른쪽 위 <b>추가</b>를 누르면 끝!</li></ol><p><small>크롬 앱이라면 주소창 오른쪽 공유 버튼에서 같은 메뉴를 찾을 수 있어요.</small></p>`
+    : android
+    ? `<ol><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 눌러요.</li><li><b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러요.</li><li><b>추가</b>를 누르면 끝!</li></ol><p><small>삼성 인터넷이라면 아래 <b>≡ 메뉴 → 현재 페이지 추가 → 홈 화면</b>이에요.</small></p>`
+    : `<ol><li>크롬이나 엣지 주소창 오른쪽의 <b>설치 아이콘</b>을 눌러요.</li><li>아이콘이 없으면 <b>⋮ 메뉴 → 전송, 저장, 공유 → 바로가기 만들기</b>(또는 <b>앱 → 설치</b>)를 눌러요.</li></ol><p><small>휴대폰에서 하면 더 편해요.</small></p>`;
+  const t = topWin(), here = /\/g\/jamojamo\/?$/.test(t.location.pathname);
+  const go = here ? '' : `<div class="warn">자모자모 전용 주소에서 추가해야 아이콘을 눌렀을 때 바로 이 게임이 열려요. <a href="/g/jamojamo/" target="_top">자모자모 주소로 열기</a></div>`;
+  $('hmBody').innerHTML = go + steps;
+  openModal('home');
+}
+$('homeBtn').onclick = homeGuide;
+if (standalone()) $('homeBtn').hidden = true;
 
 // ── 색약 모드 ─────────────────────────────────────────
 function applyCb() {
