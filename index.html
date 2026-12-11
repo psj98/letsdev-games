@@ -50,9 +50,9 @@ header{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:10px
 nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 nav a{font-weight:700;text-decoration:none;padding:10px 14px;border-radius:999px}
 nav a:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.themeBtn{order:2;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:none;color:inherit;cursor:pointer}
+.themeBtn{order:2;display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border:2px solid var(--line);border-radius:999px;background:var(--card);color:inherit;cursor:pointer}
 @media (hover:hover){.themeBtn:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}}
-.themeBtn svg{width:22px;height:22px}
+.themeBtn svg{width:20px;height:20px}
 .themeBtn .sun{display:none}
 nav{order:1}
 @media (max-width:760px){.themeBtn{order:0;margin-left:auto}}
