@@ -5,15 +5,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>자모자모</title>
 <meta name="description" content="하루에 한 단어, 자음·모음 6칸을 맞혀요. 맞힌 날은 잔디로 쌓여요.">
-<meta name="theme-color" content="#fbf8f1">
+<meta name="theme-color" content="#fbf8f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <style>
 :root{
   --bg:#fbf8f1;--card:#fff;--ink:#1c1a17;--sub:#6f6a60;--line:#e4ded2;
   --g:#3a9a4f;--y:#e9b21c;--b:#8d9096;--key:#ebe6db;
   --l5:#14632b;--l4:#2a9443;--l3:#4cbb63;--l2:#8bd99a;--l1:#c6efcd;--lx:#f5b5b0;--l0:#ebe7de;
+  --hover:#0000000a;--on:#9b958a;--used:#b9bbbf;--usedc:#fff;--shade:rgba(28,26,23,.45);--soft:#f4f1ea;--field:#fdfcf9;--dash:#e0dbd0;
+  --bar:#cfcac0;--bar0:#e6e1d7;--barx:#e88c84;--barxh:#d9534a;--ytext:#c79400;--toast:#1c1a17;--toastc:#fff;
   --t:min(52px,calc((100vw - 40px) / 7.2),calc((100dvh - 330px) / 6.9));
+  color-scheme:light;
 }
+/* 어두운 화면: 기기 설정이 다크 모드면 자동으로 바뀌어요. 잔디는 잘한 날일수록 밝은 초록이에요 */
+@media (prefers-color-scheme:dark){:root{
+  --bg:#171614;--card:#22211e;--ink:#eeebe4;--sub:#a29d93;--line:#3a3833;
+  --g:#3f9b52;--y:#c99a1c;--b:#5d6066;--key:#3a3833;
+  --l5:#39d353;--l4:#2bb04a;--l3:#23893b;--l2:#1a6630;--l1:#134524;--lx:#9a4842;--l0:#2c2a27;
+  --hover:#ffffff12;--on:#7a756c;--used:#232426;--usedc:#6c6e72;--shade:rgba(0,0,0,.6);--soft:#2c2a27;--field:#1b1a18;--dash:#3a3833;
+  --bar:#4a4741;--bar0:#2f2d29;--barx:#8a443e;--barxh:#c4524a;--ytext:#e0b33a;--toast:#eeebe4;--toastc:#171614;
+  color-scheme:dark;
+}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -26,7 +39,7 @@ html.in-portal header{padding-left:calc(64px + env(safe-area-inset-left,0px))}
 header h1{margin:0;font-size:24px;letter-spacing:.5px;display:flex;align-items:baseline;gap:8px;flex:1;white-space:nowrap}
 header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
 .ibtn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--ink)}
-.ibtn:hover{background:#0000000a}
+.ibtn:hover{background:var(--hover)}
 .ibtn svg{width:24px;height:24px}
 
 /* 입력판 */
@@ -34,7 +47,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 #board{display:grid;gap:6px}
 .row{display:grid;grid-template-columns:repeat(6,var(--t));gap:5px;align-items:center;position:relative}
 .tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);font-weight:700;background:var(--card);transition:transform .08s}
-.tile.on{border-color:#9b958a;animation:pop .1s}
+.tile.on{border-color:var(--on);animation:pop .1s}
 .tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
 .tile.g{background:var(--g)}.tile.y{background:var(--y)}.tile.b{background:var(--b)}
 .row.shake{animation:shake .4s}
@@ -57,11 +70,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gcal .c:active{transform:scale(1.35)}
 @media (prefers-reduced-motion:reduce){.k,.btn,.ibtn,.move,.ynav button,.gcal .c{transition:none}.k:active,.k.press,.btn:active,.move:active,.ibtn:active,.gcal .c:active{transform:none}}
 .k.wide{flex:1.7;max-width:76px;font-size:15px}
-.k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:#b9bbbf;color:#fff}
+.k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:var(--used);color:var(--usedc)}
 .k svg{width:24px;height:24px}
 
 /* 팝업 */
-.modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(28,26,23,.45);padding:16px}
+.modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:var(--shade);padding:16px}
 .modal.open{display:flex;animation:fade .18s}
 @keyframes fade{from{opacity:0}}
 .sheet{background:var(--card);border-radius:22px;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;padding:22px 20px 20px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.25)}
@@ -95,8 +108,17 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 
 /* 잔디 */
 #grass .sheet{max-width:920px}
+.dist{margin:4px 0 14px}
+.dist h3{margin:0 0 6px;font-size:15px;text-align:center}
+.dist .dr{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:center;margin:3px 0;font-size:13px}
+.dist .dr>span{text-align:right;color:var(--sub)}
+.dist .bar{min-width:24px;height:20px;border-radius:6px;background:var(--bar);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;transition:width .35s ease}
+.dist .bar.zero{background:var(--bar0);color:var(--sub)}
+.dist .dr.x .bar:not(.zero){background:var(--barx)}
+.dist .dr.hl .bar{background:var(--g);color:#fff}
+.dist .dr.x.hl .bar{background:var(--barxh)}
 .gsum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:6px 0 14px}
-.gsum div{background:#f4f1ea;border-radius:14px;padding:10px 4px}
+.gsum div{background:var(--soft);border-radius:14px;padding:10px 4px}
 .gsum b{display:block;font-size:24px}
 .gsum span{font-size:12px;color:var(--sub)}
 .ynav{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
@@ -107,9 +129,9 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gcal{display:grid;grid-template-columns:22px repeat(var(--cols),13px);grid-template-rows:16px repeat(7,13px);gap:3px;width:max-content;margin:0 auto}
 .gcal .ml,.gcal .dl{font-size:11px;color:var(--sub);line-height:13px;white-space:nowrap}
 .gcal .c{width:13px;height:13px;border-radius:3px;background:var(--l0);padding:0}
-.gcal .c.f{background:transparent;outline:1px dashed #e0dbd0;outline-offset:-1px}
+.gcal .c.f{background:transparent;outline:1px dashed var(--dash);outline-offset:-1px}
 .gcal .c.t{box-shadow:0 0 0 2px var(--ink)}
-.gcal .c.sel{box-shadow:0 0 0 2px #e9b21c}
+.gcal .c.sel{box-shadow:0 0 0 2px var(--y)}
 .lv5{background:var(--l5)!important}.lv4{background:var(--l4)!important}.lv3{background:var(--l3)!important}.lv2{background:var(--l2)!important}.lv1{background:var(--l1)!important}.lvx{background:var(--lx)!important}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--sub);margin:10px 0 4px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
@@ -120,11 +142,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gdetail p{color:var(--sub);font-size:14px}
 
 .move{display:block;margin:12px auto 0;height:40px;padding:0 18px;border-radius:12px;background:var(--key);font-size:15px}
-#xfer textarea{width:100%;height:84px;border:2px solid var(--line);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace;resize:none;background:#fdfcf9;color:var(--ink);user-select:text;-webkit-user-select:text;word-break:break-all}
+#xfer textarea{width:100%;height:84px;border:2px solid var(--line);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace;resize:none;background:var(--field);color:var(--ink);user-select:text;-webkit-user-select:text;word-break:break-all}
 #xfer h3{margin:14px 0 4px;font-size:16px}
 #xfer .btns{margin-top:8px}
 #xfer small{color:var(--sub);font-size:13px}
-#toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;background:var(--toast);color:var(--toastc);padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 @media (max-height:640px){.k{height:44px}.kr.small .k{height:34px}#kb{gap:5px}header{min-height:50px}}
 </style>
@@ -133,7 +155,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 <header>
   <h1 class="jua">자모자모 <small id="no"></small></h1>
   <button class="ibtn" id="helpBtn" aria-label="도움말"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg></button>
-  <button class="ibtn" id="grassBtn" aria-label="잔디 기록 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1.3" fill="#8bd99a"/><rect x="9.5" y="3" width="5" height="5" rx="1.3" fill="#2a9443"/><rect x="16" y="3" width="5" height="5" rx="1.3" fill="#c6efcd"/><rect x="3" y="9.5" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.3" fill="#ebe7de"/><rect x="16" y="9.5" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="3" y="16" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="9.5" y="16" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="16" y="16" width="5" height="5" rx="1.3" fill="#8bd99a"/></svg></button>
+  <button class="ibtn" id="grassBtn" aria-label="잔디 기록 보기"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1.3" fill="#8bd99a"/><rect x="9.5" y="3" width="5" height="5" rx="1.3" fill="#2a9443"/><rect x="16" y="3" width="5" height="5" rx="1.3" fill="#c6efcd"/><rect x="3" y="9.5" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.3" style="fill:var(--l0)"/><rect x="16" y="9.5" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="3" y="16" width="5" height="5" rx="1.3" fill="#4cbb63"/><rect x="9.5" y="16" width="5" height="5" rx="1.3" fill="#14632b"/><rect x="16" y="16" width="5" height="5" rx="1.3" fill="#8bd99a"/></svg></button>
 </header>
 <main>
   <div id="board" aria-live="polite"></div>
@@ -146,6 +168,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <h2 class="jua" id="rTitle"></h2>
     <div class="answer"><b class="jua" id="rWord"></b><span id="rJamo"></span></div>
     <div class="stats" id="rStats"></div>
+    <div class="dist" id="rDist"></div>
     <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
     <div class="btns"><button class="btn" id="rGrass">잔디 보기</button><button class="btn main jua" id="rShare">결과 공유</button></div>
   </div>
@@ -156,6 +179,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <h2 class="jua" id="gTitle">나의 잔디</h2>
     <div class="gsum" id="gSum"></div>
+    <div class="dist" id="gDist"></div>
     <div class="ynav"><button id="yPrev" aria-label="이전 해">‹</button><b class="jua" id="yLabel"></b><button id="yNext" aria-label="다음 해">›</button></div>
     <div class="gwrap" id="gWrap"><div class="gcal" id="gCal"></div></div>
     <div class="legend">
@@ -190,7 +214,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <div class="ex"><i class="g">ㅅ</i><i>ㅐ</i><i>ㅇ</i><i>ㅇ</i><i>ㅣ</i><i>ㄹ</i></div>
     <p><small><b style="color:var(--g)">초록</b> — 자리와 글자 모두 맞아요.</small></p>
     <div class="ex"><i>ㅇ</i><i>ㅡ</i><i class="y">ㅁ</i><i>ㅅ</i><i>ㅣ</i><i>ㄱ</i></div>
-    <p><small><b style="color:#c79400">노랑</b> — 단어에 있지만 자리가 달라요.</small></p>
+    <p><small><b style="color:var(--ytext)">노랑</b> — 단어에 있지만 자리가 달라요.</small></p>
     <div class="ex"><i>ㅎ</i><i>ㅐ</i><i>ㅇ</i><i class="b">ㅂ</i><i>ㅗ</i><i>ㄱ</i></div>
     <p><small><b style="color:var(--b)">회색</b> — 단어에 없는 글자예요.</small></p>
     <ul>
@@ -451,19 +475,31 @@ function stats() {
   let streak = 0, n = keyToNum(kstKey());
   if (!store.days[numToKey(n)]?.done) n--; // 오늘 아직 안 풀었으면 어제부터 세요
   while (store.days[numToKey(n)]?.win) { streak++; n--; }
-  return { played, wins, best, streak, rate: played ? Math.round(wins / played * 100) : 0 };
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, x: 0 }; // 몇 번 만에 맞혔는지
+  for (const k of keys) dist[store.days[k].win ? store.days[k].g.length : 'x']++;
+  return { played, wins, best, streak, dist, rate: played ? Math.round(wins / played * 100) : 0 };
 }
 function statHtml(s) {
   return [[s.streak, '연속 성공'], [s.best, '최고 연속'], [s.rate + '%', '정답률'], [s.played, '푼 날']]
     .map(([v, l]) => `<div><b class="jua">${v}</b><span>${l}</span></div>`).join('');
 }
 
+function distHtml(s, hl) { // hl: 오늘 결과 칸 (1~6 또는 'x')를 진하게
+  const max = Math.max(1, ...Object.values(s.dist));
+  return '<h3>몇 번 만에 맞혔나</h3>' + ['1', '2', '3', '4', '5', '6', 'x'].map(t => {
+    const n = s.dist[t];
+    return `<div class="dr${t === 'x' ? ' x' : ''}${String(hl) === t ? ' hl' : ''}"><span>${t === 'x' ? '실패' : t + '번'}</span>`
+      + `<div class="bar${n ? '' : ' zero'}" style="width:${Math.max(8, n / max * 100)}%">${n}</div></div>`;
+  }).join('');
+}
 function openResult() {
   if (!rec.done) return;
   $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
   $('rWord').textContent = answer;
   $('rJamo').textContent = ansKeys.join(' ');
-  $('rStats').innerHTML = statHtml(stats());
+  const st = stats();
+  $('rStats').innerHTML = statHtml(st);
+  $('rDist').innerHTML = distHtml(st, rec.win ? rec.g.length : 'x');
   tick();
   openModal('result');
 }
@@ -496,7 +532,9 @@ const level = r => !r?.done ? '' : !r.win ? 'lvx' : r.g.length <= 2 ? 'lv5' : 'l
 function openGrass() {
   gYear = +kstKey().slice(0, 4);
   gSel = null;
-  $('gSum').innerHTML = statHtml(stats());
+  const st = stats();
+  $('gSum').innerHTML = statHtml(st);
+  $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
   drawGrass();
   $('gDetail').innerHTML = '<p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p>';
   openModal('grass');
@@ -602,7 +640,9 @@ $('xLoad').onclick = () => {
   toast(n ? `${n}일치 기록을 가져왔어요` : '새로 가져올 기록이 없어요', 2200);
   if (n) {
     startDay();
-    $('gSum').innerHTML = statHtml(stats());
+    const st = stats();
+    $('gSum').innerHTML = statHtml(st);
+    $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
     drawGrass();
   }
 };
