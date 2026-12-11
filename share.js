@@ -8,7 +8,7 @@
       t = document.createElement('div');
       t.id = 'toast';
       t.setAttribute('role', 'status');
-      t.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;background:#1c1a17;color:#fff6da;font:15px/1.4 Jua,"Apple SD Gothic Neo",system-ui,sans-serif;padding:10px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center';
+      t.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;background:#1c1a17;color:#fff6da;font:15px/1.4 Jua,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;padding:10px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center';
       document.body.append(t);
     }
     t.textContent = msg;
