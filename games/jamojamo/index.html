@@ -87,6 +87,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .answer{text-align:center;margin:6px 0 12px}
 .answer b{font-size:34px;display:block;letter-spacing:2px}
 .answer span{color:var(--sub);font-size:14px;letter-spacing:3px}
+.mean{background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.55;text-align:left}
+.mean ol{margin:0;padding-left:20px}
+.mean ol.one{list-style:none;padding-left:0}
+.mean small{display:block;margin-top:6px;color:var(--sub);font-size:11px;text-align:right}
+.gdetail .mean{margin:6px auto 10px;max-width:420px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:12px 0}
 .stats b{display:block;font-size:24px}
 .stats span{font-size:12px;color:var(--sub)}
@@ -167,6 +172,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <h2 class="jua" id="rTitle"></h2>
     <div class="answer"><b class="jua" id="rWord"></b><span id="rJamo"></span></div>
+    <div class="mean" id="rMean"></div>
     <div class="stats" id="rStats"></div>
     <div class="dist" id="rDist"></div>
     <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
@@ -283,7 +289,16 @@ const W = window.JAMO_WORDS;
 const VALID = new Set();
 for (let i = 0; i < W.w2.length; i += 2) VALID.add(split(W.w2.slice(i, i + 2)).join(''));
 for (let i = 0; i < W.w3.length; i += 3) VALID.add(split(W.w3.slice(i, i + 3)).join(''));
-const ANSWERS = [...new TextDecoder().decode(Uint8Array.from(atob(W.a), c => c.charCodeAt(0)))].reverse().join('').split('|');
+// 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2 (뒤집어서 base64 로 감춰 둠)
+const ROWS = [...new TextDecoder().decode(Uint8Array.from(atob(W.a), c => c.charCodeAt(0)))].reverse().join('').split('\n').map(l => l.split('\t'));
+const ANSWERS = ROWS.map(r => r[0]);
+const MEANING = Object.fromEntries(ROWS.map(r => [r[0], r.slice(1)]));
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function meanHtml(w) { // 뜻풀이 출처: 국립국어원 한국어기초사전 (CC BY-SA 2.0 KR)
+  const m = MEANING[w];
+  if (!m?.length) return '';
+  return `<ol${m.length === 1 ? ' class="one"' : ''}>${m.map(x => `<li>${esc(x)}</li>`).join('')}</ol><small>뜻풀이: 국립국어원 한국어기초사전</small>`;
+}
 
 // ── 날짜 (한국 시간) ──────────────────────────────────
 const DAY = 864e5, KST = 9 * 36e5;
@@ -497,6 +512,8 @@ function openResult() {
   $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
   $('rWord').textContent = answer;
   $('rJamo').textContent = ansKeys.join(' ');
+  $('rMean').innerHTML = meanHtml(answer);
+  $('rMean').hidden = !MEANING[answer]?.length;
   const st = stats();
   $('rStats').innerHTML = statHtml(st);
   $('rDist').innerHTML = distHtml(st, rec.win ? rec.g.length : 'x');
@@ -590,7 +607,7 @@ function showDay(k) {
     const keys = [...g], res = judge(keys, ak);
     return `<div class="mr">${keys.map((x, i) => `<i class="${res[i]}">${x}</i>`).join('')}</div>`;
   }).join('');
-  d.innerHTML = head + `<div class="w jua">${r.w}</div><p>${r.win ? r.g.length + '번 만에 맞혔어요' : '못 맞혔어요'}</p><div class="mini">${mini}</div>`;
+  d.innerHTML = head + `<div class="w jua">${r.w}</div>${MEANING[r.w]?.length ? `<div class="mean">${meanHtml(r.w)}</div>` : ''}<p>${r.win ? r.g.length + '번 만에 맞혔어요' : '못 맞혔어요'}</p><div class="mini">${mini}</div>`;
 }
 
 // ── 기록 옮기기 ───────────────────────────────────────

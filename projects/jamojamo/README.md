@@ -35,7 +35,11 @@
   - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words.js` 를 다시 만들어요.
     정답이 사전에 없거나, 자모 6칸이 아니거나, 겹치면 멈추고 알려 줘요.
     (사전 파일은 처음 한 번 내려받아 `scripts/.dict-cache/` 에 둬요. 이 폴더는 커밋하지 않아요.)
-- 정답 목록은 `words.js` 에 살짝 감춰서(뒤집어 base64) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
+- **정답 뜻풀이:** [`meanings.tsv`](meanings.tsv) (한 줄 = 단어<TAB>뜻1<TAB>뜻2). 다 풀면 결과 창과 잔디 화면에 보여요.
+  - 출처: 국립국어원 [한국어기초사전](https://krdict.korean.go.kr) (CC BY-SA 2.0 KR). XML 은 [spellcheck-ko/korean-dict-nikl](https://github.com/spellcheck-ko/korean-dict-nikl) 의 `krdict/` 에서 받아요.
+  - 같은 소리의 단어가 여럿이면 쉬운 등급의 명사를 고르고 뜻은 두 개까지 써요. 잘못 골라지거나 기초사전에 없는 단어(와플·타이머 등)는 `scripts/make-jamojamo-meanings.py` 의 `FIX` 에 직접 적어요.
+  - 정답을 늘렸으면 `python3 scripts/make-jamojamo-meanings.py` → `python3 scripts/make-jamojamo-words.py` 순서로 실행해요. 뜻풀이가 빠진 정답이 있으면 멈춰요.
+- 정답 목록과 뜻풀이는 `words.js` 에 살짝 감춰서(뒤집어 base64) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
 
 ## 기록
 
