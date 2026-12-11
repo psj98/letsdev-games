@@ -40,9 +40,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-h1,h2,h3,.btn,.logo{font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
+h1,h2,h3,.btn,.logo{font-family:Jua,Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;font-weight:400;letter-spacing:-.01em}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 header{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-size:28px;letter-spacing:-.02em;text-decoration:none;line-height:1}
@@ -77,11 +77,11 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .bar{display:flex;align-items:end;gap:14px 20px;flex-wrap:wrap;margin-bottom:22px}
 .bar h2{font-size:34px;line-height:1.05;margin:0}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{font:700 15px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+.chips button{font:700 15px Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .search{margin-left:auto;position:relative}
 .chips[hidden],.search[hidden]{display:none}
-.search input{font:16px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
+.search input{font:16px Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:14px;height:44px;width:min(240px,100%);padding:0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px}
 .card{display:flex;flex-direction:column;border:3px solid var(--line);border-radius:18px;background:var(--card);box-shadow:6px 6px 0 var(--line);text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
 a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
@@ -104,7 +104,7 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .rrow img{display:block;width:100%;aspect-ratio:16/10;height:auto;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
 .rrow span{max-width:100%;text-align:center;word-break:keep-all}
 .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
+.btn2{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px;font:20px Jua,Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:0 5px 0 var(--line);cursor:pointer}
 .btn2:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
 .btn2 svg{width:20px;height:20px}
 .card.soon{flex-direction:row;align-items:center;gap:14px;padding:16px;grid-column:1/-1;max-width:560px}
