@@ -80,6 +80,52 @@ export const sfx = {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.22);
   },
+  // ice fishing: the line whipping out, the bobber plopping in, a bite's tug, and a fish splashing out
+  cast() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = stepBuf(); s.playbackRate.value = 0.5;
+    f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.25);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.32);
+  },
+  plop() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(380, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.07);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.14);
+  },
+  bite() { tone(988, 0, 0.09, 'square', 0.12); tone(1318, 0.09, 0.12, 'square', 0.12); tone(988, 0.2, 0.09, 'square', 0.1); },
+  splash() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    for (const [dt, r] of [[0, 0.9], [0.07, 1.2], [0.15, 0.8]]) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.8; g.gain.value = 0.5;
+      s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.3);
+    }
+  },
+  // a firework: a thin rising whistle, then a soft round boom with a crackly tail
+  launch() {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.9);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 1);
+  },
+  boom(v = 1) {
+    if (!ctx || muted || ctx.state !== 'running') return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.32 * v, t + 0.01); og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.65);
+    for (const [dt, r] of [[0.15, 1.6], [0.3, 1.9], [0.45, 1.7]]) {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.12 * v;
+      s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.3);
+    }
+  },
   // footstep, played the moment a foot lands: a granular crunch on snow (lots of tiny packed-snow
   // crackles), a firm heel tap with a little scuff on roads and paving
   // a snowball bursting: a deep soft thump and a long crumbly crunch

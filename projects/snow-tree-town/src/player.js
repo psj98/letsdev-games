@@ -54,8 +54,14 @@ export const OUTFITS = {
     { id: 'fox', name: '여우', price: 28 }, { id: 'deer', name: '아기 사슴', price: 32 }, { id: 'bear', name: '아기 곰', price: 36 },
     { id: 'tiger', name: '아기 호랑이', price: 40 }, { id: 'turtle', name: '거북이', price: 24 },
   ] },
+  // what the pet wears (see pets.js buildAnimal)
+  petwear: { name: '펫 꾸미기', items: [
+    { id: 'none', name: '방울 목걸이', price: 0 }, { id: 'scarf', name: '줄무늬 목도리', price: 10 }, { id: 'ribbon', name: '분홍 리본', price: 10 },
+    { id: 'santa', name: '산타 모자', price: 14 }, { id: 'rudolph', name: '루돌프 머리띠', price: 16 }, { id: 'sweater', name: '뜨개 스웨터', price: 18 },
+    { id: 'crown', name: '꼬마 왕관', price: 0, hidden: true },
+  ] },
 };
-export const DEFAULT_LOOK = { face: 'smile', hair: 'red', hat: 'none', top: 'green', bottom: 'navy', shoes: 'boots', scarf: 'none', gloves: 'none', pet: 'none' };
+export const DEFAULT_LOOK = { face: 'smile', hair: 'red', hat: 'none', top: 'green', bottom: 'navy', shoes: 'boots', scarf: 'none', gloves: 'none', pet: 'none', petwear: 'none' };
 
 const SKIN = 0xf1c7a0;
 // flat 5-point star, facing +z

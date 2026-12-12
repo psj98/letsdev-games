@@ -88,12 +88,13 @@ export class Studio {
     const prev = this.tree; if (prev) this.scene.remove(prev);
     this.r.setPixelRatio(1); this.size(w, h); this.snow.visible = false; this.ground.visible = false;
     // pet tab: the animal on its own; full view: the character with its pet beside it
+    if (view === 'petwear') { view = 'pet'; if (!look.pet || look.pet === 'none') look = { ...look, pet: 'dog' }; } // dressing up: a dog stands in when there is no pet yet
     const petOnly = view === 'pet' && look.pet && look.pet !== 'none';
     const ch = petOnly ? new THREE.Group() : buildCharacter(look);
     if (!petOnly) { animateCharacter(ch, 0, 0, 'walk'); ch.rotation.y = 0.45; }
     if (view === 'pet' && !petOnly) view = 'full';
     const withPet = look.pet && look.pet !== 'none' && (petOnly || view === 'full');
-    if (withPet) { const a = buildAnimal(look.pet); if (petOnly) { a.rotation.y = 0.75; } else { a.position.set(0.85, 0, 0.35); a.rotation.y = 0.2; } ch.add(a); }
+    if (withPet) { const a = buildAnimal(look.pet, look.petwear); if (petOnly) { a.rotation.y = 0.75; } else { a.position.set(0.85, 0, 0.35); a.rotation.y = 0.2; } ch.add(a); }
     ch.updateMatrixWorld(true);
     ch.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.scene.add(ch);
@@ -568,7 +569,7 @@ export class UI {
     this.renderOutfits($('#wardPanel'), false);
   }
   outIcon(slot, id) {
-    const k = slot + ':' + id;
+    const k = slot + ':' + id + (slot === 'pet' || slot === 'petwear' ? ':' + this.g.state.look.pet + ':' + this.g.state.look.petwear : '');
     if (!this.outIcons[k]) { const look = { ...this.g.state.look, [slot]: id }; if (slot === 'hair') look.hat = 'none'; this.outIcons[k] = this.studio.charShot(look, 168, 168, slot); }
     return this.outIcons[k];
   }
@@ -593,9 +594,10 @@ export class UI {
     // with no colour picked yet, the swatch matching the style's own colour shows as chosen
     const curC = cset && (st.look[cset[0]] || cset[2].find(c => c.c === ({ hair: { red: 0xe0402f, brown: 0x6b4226, blonde: 0xf0cd6a }, hat: { beanie: 0x3f7fb0, santa: 0xd8322f, antler: 0xd8322f, crown: 0xf2c14e } }[slot][st.look[slot]]))?.id);
     const colors = cset ? `<div class="hairCols" role="radiogroup" aria-label="${cset[1]}"><span>${cset[1]}</span>${cset[2].map(c => `<button role="radio" aria-checked="${curC === c.id}" aria-label="${c.name}" title="${c.name}" data-hc="${c.id}" class="${curC === c.id ? 'on' : ''}" style="background:${hcHex(c.c)}"></button>`).join('')}</div>` : '';
+    const petNote = slot === 'petwear' && (!st.look.pet || st.look.pet === 'none') ? `<div class="note" style="margin-bottom:10px">펫 탭에서 친구를 데려오면 꾸민 모습으로 함께 다녀요.</div>` : '';
     const tabEl = shop ? null : $('#wardTabs'), keep = el.scrollTop;
-    if (tabEl) { tabEl.innerHTML = tabs; el.innerHTML = colors + `<div class="outfits">${cards}</div>`; el.scrollTop = keep; }
-    else el.innerHTML = tabs + (shop ? `<div class="note" style="margin-bottom:10px">산 옷은 바로 입혀져요.</div>` : '') + colors + `<div class="outfits">${cards}</div>`;
+    if (tabEl) { tabEl.innerHTML = tabs; el.innerHTML = petNote + colors + `<div class="outfits">${cards}</div>`; el.scrollTop = keep; }
+    else el.innerHTML = tabs + (shop ? `<div class="note" style="margin-bottom:10px">산 옷은 바로 입혀져요.</div>` : '') + petNote + colors + `<div class="outfits">${cards}</div>`;
     (tabEl || el).querySelectorAll('[data-slot]').forEach(b => b.onclick = () => { this.wardSlot = b.dataset.slot; if (tabEl) el.scrollTop = 0; shop ? this.renderShop() : this.renderWardrobe(); });
     const rerender = () => { shop ? this.renderShop() : this.renderWardrobe(); };
     el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {

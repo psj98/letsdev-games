@@ -226,6 +226,7 @@ export class World {
     this.buildNature(); yield 0.82;
     this.buildLamps(); yield 0.88;
     for (const k of SKATES) this.buildSkateLake(k);
+    this.buildPond();
     yield 0.94;
     this.buildSnowField();
     this.buildSmoke();
@@ -396,7 +397,7 @@ export class World {
   isSnow(x, z) {
     if (this.onPlaza(x, z) || this.nearRoad(x, z)) return false;
     if (this.rinks && this.rinks.some(k => Math.hypot(x - k.x, z - k.z) < k.r)) return false;
-    if (onIce(x, z, 0.3)) return false;
+    if (onIce(x, z, 0.3) || this.inPond(x, z, 0.3)) return false;
     return this.heightAt(x, z) > 0.9;
   }
   inVillage(x, z) { return Math.hypot(x, z) < VILLAGE_R; }
@@ -595,7 +596,7 @@ export class World {
   // (Santa's statue by the plaza gets a wider margin: on the small map its icon covers more ground)
   nearLandmark(x, z, r = 10) {
     if (this.santa && Math.hypot(x - this.santa.x, z - this.santa.z) < 15) return true;
-    const L = [this.fire, this.shopPos, ...(this.rinkTrees || [])];
+    const L = [this.fire, this.pond, this.shopPos, ...(this.rinkTrees || [])];
     return L.some(o => o && Math.hypot(x - o.x, z - o.z) < r);
   }
   isReserved(x, z, pad = 0) { return inField(x, z, 3 + pad) || this.reserved.some(o => Math.hypot(x - o.x, z - o.z) < o.r + pad); }
@@ -629,6 +630,15 @@ export class World {
         else { const w = 1 - smoothstep(8.6, R, d); if (w > 0 && H[idx] > floor) { H[idx] = lerp(H[idx], floor, w); changed = true; } }
       }
     }
+    // the campfire's fishing pond: held flat just under its ice, easing back to the hill around it
+    if (this.pond) { const k = this.pond, R = k.R + 5, floor = k.y - 0.02;
+      const i0 = Math.floor((k.x - R + SIZE / 2) / RES), i1 = Math.ceil((k.x + R + SIZE / 2) / RES), j0 = Math.floor((k.z - R + SIZE / 2) / RES), j1 = Math.ceil((k.z + R + SIZE / 2) / RES);
+      for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
+        const idx = j * W + i, x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, d = Math.hypot(x - k.x, z - k.z), e = d - k.rad(Math.atan2(z - k.z, x - k.x));
+        const w = 1 - smoothstep(0.6, 4.5, e);
+        if (w > 0 && H[idx] !== floor) { H[idx] = lerp(H[idx], floor, w); changed = true; }
+      }
+    }
     if (!(changed || this.hDirty) || !this.terrainGeo) return;
     const pos = this.terrainGeo.attributes.position;
     for (let k = 0; k < pos.count; k++) { const i = Math.round((pos.getX(k) + SIZE / 2) / RES), j = Math.round((pos.getZ(k) + SIZE / 2) / RES); pos.setY(k, H[j * W + i]); }
@@ -656,7 +666,7 @@ export class World {
     this.P = P;
     this.reserved.push({ x: 0, z: 0, r: PLAZA_R + 5 });
     this.plaza();
-    if (this.forestHill) this.campfire(this.forestHill.x, this.forestHill.z);
+    if (this.forestHill) { this.campfire(this.forestHill.x, this.forestHill.z); this.icePond(this.forestHill.x - 1.4, this.forestHill.z + 8.2); }
     // tree & clothes shop facing the plaza, between the ring and the lane
     this.placeNear(41, 0.42, 9, 6.5, (x, z, rot, y) => this.shop(x, y, z, rot));
     // just two apartment blocks now — the village is mostly cottages
@@ -1321,6 +1331,49 @@ export class World {
     F.light.k = 2.4 * (0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07);
   }
 
+  // a small frozen pond a short walk from the campfire: three holes cut in the ice, each with a
+  // stool beside it, where you sit and fish (the holes face different ways, not in a row)
+  icePond(x, z) {
+    const P = this.P, R = 4.3, add = (g, c, m) => P.solid.push(part(g, c, m)), r = mulberry32(55);
+    const rad = (a) => R * (1 + 0.09 * Math.sin(2 * a + 1.1) + 0.05 * Math.sin(3 * a + 2.4) + 0.03 * Math.sin(5 * a + 0.3));
+    let sum = 0; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; sum += this.heightAt(x + Math.cos(a) * rad(a), z + Math.sin(a) * rad(a)); }
+    const y = sum / 20 + 0.05;
+    this.pond = { x, z, R, y, rad, holes: [] };
+    // [angle from the centre, distance, which side the stool is on, stool distance]
+    for (const [a, d, sa, sd] of [[2.1, 1.9, 0.6, 1.45], [-0.35, 2.3, 2.5, 1.5], [-2.2, 1.4, -1.0, 1.4]]) {
+      const hx = x + Math.cos(a) * d, hz = z + Math.sin(a) * d;
+      add(cyl(0.44, 0.44, 0.03, 18), 0x1d3f5c, T(hx, y + 0.012, hz));                 // dark water
+      add(cyl(0.34, 0.34, 0.032, 16), 0x2a5677, T(hx + 0.04, y + 0.014, hz - 0.03));
+      for (let i = 0; i < 7; i++) { const b = i / 7 * Math.PI * 2 + r() * 0.6, s = 0.08 + r() * 0.07;      // chipped ice round it
+        add(sph(s, 6, 4), 0xeef6fb, T(hx + Math.cos(b) * (0.5 + r() * 0.08), y + 0.02, hz + Math.sin(b) * (0.5 + r() * 0.08), r(), r() * 3, 0, 1.3, 0.45, 1)); }
+      const sx = hx + Math.cos(sa) * sd, sz = hz + Math.sin(sa) * sd, rot = Math.atan2(hx - sx, hz - sz);
+      // the stool: a round wooden seat on three legs
+      add(cyl(0.27, 0.25, 0.08, 14), 0x8a5a36, T(sx, y + 0.62, sz));
+      add(cyl(0.255, 0.255, 0.02, 14), 0xf4f7fb, T(sx, y + 0.67, sz, 0, 0, 0, 0.7, 1, 0.75)); // a dusting of snow
+      for (let i = 0; i < 3; i++) { const b = i / 3 * Math.PI * 2 + rot; add(cyl(0.035, 0.04, 0.62, 6), 0x6e4a2a, T(sx + Math.cos(b) * 0.17, y + 0.3, sz + Math.sin(b) * 0.17, Math.sin(b) * 0.12, 0, -Math.cos(b) * 0.12)); }
+      // a little bucket for the catch beside it
+      const bx = sx + Math.cos(rot + 1.3 + r()) * 0.6, bz = sz - Math.sin(rot + 1.3) * 0.6;
+      add(cyl(0.17, 0.13, 0.3, 12), [0x3f7fb0, 0xd8322f, 0x4f8a5a][this.pond.holes.length], T(bx, y + 0.15, bz));
+      add(cyl(0.15, 0.15, 0.02, 12), 0x23384d, T(bx, y + 0.29, bz));
+      const hole = { x: hx, z: hz, y, stool: [sx, sz] };
+      this.pond.holes.push(hole);
+      this.benches.push({ x: sx, z: sz, rot, y: y + 0.03, fish: hole });
+    }
+  }
+  inPond(x, z, pad = 0) { const k = this.pond; if (!k) return false; const d = Math.hypot(x - k.x, z - k.z); return d < k.rad(Math.atan2(z - k.z, x - k.x)) + pad; }
+  buildPond() {
+    const k = this.pond; if (!k) return; const n = 96, shape = new THREE.Shape();
+    // (the holes and stools only become solid now, after the forest is planted, so the trees stay where they were)
+    for (const h of k.holes) { this.addCircle(h.x, h.z, 0.42); this.addCircle(h.stool[0], h.stool[1], 0.3); }
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a), px = Math.cos(a) * rr, pz = Math.sin(a) * rr; i ? shape.lineTo(px, -pz) : shape.moveTo(px, -pz); }
+    const geo = new THREE.ShapeGeometry(shape, 2); geo.rotateX(-Math.PI / 2);
+    const mat = lampify(new THREE.MeshStandardMaterial({ color: 0xcfe8f5, roughness: 0.22, metalness: 0.05, emissive: 0x13283a, emissiveIntensity: 0.25 }));
+    (this.iceMats = this.iceMats || []).push(mat);
+    const ice = new THREE.Mesh(geo, mat); ice.position.set(k.x, k.y, k.z); ice.receiveShadow = true; this.scene.add(ice);
+    const pts = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a) + 0.12; pts.push(new THREE.Vector3(k.x + Math.cos(a) * rr, k.y + 0.03, k.z + Math.sin(a) * rr)); }
+    this.scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), n, 0.2, 5, true), lampify(new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.9 }))));
+  }
+
   santaStatue(x, y, z, rot) {
     const P = this.P, M = T(x, y, z, 0, rot, 0);
     const add = (g, c, m) => { const p = part(g, c, m); p.applyMatrix4(M); P.solid.push(p); };
@@ -1516,7 +1569,7 @@ export class World {
       const x = (r() - 0.5) * 2 * BOUND, z = (r() - 0.5) * 2 * BOUND, h = this.heightAt(x, z);
       if (h < 0.8 || this.onPlaza(x, z) || this.isReserved(x, z, 1) || this.roadDist(x, z) < ROAD_W / 2 + 1.5) continue;
       const s = 0.6 + r() * 0.5;
-      if (this.blocked(x, z, s + 0.6)) continue;
+      if (this.blocked(x, z, s + 0.6) || this.inPond(x, z, s + 1)) continue;
       bushes.push([x, h - 0.05, z, s, r() * 6]);
       this.addCircle(x, z, 0.75 * s);
     }
@@ -1524,7 +1577,7 @@ export class World {
       const x = (r() - 0.5) * 2 * BOUND, z = (r() - 0.5) * 2 * BOUND, h = this.heightAt(x, z);
       if (h < -1 || Math.hypot(x, z) < VILLAGE_R || this.isReserved(x, z, 1) || this.roadDist(x, z) < ROAD_W / 2 + 1.5) continue;
       const s = 0.5 + r() * (h > 12 ? 2.2 : 1.0);
-      if (this.blocked(x, z, s + 0.5)) continue;
+      if (this.blocked(x, z, s + 0.5) || this.inPond(x, z, s + 1)) continue;
       rocks.push([x, h - 0.2 * s, z, s, r() * 6]);
       if (s > 0.6) this.addCircle(x, z, 0.85 * s);
     }

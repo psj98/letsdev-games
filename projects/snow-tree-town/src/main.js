@@ -10,6 +10,7 @@ import { Decals, footTex, tyreTex, rollTex, pawTex } from './decals.js';
 import { lampify, updateLamps } from './lamplight.js';
 import { Items } from './items.js';
 import { Gifts } from './gifts.js';
+import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
@@ -136,7 +137,7 @@ class Game {
       const groups = SKATES.map(k => new Skaters(this.scene, { x: k.x, z: k.z, r: k.r, y: k.y + 0.06 }, 1 + Math.floor(Math.random() * 3)));
       this.skaters = { groups, update: (dt, t, pp, w) => groups.forEach(g => g.update(dt, t, pp, w)), waveAt: (x, z, r) => groups.reduce((n, g) => n + g.waveAt(x, z, r), 0), pushOut: (x, z, r) => { for (const g of groups) [x, z] = g.pushOut(x, z, r); return [x, z]; } };
       for (const v of this.vehicles) v.others = this.vehicles;
-      this.pet = new PlayerPet(this.scene, W); this.pet.setKind(this.state.look.pet, this.player);
+      this.fireworks = new Fireworks(this.scene, W.plazaTree.x, W.plazaTree.z, W.groundAt(W.plazaTree.x, W.plazaTree.z)); this.pet = new PlayerPet(this.scene, W); this.pet.setKind(this.state.look.pet, this.player, this.state.look.petwear);
       this.feet = new Decals(this.scene, footTex(), this.q.low ? 420 : 760, 20);
       this.paws = new Decals(this.scene, pawTex(), this.q.low ? 300 : 520, 20);
       this.tyres = new Decals(this.scene, tyreTex(), this.q.low ? 700 : 1400, 20);
@@ -249,7 +250,7 @@ class Game {
   }
 
   // ---------- look / day / wave ----------
-  applyLook() { this.pet?.setKind(this.state.look.pet, this.player); this.player.setLook(this.state.look); if (this.player.vehicle || this.player.bench) animateCharacter(this.player.mesh, this.t, 0, 'sit'); this.save(); }
+  applyLook() { this.pet?.setKind(this.state.look.pet, this.player, this.state.look.petwear); this.player.setLook(this.state.look); if (this.player.vehicle || this.player.bench) animateCharacter(this.player.mesh, this.t, 0, 'sit'); this.save(); }
   toggleDay() { this.sky.setDay(!this.sky.isDay); this.paintDayButton(); }
   paintDayButton() {
     const day = this.sky.isDay, b = $('#dn');
@@ -517,6 +518,7 @@ class Game {
   }
   standUp() {
     const pl = this.player, b = pl.bench; if (!b) return;
+    if (this.fishing) this.stopFishing();
     const W = this.world;
     if (b.carousel) { // step off outward, just past the edge of the platform
       const C = W.carousel, dx = pl.pos.x - C.x, dz = pl.pos.z - C.z, d = Math.hypot(dx, dz) || 1;
@@ -531,6 +533,118 @@ class Game {
       if (!W.blocked(x, z, 0.45)) { pl.pos.set(x, W.walkHeight(x, z), z); break; }
     }
     pl.bench = null;
+  }
+
+  // ---------- ice fishing ----------
+  // rod, line, bobber and the fish on the hook: made once, shown while sitting at a hole
+  fishGear() {
+    if (this._gear) return this._gear;
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c }), add = (p, g, c, x, y, z) => { const m = new THREE.Mesh(g, M(c)); m.position.set(x, y, z); p.add(m); return m; };
+    const rod = new THREE.Group();
+    add(rod, new THREE.CylinderGeometry(0.011, 0.026, 1.45, 6), 0x5a3a22, 0, 0.62, 0);
+    add(rod, new THREE.CylinderGeometry(0.042, 0.042, 0.3, 8), 0x2b2b2b, 0, 0, 0);
+    add(rod, new THREE.CylinderGeometry(0.06, 0.06, 0.045, 10), 0xb0b6bd, 0.06, 0.14, 0).rotation.z = Math.PI / 2;
+    const tip = new THREE.Object3D(); tip.position.y = 1.34; rod.add(tip);
+    const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0x2a3644 }));
+    line.frustumCulled = false;
+    const bob = new THREE.Group();
+    add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xe8322a, 0, 0, 0);
+    add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xffffff, 0, 0, 0);
+    add(bob, new THREE.CylinderGeometry(0.008, 0.008, 0.08, 4), 0xe8322a, 0, 0.08, 0);
+    const fish = new THREE.Group(), fm = new THREE.MeshLambertMaterial({ color: 0x9fb6c8 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), fm); body.scale.set(0.55, 1.9, 1); fish.add(body);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 6), fm); tail.scale.set(0.35, 1, 1); tail.position.y = 0.23; tail.rotation.x = Math.PI; fish.add(tail);
+    for (const s of [-1, 1]) add(fish, new THREE.SphereGeometry(0.016, 6, 4), 0x111111, s * 0.05, -0.12, 0.03);
+    const boot = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: 0x6b5a3a });
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.26, 10), bm); b1.position.y = 0.06; boot.add(b1);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.24), bm); b2.position.set(0, -0.06, 0.06); boot.add(b2);
+    fish.add(boot);
+    this.scene.add(line, bob, fish);
+    return (this._gear = { rod, tip, line, bob, fish, fm, body, tail, boot });
+  }
+  stopFishing() {
+    const G = this._gear; this.fishing = null; if (!G) return;
+    G.rod.parent?.remove(G.rod); G.line.visible = G.bob.visible = G.fish.visible = false;
+    const u = this.player.mesh.userData; if (u.head) u.head.rotation.x = 0;
+  }
+  // cast, wait for the bobber to dip, then tap the ❗ in time; returns the prompt to show
+  fishTick(dt, t, ev) {
+    const pl = this.player, b = pl.bench, h = b.fish, G = this.fishGear(), u = pl.mesh.userData;
+    const F = this.fishing || (this.fishing = { phase: 'idle', t: 0 });
+    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); } }
+    F.t += dt;
+    if (G.rod.parent !== u.armR) { G.rod.parent?.remove(G.rod); u.armR.add(G.rod); G.rod.position.set(0, -0.47, 0.06); }
+    G.line.visible = G.bob.visible = true;
+    // the pose: both hands forward on the rod, looking down at the hole
+    const tug = F.phase === 'bite' ? Math.sin(t * 28) * 0.07 : F.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : F.phase === 'cast' ? 0.6 * Math.sin(Math.min(1, F.t / 0.45) * Math.PI) * (F.t < 0.15 ? -1 : 1) : 0;
+    u.armR.rotation.x = -0.95 + tug; u.armR.rotation.z = 0.05;
+    u.armL.rotation.x = -0.85 + tug * 0.6; u.armL.rotation.z = 0.32;
+    u.head.rotation.y = 0; u.head.rotation.x = 0.28;
+    G.rod.rotation.x = 1.9;
+    pl.mesh.updateMatrixWorld(true);
+    const tip = G.tip.getWorldPosition(this._tipV || (this._tipV = new THREE.Vector3()));
+    const water = h.y + 0.03;
+    let bx = h.x, by = water, bz = h.z, tapIt = false, label = '', icon = '';
+    if (F.phase === 'idle') { // the bobber dangles under the tip
+      bx = tip.x; by = tip.y - 0.45 + Math.sin(t * 2) * 0.02; bz = tip.z;
+      label = '낚싯대 던지기'; icon = '🎣'; tapIt = true;
+      if (ev.action) { F.phase = 'cast'; F.t = 0; sfx.cast(); }
+    } else if (F.phase === 'cast') { // flies in an arc down into the hole
+      const k = Math.min(1, F.t / 0.5);
+      bx = lerp(tip.x, h.x, k); bz = lerp(tip.z, h.z, k); by = lerp(tip.y - 0.45, water, k) + Math.sin(k * Math.PI) * 0.5;
+      if (k >= 1) { F.phase = 'wait'; F.t = 0; F.biteAt = 2.2 + Math.random() * 5; F.nib = 0.8 + Math.random(); sfx.plop(); this.puff(h.x, water, h.z, 0.35); }
+      label = '던지는 중…';
+    } else if (F.phase === 'wait') { // bobbing gently, with a nibble or two before the real bite
+      by = water + Math.sin(t * 2.4) * 0.012;
+      if (F.t > F.nib && F.t < F.nib + 0.25) by -= 0.03;
+      if (F.t > F.nib + 0.25) F.nib += 1 + Math.random() * 1.6;
+      label = '입질을 기다리는 중…'; icon = '⏳'; tapIt = true;
+      if (ev.action) { F.phase = 'idle'; F.t = 0; this.ui.toast('아직 입질이 없었어요. 다시 던져 봐요'); }
+      else if (F.t > F.biteAt) { F.phase = 'bite'; F.t = 0; F.win = 0.85 + Math.random() * 0.35; sfx.bite(); }
+    } else if (F.phase === 'bite') { // pulled under: tap now!
+      by = water - 0.08 + Math.sin(t * 30) * 0.03; bx += Math.sin(t * 17) * 0.05;
+      label = '지금! 당기기'; icon = '❗'; tapIt = true;
+      if (ev.action) { F.phase = 'reel'; F.t = 0; F.catch = this.rollCatch(); sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(F.catch); }
+      else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; sfx.no(); this.ui.toast('앗, 물고기가 도망갔어요 💨'); }
+    } else if (F.phase === 'reel') { // the catch comes up out of the hole and swings under the tip
+      const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
+      bx = lerp(h.x, tip.x, e); bz = lerp(h.z, tip.z, e); by = lerp(water, tip.y - 0.55, e) + Math.sin(k * Math.PI) * 0.3;
+      label = '낚았다!';
+      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); }
+    }
+    G.bob.position.set(bx, by, bz);
+    G.fish.visible = F.phase === 'reel';
+    if (G.fish.visible) { G.fish.position.set(bx, by - 0.2, bz); G.fish.rotation.set(0, t * 2, Math.sin(t * 14) * 0.35 * Math.max(0, 1 - (F.t - 0.6) / 1.6)); }
+    const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z); lp.setXYZ(1, bx, by + 0.05, bz); lp.needsUpdate = true;
+    return { prompt: label, ico: icon, act: tapIt, at: [h.x, water, h.z, 1.3] };
+  }
+  // what bites: mostly little fish, now and then a big or golden one, a decoration snagged on the line, or an old boot
+  rollCatch() {
+    const r = Math.random();
+    if (r < 0.06) return { kind: 'boot', name: '낡은 장화', coins: 0 };
+    if (r < 0.15) {
+      const ids = Object.entries(MATERIALS).filter(([id, m]) => (m.cat === 'deco' || m.cat === 'branch') && m.weight > 0 && !HIDDEN_DECOS.includes(id) && id !== 'star');
+      let w = 0; for (const [, m] of ids) w += m.weight; let x = Math.random() * w;
+      for (const [id, m] of ids) { x -= m.weight; if (x <= 0) return { kind: 'mat', id, name: m.name, coins: 0 }; }
+    }
+    const FISH = [['빙어', 2, 0x9fb6c8, 0.8, 50], ['송어', 4, 0x8aa06a, 1, 28], ['연어', 7, 0xe8866a, 1.2, 15], ['무지개송어', 10, 0xd98aa8, 1.25, 6], ['황금 빙어', 25, 0xf2c14e, 0.9, 1.6]];
+    let w = 0; for (const f of FISH) w += f[4]; let x = Math.random() * w;
+    for (const f of FISH) { x -= f[4]; if (x <= 0) return { kind: 'fish', name: f[0], coins: f[1], color: f[2], size: f[3] }; }
+    return { kind: 'fish', name: '빙어', coins: 2, color: 0x9fb6c8, size: 0.8 };
+  }
+  showCatch(c) {
+    const G = this.fishGear(), isBoot = c.kind === 'boot', isFish = c.kind === 'fish';
+    G.body.visible = G.tail.visible = !isBoot; G.boot.visible = isBoot;
+    for (const ch of G.fish.children) if (ch.geometry?.parameters?.radius === 0.016) ch.visible = !isBoot;
+    G.fm.color.setHex(isFish ? c.color : c.kind === 'mat' ? 0xd8322f : 0x9fb6c8);
+    G.fish.scale.setScalar(isFish ? c.size : 0.85);
+  }
+  giveCatch(c) {
+    const st = this.state;
+    if (c.kind === 'fish') { st.coins += c.coins; sfx.coin(); this.ui.coinBump(); this.ui.toast(`🐟 ${c.name}${c.name === '황금 빙어' ? '!!' : ''}를 낚았어요 · 코인 +${c.coins}`); if (c.coins >= 10) sfx.fanfare(); }
+    else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.toast(`✨ 낚싯줄에 ${c.name}이(가) 걸려 올라왔어요!`); }
+    else { sfx.no(); this.ui.toast('🥾 낡은 장화… 다시 연못에 돌려보냈어요'); }
+    this.ui.updateHud(); this.save();
   }
 
   // ---------- vehicles ----------
@@ -759,8 +873,13 @@ class Game {
       animateCharacter(pl.mesh, t, 0, 'sit');
       }
       focus = pl.pos;
+      if (b.fish) { // on a stool by a hole in the pond's ice: the prompt casts and reels in, a jump or the joystick stands up
+        const f = this.fishTick(dt, t, ev); prompt = f.prompt; ico = f.ico; act = f.act; at = f.at;
+        if (ev.jump || Math.hypot(inp.x, inp.y) > 0.3) this.standUp();
+      } else {
       if (ev.action || ev.jump || Math.hypot(inp.x, inp.y) > 0.3) this.standUp();
       btn = b.carousel ? '내리기' : '일어서기'; act = true;
+      }
     } else {
       $('#speed').style.display = 'none';
       // walking
@@ -1006,6 +1125,9 @@ class Game {
 
     // sky / world
     const env = this.sky.update(dt, t, focus);
+    { const fw = this.fireworks; fw.update(dt, env.night, pl.pos);
+      if (fw.started) { fw.started = false; if (!fw.told) { fw.told = true; this.ui.toast('🎆 광장 하늘에 불꽃놀이가 시작됐어요!'); } }
+      if (env.night < 0.3) fw.told = false; }
     W.update(dt, t, env.night, focus);
     this.gifts.update(dt, t, env.night);
     this.items.night = env.night;

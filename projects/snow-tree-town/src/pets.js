@@ -33,7 +33,7 @@ export function happyFace(ex, ey, ez, r, fur) {
   return m;
 }
 
-export function buildAnimal(kind) {
+export function buildAnimal(kind, wear = 'none') {
   mat ||= lampify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
   const S = SPEC[kind] || SPEC.dog;
   const { fur, dark, light, W, H, L, leg } = S;
@@ -73,8 +73,43 @@ export function buildAnimal(kind) {
     }
   }
   if (S.stripes) for (const y of [0.1, 0.0]) bp.push(part(box(hs * 0.5, 0.025, 0.02), 0x1e1a18, T(0, hy + hs * 0.36 - y, hz + hs * 0.465)));
-  // the player's pet wears a red collar with a little gold bell
-  bp.push(part(box(W * 0.95, 0.06, 0.08), 0xd8322f, T(0, hy - hs * 0.42, hz - hs * 0.42)), part(sph(0.03, 6, 4), 0xf2c14e, T(0, hy - hs * 0.5, hz - hs * 0.36)));
+  // the player's pet wears a red collar with a little gold bell, or whatever was picked in the 펫 꾸미기 tab
+  const top = hy + hs * 0.46, ny = hy - hs * 0.42, nz = hz - hs * 0.42; // top of the head; the neck
+  if (wear === 'scarf') { // a striped scarf, one end hanging down the side
+    bp.push(part(box(W * 1.02, 0.09, 0.12), 0xd8322f, T(0, ny, nz)));
+    for (const x of [-0.3, 0.05, 0.38]) bp.push(part(box(0.025, 0.095, 0.125), 0xffffff, T(W * x, ny, nz)));
+    bp.push(part(box(0.075, 0.2, 0.04), 0xd8322f, T(W * 0.34, ny - 0.11, nz + 0.07, 0.15, 0, 0.18)), part(box(0.08, 0.025, 0.045), 0xffffff, T(W * 0.36, ny - 0.2, nz + 0.08, 0.15, 0, 0.18)));
+  } else if (wear !== 'sweater') bp.push(part(box(W * 0.95, 0.06, 0.08), 0xd8322f, T(0, ny, nz)), part(sph(0.03, 6, 4), 0xf2c14e, T(0, hy - hs * 0.5, hz - hs * 0.36)));
+  if (wear === 'santa') { // a little Santa hat, tipped over to one side
+    bp.push(part(cyl(hs * 0.4, hs * 0.42, 0.05, 12), 0xffffff, T(0, top + 0.02, hz - 0.01)));
+    bp.push(part(cone(hs * 0.36, hs * 0.75, 12), 0xd8322f, T(-0.03, top + 0.03 + hs * 0.34, hz - 0.02, 0, 0, 0.35)));
+    bp.push(part(sph(0.04, 8, 6), 0xffffff, T(-0.03 - hs * 0.25, top + 0.02 + hs * 0.68, hz - 0.02)));
+  }
+  if (wear === 'ribbon') { // a pink bow on one side of the head
+    const bx = hs * 0.24, by = top + 0.02;
+    for (const s of [-1, 1]) bp.push(part(cone(0.05, 0.09, 4), 0xff7fa8, T(bx + s * 0.05, by, hz - 0.01, 0, 0, s * Math.PI / 2, 1, 1, 0.5)));
+    bp.push(part(sph(0.028, 6, 4), 0xe0507e, T(bx, by, hz - 0.01)));
+  }
+  if (wear === 'rudolph') { // a reindeer headband and a shiny red nose
+    bp.push(part(box(hs * 1.05, 0.03, 0.04), 0x6b4428, T(0, top + 0.005, hz - 0.03)));
+    for (const s of [-1, 1]) { const ax = s * hs * 0.3;
+      bp.push(part(cyl(0.017, 0.022, 0.17, 5), 0x8a5a36, T(ax, top + 0.08, hz - 0.03, 0, 0, -s * 0.2)));
+      bp.push(part(cyl(0.013, 0.017, 0.08, 5), 0x8a5a36, T(ax + s * 0.045, top + 0.13, hz - 0.03, 0, 0, -s * 0.95)));
+      bp.push(part(cyl(0.012, 0.015, 0.06, 5), 0x8a5a36, T(ax - s * 0.03, top + 0.1, hz - 0.03, 0, 0, s * 0.8))); }
+    bp.push(part(sph(0.045, 8, 6), 0xe0201e, T(0, hy - hs * 0.08, hz + hs * 0.46 + sn + 0.005)));
+  }
+  if (wear === 'sweater') { // a knitted jumper over the front of the body, with a white zigzag band
+    const sl = L * 0.62, sz = L / 2 - sl / 2 + 0.01;
+    bp.push(part(box(W + 0.035, H + 0.035, sl), 0x2f7a4f, T(0, 0, sz)));
+    bp.push(part(box(W + 0.04, 0.05, sl + 0.005), 0xffffff, T(0, H * 0.08, sz)));
+    for (let i = 0; i < 5; i++) bp.push(part(box(0.025, 0.025, 0.025), 0xd8322f, T(-W * 0.38 + i * W * 0.19, H / 2 + 0.02, sz + (i % 2 ? 0.05 : -0.05))));
+    bp.push(part(box(W + 0.05, 0.06, 0.05), 0xffffff, T(0, 0, L / 2 + 0.005)));
+  }
+  if (wear === 'crown') { // a tiny golden crown
+    bp.push(part(cyl(hs * 0.26, hs * 0.26, 0.06, 10), 0xf2c14e, T(0, top + 0.03, hz)));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; bp.push(part(cone(0.022, 0.06, 6), 0xf2c14e, T(Math.cos(a) * hs * 0.22, top + 0.08, hz + Math.sin(a) * hs * 0.22))); }
+    bp.push(part(sph(0.018, 6, 4), 0xd8322f, T(0, top + 0.035, hz + hs * 0.26)));
+  }
   body.add(new THREE.Mesh(merge(bp), mat));
   const happy = happyFace(hs * 0.26, hy + hs * 0.14, hz + hs * 0.46, 0.03, fur); body.add(happy);
   // tail
@@ -150,14 +185,15 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const RIDE = { sleigh: [0.5, 1.05, -0.5], moto: [0, 1.02, -0.82] };
 export class PlayerPet {
   constructor(scene, world) { this.scene = scene; this.W = world; this.kind = 'none'; this.mesh = null; this.x = 0; this.z = 0; this.heading = 0; this.speed = 0; this.sniff = 0; this.sx = 0; this.sz = 0; }
-  setKind(kind, pl) {
+  setKind(kind, pl, wear = 'none') {
     kind = SPEC[kind] ? kind : 'none';
-    if (kind === this.kind) return;
+    if (kind === this.kind && wear === this.wear) return;
+    const same = kind === this.kind; this.wear = wear;
     if (this.mesh) { this.scene.remove(this.mesh); disposeAnimal(this.mesh); this.mesh = null; }
     this.kind = kind;
     if (kind === 'none') return;
-    this.mesh = buildAnimal(kind); this.scene.add(this.mesh); this.onIce = undefined;
-    if (pl) this.place(pl);
+    this.mesh = buildAnimal(kind, wear); this.scene.add(this.mesh); this.onIce = undefined;
+    if (pl && !same) this.place(pl);
   }
   place(pl) {
     const a = pl.heading + Math.PI * 0.8;

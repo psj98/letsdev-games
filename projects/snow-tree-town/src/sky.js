@@ -48,8 +48,36 @@ export class Sky {
     scene.add(this.sun, this.sun.target);
     scene.fog = new THREE.Fog(0xdde6ee, 60, 420);
 
+    this.buildAurora();
     this.buildSnow();
     this.night = 0;
+  }
+
+  // the northern lights on clear nights: a few slow, folded curtains of green fading up to violet,
+  // far beyond the mountains (which hide their lower edge)
+  buildAurora() {
+    this.auroraU = { time: { value: 0 }, k: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.auroraU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+      fragmentShader: `uniform float time; uniform float k; varying vec2 vUv;
+        void main(){ float x = vUv.x, h = vUv.y;
+          float wave = sin(x*17.0 + time*0.3 + sin(x*5.3 - time*0.17)*2.2)*0.5 + 0.5;
+          float rays = pow(sin(x*150.0 + sin(x*23.0 + time*0.45)*3.0)*0.5 + 0.5, 2.0)*0.55 + 0.45;
+          float y = h - 0.22*wave;
+          float a = smoothstep(0.0, 0.06, y) * exp(-max(y,0.0)*3.2);
+          a *= smoothstep(0.0, 0.18, x) * smoothstep(1.0, 0.82, x) * rays * (0.5 + 0.5*wave) * k;
+          vec3 c = mix(vec3(0.25, 1.0, 0.6), vec3(0.65, 0.35, 1.0), smoothstep(0.15, 0.75, y));
+          gl_FragColor = vec4(c, a);
+        }`,
+    });
+    this.aurora = new THREE.Group();
+    // [centre angle, width, radius, base height, height] (not evenly spread round the sky)
+    for (const [a, w, r, y0, h] of [[-1.35, 1.3, 640, 150, 320], [-0.3, 0.95, 700, 200, 280], [2.5, 0.75, 680, 170, 260]]) {
+      const g = new THREE.CylinderGeometry(r, r, h, 64, 1, true, a - w / 2, w);
+      const m = new THREE.Mesh(g, mat); m.position.y = y0 + h / 2; m.renderOrder = -9; this.aurora.add(m);
+    }
+    this.aurora.visible = false; this.scene.add(this.aurora);
   }
 
   buildSnow() {
@@ -116,6 +144,7 @@ export class Sky {
     this.moon.material.opacity = this.night;
     this.moon.visible = this.night > 0.02;
     this.dome.position.copy(focus); this.stars.position.copy(focus);
+    { const k = smoothstep(0.45, 0.95, this.night); this.aurora.visible = k > 0.01; this.auroraU.k.value = k * 1.25; this.auroraU.time.value = t; this.aurora.position.set(focus.x, 0, focus.z); }
     this.snowMat.color.setScalar(lerp(0.75, 1, day));
 
     // snow particles
