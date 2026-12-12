@@ -33,7 +33,7 @@ jobs:
         id: check
         run: |
           head=$(gh api "repos/$REPO/commits/main" --jq .sha)
-          last=$(gh api "repos/$REPO/git/ref/tags/deployed" --jq .object.sha 2>/dev/null || true)
+          last=$(gh api "repos/$REPO/git/ref/tags/deployed" --jq .object.sha 2>/dev/null) || last=""
           echo "head=$head" >> "$GITHUB_OUTPUT"
           echo "main: $head / 마지막 배포: ${last:-없음}"
           if [ "${{ github.event_name }}" != "schedule" ]; then
