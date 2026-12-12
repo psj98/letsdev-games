@@ -81,3 +81,9 @@ js = ('// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.
 out = root / 'games/jamojamo/words.js'
 out.write_text(js, encoding='utf-8')
 print(f'입력 허용 {len(valid)}개, 정답 {len(answers)}개 → {out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
+
+# 정답·뜻풀이가 바뀌었을 수 있으니 자모자모 전용 글꼴도 다시 만들어요 (fonttools 가 없으면 건너뛰어요)
+import subprocess
+r = subprocess.run([sys.executable, str(root / 'scripts' / 'make-jamojamo-fonts.py')])
+if r.returncode:
+    print('글꼴은 다시 만들지 못했어요. pip install fonttools brotli 후 python3 scripts/make-jamojamo-fonts.py 를 실행해 주세요.')

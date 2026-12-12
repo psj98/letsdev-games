@@ -39,6 +39,17 @@
 - 결과 창의 **홈 화면에 추가하기**는 기기(아이폰·안드로이드·PC, 카톡 같은 앱 안 브라우저)에 맞는 방법을 알려 줘요. 이미 홈 화면 앱으로 열었으면 안 보여요.
 - `games/jamojamo/manifest.webmanifest`와 아이콘(`icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) 덕분에 `/g/jamojamo/`에서 추가하면 사이트 홈이 아니라 자모자모가 바로 열려요. `scripts/make-game-pages.mjs`는 게임 폴더에 manifest가 있으면 그걸 쓰도록 바꿨어요.
 
+## 글꼴
+
+사이트 공용 글꼴(`fonts/fonts.css`)은 글자 범위마다 조각을 따로 받아서, 자모자모 한 판에 주아·프리텐다드 조각을 수십 개(600 KB 가까이) 받게 돼요.
+그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴 두 개를 써요.
+
+- `games/jamojamo/fonts/body.woff2` — 본문(프리텐다드에서 글자를 줄인 판). 화면 문구·정답·뜻풀이 글자 약 960개, 약 130 KB
+- `games/jamojamo/fonts/title.woff2` — 제목·버튼(주아에서 글자를 줄인 판). 약 210자, 약 40 KB
+- 여기 없는 글자(결과 창의 정답 단어 큰 글씨 등)는 사이트 공용 조각에서 그 글자가 나올 때만 받아요.
+- 프리텐다드는 라이선스(OFL)의 예약 글꼴 이름이 있어서, 글자를 줄인 판은 글꼴 안의 이름을 `Jamo Body`로 바꿨어요. 라이선스 파일도 같은 폴더에 있어요.
+- 화면 문구나 정답·뜻풀이를 고치면 `python3 scripts/make-jamojamo-fonts.py`로 다시 만들어요 (`make-jamojamo-words.py`가 끝에 자동으로 불러요. `pip install fonttools brotli` 필요).
+
 ## 단어
 
 - **입력 허용 단어:** 국립국어원 표준국어대사전 표제어 가운데 자모가 6칸인 단어 약 4만 5천 개 (옛말로만 실린 단어는 뺐어요).

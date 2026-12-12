@@ -9,8 +9,14 @@
 <meta name="theme-color" content="#fbf8f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
 <script>(function(){var t=document.documentElement.dataset.theme;if(t)document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=t==='dark'?'#171614':'#fbf8f1'})})()</script>
+<link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../fonts/fonts.css">
 <style>
+/* 자모자모 전용 글꼴: 이 화면에 나오는 글자만 담은 작은 파일이에요 (scripts/make-jamojamo-fonts.py 가 만들어요).
+   빠진 글자는 뒤에 적은 사이트 공용 Jua·Pretendard 조각에서 그 글자가 나올 때만 받아요. */
+@font-face{font-family:JamoBody;font-style:normal;font-display:swap;font-weight:400 700;src:url(fonts/body.woff2) format('woff2-variations'),url(fonts/body.woff2) format('woff2')}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title.woff2) format('woff2')}
 :root{
   --bg:#fbf8f1;--card:#fff;--ink:#1c1a17;--sub:#6f6a60;--line:#e4ded2;
   --g:#3a9a4f;--y:#e9b21c;--b:#8d9096;--key:#ebe6db;
@@ -55,10 +61,10 @@ html.cb[data-theme=dark]{
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 JamoBody,Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.jua{font-family:Jua,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400}
+.jua{font-family:JamoTitle,Jua,JamoBody,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;font-weight:400}
 
 /* 머리 */
 header{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 6px;padding-left:calc(12px + env(safe-area-inset-left,0px));padding-right:calc(10px + env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);min-height:58px}
