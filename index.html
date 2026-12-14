@@ -30,8 +30,6 @@
 <meta name="description" content="브라우저에서 바로 하는 작은 게임들">
 <link rel="preload" href="fonts/home-title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/home-body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="fonts/fonts.css"></noscript>
 <style>
 @font-face{font-family:HomeTitle;src:url(fonts/home-title.woff2) format("woff2");font-display:swap}
 @font-face{font-family:HomeBody;src:url(fonts/home-body.woff2) format("woff2-variations"),url(fonts/home-body.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -92,6 +90,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px}
 .card{display:flex;flex-direction:column;border:3px solid var(--line);border-radius:18px;background:var(--card);box-shadow:6px 6px 0 var(--line);text-decoration:none;overflow:hidden;transition:transform .15s,box-shadow .15s}
 a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
+.stamp{position:absolute;left:10px;bottom:10px;z-index:1;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 20px);background:var(--card);color:var(--ink);border:2.5px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap}
+.stamp.done{background:#3a9a4f;color:#fff;border-color:#1c1a17}
 .card .shot{border:0;border-bottom:3px solid var(--line);border-radius:0}
 .card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .card h3{font-size:23px;line-height:1.15;margin:0}
@@ -289,6 +289,40 @@ footer p{margin:0}
     document.getElementById('favs').hidden = !fg.length;
     for (const b of grid.querySelectorAll('.fav')) b.setAttribute('aria-pressed', favs.includes(b.dataset.fav));
   };
+  // 게임 진행 표시: 자모자모는 오늘 풀었는지와 연속 기록을 카드에 붙여요 (이 기기에 저장된 기록으로)
+  const PROGRESS = {
+    jamojamo() {
+      let days;
+      try { days = JSON.parse(localStorage.getItem('jamojamo:v1') || '{}').days; } catch {}
+      if (!days || !Object.keys(days).length) return null;
+      const DAY = 864e5, num = t => Math.floor((t + 9 * 36e5) / DAY); // 한국 시간 날짜
+      const key = n => new Date(n * DAY).toISOString().slice(0, 10);
+      let n = num(Date.now());
+      const today = days[key(n)], done = !!today?.done;
+      if (!done) n--; // 오늘 아직 안 풀었으면 어제부터 세요
+      let streak = 0;
+      while (days[key(n)]?.win) { streak++; n--; }
+      const fire = streak >= 2 ? ` · 🔥${streak}일` : '';
+      return done ? { text: '오늘 풀었어요 ✓' + fire, done: true } : { text: '오늘 아직 안 풀었어요' + fire, done: false };
+    },
+  };
+  const stamps = () => {
+    for (const [id, fn] of Object.entries(PROGRESS)) {
+      const p = fn();
+      for (const shot of document.querySelectorAll(`.card[data-id="${id}"] .shot`)) {
+        let el = shot.querySelector('.stamp');
+        if (!p) { el?.remove(); continue; }
+        if (!el) { el = document.createElement('span'); el.className = 'stamp'; shot.append(el); }
+        el.textContent = p.text;
+        el.classList.toggle('done', p.done);
+      }
+    }
+  };
+  stamps();
+  new MutationObserver(stamps).observe(grid, { childList: true });
+  addEventListener('pageshow', e => { if (e.persisted) stamps(); }); // 게임하고 뒤로 왔을 때
+  addEventListener('storage', e => { if (e.key === 'jamojamo:v1') stamps(); });
+
   grid.addEventListener('click', e => {
     const b = e.target.closest('.fav'); if (!b) return;
     const id = b.dataset.fav;

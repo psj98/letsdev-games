@@ -3,7 +3,7 @@
 하루에 한 단어씩, 단어를 자음·모음 6칸으로 풀어서 맞히는 게임이에요. 맞힌 날은 깃허브 잔디처럼 쌓여요.
 
 - 게임: [`games/jamojamo/index.html`](../../games/jamojamo/index.html) (빌드 없이 그대로 올라가요)
-- 단어: [`games/jamojamo/words.js`](../../games/jamojamo/words.js) (자동 생성)
+- 단어: [`games/jamojamo/words.js`](../../games/jamojamo/words.js) 정답·뜻풀이, [`games/jamojamo/valid.js`](../../games/jamojamo/valid.js) 입력 허용 단어 (둘 다 자동 생성)
 
 ## 규칙
 
@@ -50,21 +50,25 @@
 화면과 단어 파일은 인터넷이 되면 늘 새로 받아요. 인터넷이 느려서 3초 안에 안 오면 저장해 둔 것을 먼저 보여 주고, 늦게 온 새 파일은 저장해 뒀다가 다음에 써요. 저장해 둘 파일 목록을 바꿀 때만 `sw.js`의 `VERSION`을 올려요.
 `/g/jamojamo/`까지 맡으려고 `vercel.json`에서 `sw.js`에 `Service-Worker-Allowed: /` 헤더를 줘요.
 
+## 홈 카드
+
+홈의 자모자모 카드 표지에 "오늘 풀었어요 ✓ · 🔥N일" / "오늘 아직 안 풀었어요"를 붙여요. 이 기기에 저장된 자모자모 기록(`jamojamo:v1`)을 홈이 읽어서 보여 줘요(기록이 없으면 안 붙여요).
+
 ## 화면 읽기·키보드
 
-- 칸마다 "ㄱ 맞아요 / 자리가 달라요 / 없어요 / 빈 칸"처럼 읽히고, 줄을 낼 때마다 그 줄 결과를 한 번에 읽어 줘요. 화면 키보드 글쇠도 색 상태를 같이 읽어요.
+- 칸마다 "ㄱ 맞아요 / 자리가 달라요 / 없어요 / 빈 칸"처럼 읽히고, 줄을 낼 때마다 그 줄 결과를 한 번에 읽어 줘요. 화면 키보드 글쇠도 색 상태를 같이 읽어요. 없는 단어를 내면 휴대폰에서 짧게 진동해요(지원하는 기기만).
 - 팝업이 열리면 포커스가 팝업 안(닫기 버튼)으로 가고, Tab 이 팝업 밖으로 나가지 않아요. 닫으면 열기 전 자리로 돌아가요. 메뉴도 열면 첫 항목, 닫으면 메뉴 버튼으로 가요.
 
 ## 글꼴
 
 사이트 공용 글꼴(`fonts/fonts.css`)은 글자 범위마다 조각을 따로 받아서, 자모자모 한 판에 주아·프리텐다드 조각을 수십 개(600 KB 가까이) 받게 돼요.
-그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴을 써요.
+그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴을 쓰고, 공용 글꼴(`fonts.css`)은 아예 불러오지 않아요(빠진 글자가 있으면 기기 기본 글꼴로 보여요).
 
 - `games/jamojamo/fonts/body.woff2` — 본문(프리텐다드에서 글자를 줄인 판). 화면 문구 글자 약 470개, 약 70 KB. 처음에 바로 받아요
 - `games/jamojamo/fonts/body-extra.woff2` — 정답·뜻풀이에만 나오는 글자 약 490개, 약 65 KB. `unicode-range`로 그 글자가 처음 나올 때(결과 창)만 받아요.
-  두 파일의 `@font-face`는 스크립트가 `index.html`의 `/* fonts:start */` ~ `/* fonts:end */` 사이에 적어요
+  `@font-face`는 모두 스크립트가 `index.html`의 `/* fonts:start */` ~ `/* fonts:end */` 사이에 적어요
 - `games/jamojamo/fonts/title.woff2` — 제목·버튼(주아에서 글자를 줄인 판). 약 210자, 약 40 KB
-- 여기 없는 글자(결과 창의 정답 단어 큰 글씨 등)는 사이트 공용 조각에서 그 글자가 나올 때만 받아요.
+- `games/jamojamo/fonts/title-extra-1~6.woff2` — 정답 단어 큰 글씨(결과 창·잔디 기록)에만 나오는 주아 글자를 코드 순으로 6조각(각 15 KB쯤). 그 글자가 든 조각만 받아요.
 - 프리텐다드는 라이선스(OFL)의 예약 글꼴 이름이 있어서, 글자를 줄인 판은 글꼴 안의 이름을 `Jamo Body`로 바꿨어요. 라이선스 파일도 같은 폴더에 있어요.
 - 공용 코드는 `scripts/fontsubset.py`예요. 홈(index.html)과 게임 불러오는 화면(play.html)도 같은 방식으로 `fonts/home-*.woff2`, `fonts/play-*.woff2`를 써요(`scripts/make-site-fonts.py`, GitHub Actions가 자동으로 다시 만들어요).
 - 화면 문구나 정답·뜻풀이를 고치면 `python3 scripts/make-jamojamo-fonts.py`로 다시 만들어요 (`make-jamojamo-words.py`가 끝에 자동으로 불러요. `pip install fonttools brotli` 필요).
@@ -76,8 +80,9 @@
 - **정답 단어:** [`answers.txt`](answers.txt). 한 줄이 하루이고 첫 줄이 1번 문제예요. 자주 쓰는 명사로 골랐어요 (478개, 2028년 3월까지).
   목록을 다 쓰면 처음부터 다시 돌아요.
   - 이미 지난 날의 순서는 바꾸지 마세요. 새 단어는 **끝에** 덧붙여요.
-  - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words.js` 를 다시 만들어요.
-- `words.js` 의 입력 허용 단어는 첫 글자가 같은 단어끼리 한 줄로 묶어(첫 글자 + 나머지 글자들) 적어요. 그냥 이어 붙일 때보다 파일이 거의 절반이에요.
+  - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words.js`·`valid.js` 를 다시 만들어요.
+- 정답·뜻풀이(`words.js`, 압축 후 17 KB)는 화면을 그리기 전에 받고, 입력 허용 단어(`valid.js`, 압축 후 55 KB)는 화면을 띄운 뒤 뒤에서 받아요. 다 받기 전에 단어를 내면 "단어 목록을 받는 중이에요"를 보여 주고 받는 대로 확인해요.
+- `valid.js` 의 입력 허용 단어는 첫 글자가 같은 단어끼리 한 줄로 묶어(첫 글자 + 나머지 글자들) 적어요. 그냥 이어 붙일 때보다 파일이 거의 절반이에요.
     정답이 사전에 없거나, 자모 6칸이 아니거나, 겹치면 멈추고 알려 줘요.
     (사전 파일은 처음 한 번 내려받아 `scripts/.dict-cache/` 에 둬요. 이 폴더는 커밋하지 않아요.)
 - **정답 뜻풀이:** [`meanings.tsv`](meanings.tsv) (한 줄 = 단어<TAB>뜻1<TAB>뜻2). 다 풀면 결과 창과 잔디 화면에 보여요.

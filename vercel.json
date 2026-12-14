@@ -85,7 +85,7 @@
       ]
     },
     {
-      "source": "/games/:id/(words.js|manifest.webmanifest)",
+      "source": "/games/:id/(words.js|valid.js|manifest.webmanifest)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -1,4 +1,4 @@
-"""자모자모 단어 파일(games/jamojamo/words.js)을 만들어요.
+"""자모자모 단어 파일(games/jamojamo/words.js 정답·뜻풀이, games/jamojamo/valid.js 입력 허용 단어)을 만들어요.
 
 - 입력 허용 단어: 국립국어원 표준국어대사전 표제어 목록 중 자모(키보드 글쇠) 6개짜리 단어
   (출처: https://github.com/acidsound/korean_wordlist — 표준국어대사전 표제어를 모은 목록)
@@ -85,12 +85,19 @@ if nomean:
 payload = '\n'.join('\t'.join([w] + meanings[w]) for w in answers)
 enc = ''.join(chr(ord(c) + 1) for c in payload[::-1])
 assert not any(0xD800 <= ord(c) <= 0xDFFF for c in enc), '뜻풀이에 감출 수 없는 글자(U+D7FF 등)가 있어요'
-js = ('// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.txt 를 고친 뒤 python3 scripts/make-jamojamo-words.py 를 실행해요.\n'
-      '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리. 한 줄에 첫 글자가 같은 단어를 묶어 첫 글자 + 나머지 글자들로 적어요\n'
-      f'window.JAMO_WORDS = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)}, a: {json.dumps(enc, ensure_ascii=False)} }};\n')
-out = root / 'games/jamojamo/words.js'
-out.write_text(js, encoding='utf-8')
-print(f'입력 허용 {len(valid)}개, 정답 {len(answers)}개 → {out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
+# 두 파일로 나눠요: 정답·뜻풀이(words.js, 작아요)는 화면을 그리기 전에, 입력 허용 단어(valid.js, 커요)는 뒤에서 받아요
+head = '// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.txt 를 고친 뒤 python3 scripts/make-jamojamo-words.py 를 실행해요.\n'
+files = {
+    'words.js': head + '// 정답과 뜻풀이 (한 줄 = 하루, 살짝 감춰 둠)\n'
+                f'window.JAMO_WORDS = {{ a: {json.dumps(enc, ensure_ascii=False)} }};\n',
+    'valid.js': head + '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리. 한 줄에 첫 글자가 같은 단어를 묶어 첫 글자 + 나머지 글자들로 적어요\n'
+                f'window.JAMO_VALID = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)} }};\n',
+}
+for name, js in files.items():
+    out = root / 'games/jamojamo' / name
+    out.write_text(js, encoding='utf-8')
+    print(f'{out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
+print(f'입력 허용 {len(valid)}개, 정답 {len(answers)}개')
 
 # 정답·뜻풀이가 바뀌었을 수 있으니 자모자모 전용 글꼴도 다시 만들어요 (fonttools 가 없으면 건너뛰어요)
 import subprocess
