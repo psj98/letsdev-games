@@ -107,6 +107,8 @@ html.cover #start{background:linear-gradient(rgba(6,10,20,.1),rgba(6,10,20,.35))
     <div class="btns">
       <button class="big" id="btnContinue">이어 하기</button>
       <button class="big" id="btnNew">새로 시작</button>
+      <button class="ghost" id="btnDaily" style="height:48px;line-height:1.15">오늘의 선로<br><span id="dailySub" style="font-size:11px;color:#8fe08a"></span></button>
+      <button class="ghost" id="btnUnlock" style="height:48px;line-height:1.15">기록 해금<br><span id="ptsSub" class="num" style="font-size:11px;color:#ffd58a"></span></button>
       <button class="ghost" id="btnHelp" style="height:48px">하는 법</button>
     </div>
   </div>
@@ -122,9 +124,16 @@ const ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const SKEY = 'ice-age-train:v1', BKEY = 'ice-age-train:best';
-const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const SKEY = 'ice-age-train:v1', BKEY = 'ice-age-train:best', DKEY = 'ice-age-train:daily-save', DREC = 'ice-age-train:daily', MKEY = 'ice-age-train:meta';
+// 한국 시간 날짜 (오늘의 선로는 자정에 바뀌어요)
+const todayKey = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+// 게임 계산에 쓰는 난수. 날짜·판마다 정해진 씨앗으로 만들어서, '오늘의 선로'는 모두 같은 선로를 달려요.
+let rand = Math.random;
+const rnd = (a, b) => a + Math.floor(rand() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+const vpick = (arr) => arr[Math.floor(Math.random() * arr.length)]; // 화면 꾸미기용 (계산과 무관)
+function hashN(...a) { let h = 2166136261; for (const x of a) { h ^= (x | 0); h = Math.imul(h, 16777619); h ^= h >>> 13; } return h >>> 0; }
+function dayRng(salt) { return srand(hashN(S.seed, S.day, salt)); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -167,7 +176,8 @@ const CAR = {
   med:   { name: '의무실', slots: 2, cost: 10, desc: '아픈 승객을 치료해요. 의사가 있으면 훨씬 빨라요.' },
   tower: { name: '망루 칸', slots: 1, cost: 8, desc: '사람이 있으면 다음 구간 이벤트를 미리 보고, 위험을 줄여요.' },
 };
-const BUILD = ['cabin', 'stove', 'green', 'store', 'shop', 'med', 'tower'];
+const BUILD_ALL = ['cabin', 'stove', 'green', 'store', 'shop', 'med', 'tower'];
+const buildList = () => BUILD_ALL.filter((t) => t !== 'tower' || (S.perks && S.perks.tower));
 const JOB = {
   driver: { name: '기관사', tip: '기관차에서 연료 효율 +20%' },
   cook:   { name: '요리사', tip: '온실 수확 +50%, 식량 소모 조금 줄임' },
@@ -208,24 +218,31 @@ function newPassenger(job, opt = {}) {
     coat: pick(COATS), hair: pick(HAIR), age: job === 'kid' ? 0 : -1,
   };
 }
-function newGame() {
+function newGame(daily = false) {
   pid = 1;
+  const own = daily ? {} : meta().own; // 오늘의 선로는 모두 같은 조건 (해금 보너스 없음)
   S = {
-    v: 1, day: 1, km: 0, fuel: 50, food: 30, heat: 60, scrap: 8, hope: 70,
+    v: 1, day: 1, km: 0, fuel: 50 + (own.fuel ? 15 : 0), food: 30, heat: 60, scrap: 8, hope: 70,
     speed: 1, phase: 'prep', nextStation: 2, stationGap: 2, stopped: 0,
     cars: [{ t: 'loco', hp: 100 }, { t: 'cabin', hp: 100 }, { t: 'stove', hp: 100 }],
-    people: [], log: [], lost: [], peekEvent: null, seed: Date.now() % 100000,
+    people: [], log: [], lost: [], seed: daily ? hashN(...todayKey().split('-').map(Number)) % 1000000 : Date.now() % 1000000,
+    daily: daily ? todayKey() : null, perks: { tower: !!own.tower, dog: !!own.dog }, goalN: 0, route: null, forkDay: 0,
   };
+  if (own.car) S.cars.push({ t: 'green', hp: 100 });
+  rand = srand(hashN(S.seed, 0, 9));
   S.people.push(newPassenger('driver', { car: 0, trait: 'none' }));
   S.people.push(newPassenger('mech', { car: 2 }));
   S.people.push(newPassenger('cook', { car: 1 }));
   S.people.push(newPassenger('kid', { car: 1, trait: 'none' }));
-  S.peekEvent = null;
+  S.pickJob = !!own.job;
+  S.goal = newGoal();
+  rand = Math.random;
 }
-function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch {} }
-function load() {
+const saveKey = () => (S && S.daily ? DKEY : SKEY);
+function save() { try { localStorage.setItem(saveKey(), JSON.stringify(S)); } catch {} }
+function load(key = SKEY) {
   try {
-    const s = JSON.parse(localStorage.getItem(SKEY));
+    const s = JSON.parse(localStorage.getItem(key));
     if (s && s.v === 1 && s.people) { S = s; pid = Math.max(0, ...S.people.map((p) => p.id), ...(S.lost || []).map((p) => p.id || 0)) + 1; return true; }
   } catch {}
   return false;
@@ -255,8 +272,10 @@ function carTemp(i) {
 const greenEff = (i) => clamp((carTemp(i) - 2) / 10, 0, 1);
 // 난이도: 5일마다 한 단계씩 올라가요 (연료·식량 소모, 사고 피해, 이벤트, 칸 낡음, 탐색 위험이 커지고 탐색 수확은 줄어요).
 const level = (day = S.day) => 1 + Math.floor((day - 1) / 5);
-const hard = () => 1 + (level() - 1) * 0.15;
-const fuelCost = (sp = S.speed) => [2, 4, 6][sp] + Math.ceil(S.cars.length * 0.4) + Math.floor((level() - 1) / 2);
+const hard = () => (1 + (level() - 1) * 0.15) * routeMod().hurt;
+const fuelCost = (sp = S.speed) => [2, 4, 6][sp] + Math.ceil(S.cars.length * 0.4) + Math.floor((level() - 1) / 2) + routeMod().fuel;
+// 갈림길에서 고른 길: 며칠 동안 이벤트·피해·연료가 달라져요
+function routeMod() { const r = S && S.route; if (!r || S.day > r.until) return { ev: 0, hurt: 1, fuel: 0 }; return r.t === 'short' ? { ev: 0.25, hurt: 1.3, fuel: 0 } : { ev: -0.2, hurt: 0.8, fuel: 1 }; }
 
 // 한 구간을 미리 계산해요 (연출은 이 결과를 보여 줄 뿐이에요).
 function simulate() {
@@ -328,10 +347,10 @@ function tickPeople(r) {
     if (c.t === 'med' && c.hp > 0) {
       const doc = workers(p.car).some((q) => q.job === 'doctor' && q.hp > 0);
       dh += doc ? 25 : 12;
-      if (p.sick && Math.random() < (doc ? 0.9 : 0.5)) { p.sick = 0; r.notes.push(`${p.name}의 병이 나았어요.`); }
+      if (p.sick && rand() < (doc ? 0.9 : 0.5)) { p.sick = 0; r.notes.push(`${p.name}의 병이 나았어요.`); }
     }
     if (p.sick) dh -= 6;
-    if (t < 2 && !p.sick && Math.random() < 0.12) { p.sick = 1; r.hurt.push(`${p.name} — 감기에 걸렸어요`); }
+    if (t < 2 && !p.sick && rand() < 0.12) { p.sick = 1; r.hurt.push(`${p.name} — 감기에 걸렸어요`); }
     p.hp = clamp(p.hp + dh, 0, 100);
     if (p.hp < 40 && dh < 0) r.hurt.push(`${p.name} — 체력 ${p.hp}`);
     if (p.job === 'kid' && p.age >= 0) p.age++;
@@ -357,13 +376,13 @@ const EVENTS = [
   { id: 'avalanche', title: '눈사태!', text: '앞쪽 선로가 눈더미에 묻혔다. 열차가 속도를 줄인다.', min: 1,
     opts: () => [
       { a: '멈춰서 치운다', b: '온기 −8 · 시간 지연(거리 −10)', do: () => { applyDelta({ heat: -8 }); S._km -= 10; return '모두 삽을 들고 눈을 치웠어요.' + hurtRandom(8, '손이 얼었어요'); } },
-      { a: '속도를 올려 돌파', b: '연료 −4 · 칸 손상 위험', do: () => { applyDelta({ fuel: -4 }); return Math.random() < 0.55 ? '눈더미를 뚫고 지나갔어요!' : '뚫긴 했지만 칸이 부서졌어요.' + damageCar(rnd(25, 45)); } },
+      { a: '속도를 올려 돌파', b: '연료 −4 · 칸 손상 위험', do: () => { applyDelta({ fuel: -4 }); return rand() < 0.55 ? '눈더미를 뚫고 지나갔어요!' : '뚫긴 했지만 칸이 부서졌어요.' + damageCar(rnd(25, 45)); } },
     ] },
   { id: 'engine', title: '엔진 고장', text: '기관차에서 쇠 긁히는 소리가 난다. 이대로면 속도가 절반이 된다.', min: 2,
     opts: () => [
       has('mech')
         ? { a: '정비공이 고친다', b: '고철 −2', do: () => { applyDelta({ scrap: -2 }); return '정비공이 금방 고쳤어요.'; } }
-        : { a: '어설프게라도 고친다', b: '고철 −4 · 성공 50%', do: () => { applyDelta({ scrap: -4 }); if (Math.random() < 0.5) return '겨우 고쳤어요.'; S.engineBroken = 2; return '고치지 못했어요. 이틀 동안 속도가 절반이에요.'; } },
+        : { a: '어설프게라도 고친다', b: '고철 −4 · 성공 50%', do: () => { applyDelta({ scrap: -4 }); if (rand() < 0.5) return '겨우 고쳤어요.'; S.engineBroken = 2; return '고치지 못했어요. 이틀 동안 속도가 절반이에요.'; } },
       { a: '그냥 달린다', b: '이틀 동안 속도 절반', do: () => { S.engineBroken = 2; return '덜컹거리는 엔진으로 버티기로 했어요.'; } },
     ] },
   { id: 'strangers', title: '길 잃은 사람들', text: '선로 옆에서 사람이 손을 흔든다. 얼어 죽기 직전이다.', min: 2,
@@ -383,7 +402,7 @@ const EVENTS = [
     ] },
   { id: 'fork', title: '갈림길', text: '선로가 둘로 갈라진다. 하나는 짧지만 얼음 다리를 건너고, 하나는 돌아간다.', min: 3,
     opts: () => [
-      { a: '짧은 길 (얼음 다리)', b: '거리 +20 · 위험 40%', do: () => { S._km += 20; return Math.random() < 0.6 ? '다리가 버텨 줬어요!' : '다리가 흔들려 칸이 부서졌어요.' + damageCar(rnd(30, 50)); } },
+      { a: '짧은 길 (얼음 다리)', b: '거리 +20 · 위험 40%', do: () => { S._km += 20; return rand() < 0.6 ? '다리가 버텨 줬어요!' : '다리가 흔들려 칸이 부서졌어요.' + damageCar(rnd(30, 50)); } },
       { a: '돌아가는 길', b: '연료 −3', do: () => { applyDelta({ fuel: -3 }); return '안전하게 돌아갔어요.'; } },
     ] },
   { id: 'blizzard', title: '눈보라', text: '앞이 하얗게 지워진다. 바람이 틈마다 파고든다.', min: 4,
@@ -405,10 +424,10 @@ const EVENTS = [
 function firstCabin() { const i = S.cars.findIndex((c) => c.t === 'cabin'); return i < 0 ? 0 : i; }
 function rollEvent() {
   const pool = EVENTS.filter((e) => S.day >= e.min);
-  const towered = S.cars.some((c, i) => c.t === 'tower' && c.hp > 0 && workers(i).length);
-  let chance = Math.min(0.95, 0.5 + (level() - 1) * 0.08);
-  if (Math.random() > chance) return null;
-  return pick(pool).id;
+  const er = dayRng(1);
+  let chance = Math.min(0.95, 0.5 + (level() - 1) * 0.08) + routeMod().ev;
+  if (er() > chance) return null;
+  return pool[Math.floor(er() * pool.length)].id;
 }
 
 // ───────────────────────── 화면: 위·아래 바 ─────────────────────────
@@ -432,7 +451,7 @@ function drawBottomPrep() {
   const st = S.nextStation - S.day;
   $('bottom').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:2px;min-width:200px">
-      <div class="row" style="gap:8px;align-items:baseline"><span class="num" style="font-size:22px;color:#fff">DAY ${S.day}</span><span class="num muted" style="font-size:12px">${S.km.toLocaleString()}KM</span></div>
+      <div class="row" style="gap:8px;align-items:baseline"><span class="num" style="font-size:22px;color:#fff">DAY ${S.day}</span><span class="num muted" style="font-size:12px">${S.km.toLocaleString()}KM</span>${S.daily ? '<span class="badge" style="background:#8fe08a">오늘의 선로</span>' : ''}</div>
       <div class="row muted" style="gap:6px;font-size:12px;color:#8fc4ff">${icon('snow', 10)}난이도 ${level()} · ${REGIONS[regionOf(S.day)].name}${snapTxt ? ' · ' + snapTxt : ''}${st <= 0 ? ' · 다음 역 곧' : ` · 다음 역 ${st}일`}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:3px">
@@ -442,12 +461,14 @@ function drawBottomPrep() {
       </div>
     </div>
     <div class="row" style="margin-left:auto;gap:10px">
+      <button class="ghost" id="btnMap" style="height:48px;line-height:1.15;font-size:14px">노선도<br><span class="num" style="font-size:11px;color:#8fe08a">${S.goal ? Math.max(0, S.goal.km - S.km) + 'KM' : ''}</span></button>
       <button class="ghost" id="btnPeople" style="height:48px">승객 ${S.people.length}</button>
       <button class="big" id="btnGo" style="width:148px">▶ 출발</button>
     </div>`;
   $('bottom').querySelectorAll('[data-sp]').forEach((b) => (b.onclick = () => { S.speed = +b.dataset.sp; drawBottomPrep(); drawTop(); }));
   $('btnGo').onclick = depart;
   $('btnPeople').onclick = openPeople;
+  $('btnMap').onclick = () => openMap(false);
 }
 function drawBottomRun(p) {
   $('bottom').innerHTML = `<span class="num" style="font-size:16px;color:#fff">DAY ${S.day}</span>
@@ -481,7 +502,7 @@ function drawTags() {
   box.querySelectorAll('.tag').forEach((b) => (b.onclick = () => tapCar(+b.dataset.car)));
   const add = $('btnAdd'); if (add) add.onclick = openBuild;
 }
-const minCost = () => Math.min(...BUILD.map(buildCost));
+const minCost = () => Math.min(...buildList().map(buildCost));
 const buildCost = (t) => CAR[t].cost + (S.cars.length - 3) * 2;
 
 // ───────────────────────── 창 (모달) ─────────────────────────
@@ -571,8 +592,8 @@ function openBuild() {
   if (S.phase !== 'prep') return;
   openModal(`
     <div class="row"><h2>칸 추가</h2><span class="muted">열차 맨 뒤에 붙어요 · 최대 9칸</span>${closeBtn}</div>
-    <div class="grid2">${BUILD.map((t) => `<button class="choice" data-t="${t}" ${S.scrap < buildCost(t) ? 'disabled' : ''}><span class="a">${CAR[t].name} <span class="num warm" style="font-size:12px">고철 ${buildCost(t)}</span></span><span class="b">${CAR[t].desc}</span></button>`).join('')}</div>
-    <p class="muted">칸이 늘면 데워야 할 공간도 늘어요 (온기 소모 ↑, 연료 소모 ↑).</p>`, { w: 640, border: '#ffd58a' });
+    <div class="grid2">${buildList().map((t) => `<button class="choice" data-t="${t}" ${S.scrap < buildCost(t) ? 'disabled' : ''}><span class="a">${CAR[t].name} <span class="num warm" style="font-size:12px">고철 ${buildCost(t)}</span></span><span class="b">${CAR[t].desc}</span></button>`).join('')}</div>
+    <p class="muted">칸이 늘면 데워야 할 공간도 늘어요 (온기 소모 ↑, 연료 소모 ↑).${S.perks && S.perks.tower ? '' : ' 망루 칸은 기록 해금에서 열 수 있어요.'}</p>`, { w: 640, border: '#ffd58a' });
   bindClose();
   $('card').querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
     const t = b.dataset.t; S.scrap -= buildCost(t); S.cars.push({ t, hp: 100 });
@@ -599,16 +620,22 @@ function openMenu() {
     <p>최고 기록: <span class="num">${b.day}</span>일 · <span class="num">${(b.km || 0).toLocaleString()}</span>km</p>
     <div class="grid3">
       <button class="ghost" id="mHelp">하는 법</button>
-      <button class="ghost" id="mSound">${sound.on ? '소리 끄기' : '소리 켜기'}</button>
+      <button class="ghost" id="mSound">${sound.on ? '효과음 끄기' : '효과음 켜기'}</button>
+      <button class="ghost" id="mMusic">${sound.music ? '음악 끄기' : '음악 켜기'}</button>
+      <button class="ghost" id="mUnlock">기록 해금 · ${meta().pts}P</button>
+      <button class="ghost" id="mDaily">${S.daily ? '평소 판으로' : '오늘의 선로'}</button>
       <button class="ghost" id="mRestart">처음부터</button>
     </div>
     <p class="muted">매 구간이 끝나면 자동으로 저장돼요.</p>`, { w: 460 });
   bindClose();
   $('mHelp').onclick = openHelp;
-  $('mSound').onclick = () => { sound.on = !sound.on; try { localStorage.setItem('ice-age-train:sound', sound.on ? '1' : '0'); } catch {} openMenu(); };
+  $('mSound').onclick = () => { sound.on = !sound.on; try { localStorage.setItem('ice-age-train:sound', sound.on ? '1' : '0'); } catch {} applyVolumes(); openMenu(); };
+  $('mMusic').onclick = () => { sound.music = !sound.music; try { localStorage.setItem('ice-age-train:music', sound.music ? '1' : '0'); } catch {} applyVolumes(); openMenu(); };
+  $('mUnlock').onclick = () => openUnlocks(openMenu);
+  $('mDaily').onclick = () => { closeModal(); if (S.daily) { if (!load(SKEY)) newGame(false); toPrep(); } else startDaily(); };
   $('mRestart').onclick = () => {
     openModal(`<h2>처음부터 할까요?</h2><p>지금 열차는 사라져요. 최고 기록은 남아요.</p><div class="row"><button class="big" id="yes" style="flex:1;font-size:17px">처음부터</button><button class="ghost" data-close style="flex:1;height:48px">그만두기</button></div>`, { w: 420 });
-    bindClose(); $('yes').onclick = () => { closeModal(); startNew(); };
+    bindClose(); $('yes').onclick = () => { closeModal(); if (S.daily) { try { localStorage.removeItem(DKEY); } catch {} startDaily(); } else startNew(); };
   };
 }
 function openHelp() {
@@ -621,7 +648,10 @@ function openHelp() {
       <div>3. <b>출발</b> — 하루가 흘러요. 도중에 일이 생기면 골라야 해요. 화면을 누르면 2배속.</div>
       <div>4. <b>역</b> — 며칠마다 역이 나와요. 승객을 내보내 고철·식량·연료를 찾아요. 오래 뒤질수록 엔진이 식어요.</div>
       <div>5. <b>칸</b> — 고철로 칸을 붙여요. 난로 칸 옆 칸은 따뜻하고, 온실은 따뜻해야 잘 자라요.</div>
-      <div>6. 날이 갈수록 추워지고, 10일마다 <span class="cold">대혹한</span>이 3일 동안 와요.</div>
+      <div>6. 날이 갈수록 추워지고, 10일마다 <span class="cold">대혹한</span>이 3일 동안 와요. 5일마다 난이도가 올라요.</div>
+      <div>7. <b>노선도</b> — 무전으로 들은 목표까지 가면 큰 보상! 4일마다 갈림길에서 길을 골라요.</div>
+      <div>8. <b>상인 열차</b> — 가끔 옆 선로에 나타나요. 떠나기 전에 교환하세요.</div>
+      <div>9. 판이 끝나면 <b>기록 포인트</b>로 다음 판 보너스를 열어요. <b>오늘의 선로</b>는 하루 한 판, 모두 같은 선로예요.</div>
     </div>`, { w: 620 });
   bindClose();
 }
@@ -878,6 +908,7 @@ function render(moving) {
   R(0, 164, W, 106, P.ground); R(0, 184, W, 1, '#3d4350'); R(0, 185, W, 1, '#8a93a3'); R(0, 188, W, 4, P.ground2);
   tileLayer(bg.gnd, scroll.gnd);
   if (S.phase === 'station' || S.phase === 'explore') drawStation();
+  if (S._merchant) drawMerchant();
   // 열차
   const shake = moving && Math.floor(time * 4) % 2 ? 1 : 0;
   const flick = Math.floor(time * 5) % 2 === 0;
@@ -886,6 +917,7 @@ function render(moving) {
   if (region === 3) {
     S.cars.forEach((c, i) => { const x = carX(i); R(x, 146, carW(i), 35, '#02040a', 0.4); if (carTemp(i) >= 8) R(x + 8, 152, 32, 18, '#ff9a3c', 0.3); });
   }
+  if (S.perks && S.perks.dog) { const ci = firstCabin(); if (ci > 0) { const x = carX(ci) + 4, wag = Math.floor(time * 3) % 2; R(x, 169, 7, 3, '#8a6d52'); R(x + 6, 167, 3, 3, '#8a6d52'); R(x + 8, 168, 1, 1, '#2a1f1a'); R(x - 1, 168 - wag, 1, 2, '#8a6d52'); R(x + 1, 172, 1, 1, '#5a4532'); R(x + 5, 172, 1, 1, '#5a4532'); } }
   // 승객
   const bob = Math.floor(time * 1.7) % 2;
   S.people.forEach((p, k) => {
@@ -938,6 +970,7 @@ function depart() {
   go();
 }
 function go() {
+  rand = dayRng(3);
   const before = { fuel: S.fuel, food: S.food, heat: S.heat, scrap: S.scrap, hope: S.hope };
   const r = simulate();
   S._km = r.km;
@@ -948,7 +981,9 @@ function go() {
   // 식량이 모자라면 tickPeople 에서 처리하도록 음수를 기억해요
   S._hungry = before.food + r.d.food < 0;
   S.phase = 'running';
-  run = { t: 0, dur: 11, before, after, r, ev: rollEvent(), evAt: 0.45 + Math.random() * 0.2, fast: false, skip: false, paused: false, done: false };
+  const mr = dayRng(2);
+  const merch = S.day >= 3 && mr() < 0.24;
+  run = { t: 0, dur: 11, before, after, r, ev: rollEvent(), evAt: 0.5 + Math.random() * 0.15, merch, merchAt: 0.22, fast: false, skip: false, paused: false, done: false };
   shown = { ...before };
   drawTags(); drawTop(); drawBottomRun(0);
   if (r.stopped) toast('연료가 없어 열차가 멈춰 있어요! 열차가 식어 가요…', '#ff8a7a', 4000);
@@ -968,8 +1003,9 @@ function tickRun() {
       setProg(p);
       // 일하는 모습: 가끔 숫자가 떠올라요
       if (!run.skip && Math.random() < dt * 0.8) workFloat();
-      if (run.ev && p >= run.evAt) { const id = run.ev; run.ev = null; run.paused = true; showEvent(id); }
-      if (p >= 1) { run.done = true; arrive(); return; }
+      if (run.merch && p >= run.merchAt) { run.merch = false; run.paused = true; showMerchant(); }
+      else if (run.ev && p >= run.evAt) { const id = run.ev; run.ev = null; run.paused = true; showEvent(id); }
+      if (p >= 1 && !run.paused) { run.done = true; arrive(); return; }
     }
     requestAnimationFrame(step);
   };
@@ -984,7 +1020,7 @@ function workFloat() {
     if (c.t === 'green' && greenEff(i) > 0.2 && workers(i).length) opts.push([x, 226, '+식량', '#8fe08a']);
     if (c.t === 'shop' && workers(i).length) opts.push([x, 226, '+고철', '#cdd6e4']);
   });
-  if (opts.length) floatText(...pick(opts));
+  if (opts.length) floatText(...vpick(opts));
 }
 function showEvent(id) {
   const ev = EVENTS.find((e) => e.id === id);
@@ -1033,7 +1069,8 @@ function arrive() {
   const over = !S.people.length || (S.fuel <= 0 && S.heat <= 0) || S.stopped >= 3;
   drawTop();
   if (over) return gameOver(r);
-  const station = S.day >= S.nextStation;
+  const station = S.day >= S.nextStation && !(S.route && S.route.t === 'short' && S.day <= S.route.until);
+  if (S.goal && S.km >= S.goal.km) S._reached = true;
   showResult(r, station, grown);
 }
 function deltaRow(k, label, v) {
@@ -1059,7 +1096,7 @@ function showResult(r, station, grown) {
     ${station ? `<div class="list"><span style="font-size:18px;color:#fff">${stationName()}이(가) 보인다</span><span class="muted">승객 2~3명을 내보내 1~3번 뒤질 수 있어요. 오래 뒤질수록 엔진이 식어요.</span></div>
       <div class="row"><button class="big" id="rExplore" style="flex:1;font-size:18px">탐색하기</button><button class="ghost" id="rNext" style="flex:1;height:48px;font-size:17px">지나치고 다음 날로</button></div>`
       : `<button class="big" id="rNext" style="font-size:18px">다음 날 준비</button>`}`, { dim: true, w: 560, lock: true });
-  const next = () => { closeModal(); if (station) passStation(); if (grown) growUp(grown); else toPrep(); };
+  const next = () => { closeModal(); if (station) passStation(); afterDay(grown); };
   $('rNext').onclick = next;
   if (station) $('rExplore').onclick = () => { closeModal(); openExplore(grown); };
 }
@@ -1069,6 +1106,198 @@ function passStation() {
   S.stationGap = Math.min(6, 2 + Math.floor(S.day / 8));
   S.nextStation = S.day + S.stationGap;
 }
+
+// ───────────────────────── 기록 해금 (판이 끝나면 쌓이는 포인트) ─────────────────────────
+const UNLOCKS = [
+  { id: 'fuel', name: '연료 상자', tip: '시작 연료 +15', cost: 15 },
+  { id: 'job', name: '시작 직업 고르기', tip: '아이 대신 원하는 직업의 승객과 출발', cost: 20 },
+  { id: 'car', name: '시작 칸 +1', tip: '온실 칸을 달고 출발', cost: 30 },
+  { id: 'tower', name: '망루 칸 설계도', tip: '망루 칸을 지을 수 있어요', cost: 40 },
+  { id: 'dog', name: '썰매개 동료', tip: '탐색 위험 −8%, 늑대를 덜 만나요', cost: 60 },
+];
+function meta() { try { const m = JSON.parse(localStorage.getItem(MKEY)); if (m && m.own) return m; } catch {} return { pts: 0, own: {} }; }
+function saveMeta(m) { try { localStorage.setItem(MKEY, JSON.stringify(m)); } catch {} }
+function openUnlocks(back) {
+  const m = meta();
+  openModal(`
+    <div class="row"><h2>기록 해금</h2><span class="muted">보유 <span class="num warm">${m.pts}P</span> · 다음 판부터 적용 (오늘의 선로 제외)</span></div>
+    <div class="list">${UNLOCKS.map((u) => {
+      const own = !!m.own[u.id];
+      return `<div class="item"><span style="font-size:15px">${u.name}</span><span class="muted" style="font-size:12px">${u.tip}</span>
+        <button class="${own ? 'ghost' : 'big'}" data-u="${u.id}" style="margin-left:auto;height:36px;font-size:14px;padding:0 12px;min-width:84px" ${own || m.pts < u.cost ? 'disabled' : ''}>${own ? '해금됨' : u.cost + 'P'}</button></div>`;
+    }).join('')}</div>
+    <p class="muted">판이 끝나면 버틴 날 + 달린 거리(100km마다 1)만큼 포인트를 받아요.</p>
+    <button class="ghost" id="uBack">돌아가기</button>`, { w: 600, border: '#ffd58a', lock: true, center: true });
+  $('card').querySelectorAll('[data-u]').forEach((b) => (b.onclick = () => {
+    const u = UNLOCKS.find((x) => x.id === b.dataset.u), mm = meta();
+    if (mm.own[u.id] || mm.pts < u.cost) return;
+    mm.pts -= u.cost; mm.own[u.id] = true; saveMeta(mm); blip(880, 0.12); openUnlocks(back);
+  }));
+  $('uBack').onclick = () => (back ? back() : closeModal());
+}
+function pickStartJob(then) {
+  const jobs = ['hunter', 'doctor', 'mech', 'cook', 'driver'];
+  openModal(`<h2>네 번째 승객의 직업</h2><p class="muted">기록 해금 보너스 — 아이 대신 이 사람과 함께 출발해요.</p>
+    <div class="grid3">${jobs.map((j) => `<button class="choice" data-j="${j}"><span class="a">${JOB[j].name}</span><span class="b">${JOB[j].tip}</span></button>`).join('')}</div>`, { w: 600, lock: true, center: true });
+  $('card').querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => {
+    const kid = S.people.find((p) => p.job === 'kid'); if (kid) { kid.job = b.dataset.j; kid.age = -1; }
+    S.pickJob = false; save(); closeModal(); refresh(); then();
+  }));
+}
+
+// ───────────────────────── 목표·무전·노선도·갈림길 ─────────────────────────
+const GOALS = ['남쪽 발전소', '해저 터널 기지', '온천 마을', '옛 기상 관측소', '붉은 깃발 시장', '지열 농장', '얼음 성당', '마지막 항구'];
+function newGoal() {
+  const k = S.goalN || 0; S.goalN = k + 1;
+  return { name: GOALS[hashN(S.seed, k, 5) % GOALS.length], km: S.km + 240 + k * 110, from: S.km, n: k };
+}
+function radio(then) {
+  const g = S.goal;
+  blip(1200, 0.05, 'square', 0.02); setTimeout(() => blip(1500, 0.05, 'square', 0.02), 90);
+  openModal(`<div class="row"><span class="badge" style="background:#8fe08a">RADIO</span><h2>무전이 잡혔다</h2></div>
+    <p style="padding:10px;background:#0b111c;border:2px dashed #2a3a55">“…여기는 ${esc(g.name)}… 불이 들어와 있다… 열차가 오면… 문을 열…” (잡음)</p>
+    <p>${esc(g.name)}까지 <span class="num good">${g.km - S.km}km</span>. 도착하면 연료·식량·고철을 크게 얻고, 새 승객을 만날 수도 있어요.</p>
+    <button class="big" id="rOk" style="font-size:18px">노선도에 표시하기</button>`, { w: 520, border: '#8fe08a', lock: true, center: true });
+  $('rOk').onclick = () => { closeModal(); then && then(); };
+}
+function reachGoal(then) {
+  const g = S.goal;
+  const gift = { fuel: 15 + g.n * 3, food: 12 + g.n * 2, scrap: 8 + g.n * 2, hope: 12 };
+  applyDelta(gift);
+  let who = '';
+  if (S.people.length < 12) { const j = pick(['doctor', 'hunter', 'mech', 'cook', 'driver']); const p = newPassenger(j, { car: firstCabin() }); S.people.push(p); who = `${p.name}(${JOB[j].name})이(가) 열차에 탔어요.`; }
+  delete S._reached;
+  S.goal = newGoal();
+  drawTop();
+  openModal(`<div class="row"><span class="badge" style="background:#8fe08a">GOAL</span><h2>${esc(g.name)}에 도착했다!</h2></div>
+    <p>소문은 사실이었다. 따뜻한 불빛 아래에서 짐을 채웠다.</p>
+    <div class="grid2">${deltaRow('fuel', '연료', gift.fuel)}${deltaRow('food', '식량', gift.food)}${deltaRow('scrap', '고철', gift.scrap)}${deltaRow('hope', '희망', gift.hope)}</div>
+    ${who ? `<div class="item">${esc(who)}</div>` : ''}
+    <p class="muted">떠나기 전, 무전기에서 또 다른 목소리가 들렸다…</p>
+    <button class="big" id="gOk" style="font-size:18px">무전 듣기</button>`, { w: 540, border: '#8fe08a', lock: true, center: true });
+  thudSoft();
+  $('gOk').onclick = () => { closeModal(); radio(then); };
+}
+// 하루가 끝난 뒤: 목표 도착 → 아이 성장 → 갈림길 → 준비
+function afterDay(grown) {
+  if (S._reached) return reachGoal(() => afterDay(grown));
+  if (grown) return growUp(grown);
+  if (S.day % 4 === 0 && S.forkDay !== S.day) return openMap(true);
+  toPrep();
+}
+function openMap(fork) {
+  const g = S.goal, left = Math.max(0, g.km - S.km), done = clamp((S.km - g.from) / Math.max(1, g.km - g.from), 0, 1);
+  const shortCut = Math.round(left * 0.3), longAdd = Math.round(left * 0.15);
+  const rt = S.route && S.day <= S.route.until ? S.route : null;
+  const hl = (t) => (fork ? '#3a4a66' : rt && rt.t === t ? '#ff9a3c' : '#3a4a66');
+  // 지도 (도트 SVG): 지금 위치 → 갈림길 → 두 길 → 목표
+  const L = (x1, y1, x2, y2, c) => `<rect x="${Math.min(x1, x2) - 1}" y="${Math.min(y1, y2) - 1}" width="${Math.abs(x2 - x1) + 3}" height="${Math.abs(y2 - y1) + 3}" fill="${c}"/>`;
+  const map = `<svg viewBox="0 0 320 150" width="100%" style="display:block;shape-rendering:crispEdges;background:#0d1524" aria-hidden="true">
+    ${Array.from({ length: 20 }, (_, i) => `<rect x="${i * 16}" y="0" width="1" height="150" fill="#131d30"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<rect x="0" y="${i * 16}" width="320" height="1" fill="#131d30"/>`).join('')}
+    <polygon points="100,22 118,10 136,24 152,8 176,24 196,12 220,26 226,34 100,34" fill="#1e2b44"/>
+    ${L(20, 75, 70, 75, '#ffd58a')}
+    ${L(70, 40, 250, 40, hl('short'))}${L(70, 40, 70, 75, hl('short'))}${L(250, 40, 250, 75, hl('short'))}
+    ${L(70, 75, 70, 115, hl('long'))}${L(70, 115, 250, 115, hl('long'))}${L(250, 75, 250, 115, hl('long'))}
+    ${L(250, 75, 288, 75, '#cdd6e4')}
+    <rect x="116" y="36" width="9" height="9" fill="#ff8a7a"/><rect x="186" y="36" width="9" height="9" fill="#ff8a7a"/>
+    <rect x="126" y="111" width="9" height="9" fill="#c9b48a"/><rect x="196" y="111" width="9" height="9" fill="#c9b48a"/>
+    <rect x="282" y="69" width="13" height="13" fill="#8fe08a"/><rect x="286" y="72" width="5" height="7" fill="#0d1524"/>
+    <rect x="${14 + Math.round(done * 40)}" y="70" width="12" height="9" fill="#ff9a3c"/>
+    <rect x="66" y="71" width="9" height="9" fill="#ffd58a"/>
+  </svg>`;
+  const head = `<div class="row"><span class="badge" style="background:#8fe08a">MAP</span><h2>노선도</h2><span class="muted">목표 ${esc(g.name)} · 남은 거리 <span class="num good">${left}km</span></span>${fork ? '' : closeBtn}</div>`;
+  if (!fork) {
+    openModal(`${head}${map}
+      <div class="grid2">
+        <div class="item">${icon('snow', 12)}다음 역 ${Math.max(0, S.nextStation - S.day)}일 뒤</div>
+        <div class="item">${rt ? (rt.t === 'short' ? '<span class="bad">지름길</span>' : '<span class="warm">우회 길</span>') + ` · ${rt.until - S.day + 1}일 남음` : '큰길을 달리는 중'}</div>
+      </div>
+      <p class="muted">4일마다 갈림길이 나와요. 다음 갈림길: DAY ${Math.ceil((S.day + (S.day % 4 === 0 && S.forkDay === S.day ? 1 : 0)) / 4) * 4 || 4}</p>`, { w: 640 });
+    bindClose();
+    return;
+  }
+  S.forkDay = S.day;
+  blip(520, 0.1);
+  openModal(`${head}${map}
+    <p>선로가 둘로 갈라진다. 3일 동안 어느 길로 갈까?</p>
+    <div class="grid2">
+      <button class="choice" data-r="short"><span class="a">지름길 (빙하 협곡)</span><span class="b"><span class="good">목표까지 −${shortCut}km</span> · <span class="bad">이벤트 잦음 · 사고 피해 +30% · 역 없음</span></span></button>
+      <button class="choice" data-r="long"><span class="a">우회 길 (설원)</span><span class="b"><span class="bad">목표까지 +${longAdd}km · 연료 +1/일</span> · <span class="good">이벤트 적음 · 피해 −20% · 내일 역</span></span></button>
+    </div>`, { w: 640, border: '#ffd58a', lock: true });
+  $('card').querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.r;
+    S.route = { t, until: S.day + 2 };
+    if (t === 'short') { g.km -= shortCut; S.nextStation = Math.max(S.nextStation, S.day + 3); }
+    else { g.km += longAdd; S.nextStation = Math.min(S.nextStation, S.day + 1); }
+    closeModal(); toPrep();
+    toast(t === 'short' ? '지름길로 들어섰어요. 조심하세요!' : '안전한 우회 길로 가요.', '#ffd58a');
+  }));
+}
+
+// ───────────────────────── 상인 열차 ─────────────────────────
+const TRADES = [
+  { give: { scrap: 4 }, get: { fuel: 6 } },
+  { give: { food: 5 }, get: { hope: 6 }, note: '술 한 통' },
+  { give: { fuel: 5 }, get: { food: 7 } },
+  { give: { scrap: 5 }, get: { food: 6 } },
+  { give: { fuel: 6 }, get: { scrap: 7 } },
+  { give: { food: 4 }, get: { scrap: 5 } },
+  { give: { scrap: 8 }, get: {}, repair: true, note: '모든 칸 수리' },
+  { give: { food: 6 }, get: {}, person: true, note: '떠돌이 승객 태우기' },
+];
+const RES_NAME = { fuel: '연료', food: '식량', scrap: '고철', hope: '희망', heat: '온기' };
+function showMerchant() {
+  const mr = dayRng(6);
+  const pool = TRADES.slice(), offers = [];
+  while (offers.length < 3) offers.push(pool.splice(Math.floor(mr() * pool.length), 1)[0]);
+  S._merchant = true;
+  blip(660, 0.08); setTimeout(() => blip(880, 0.08), 120);
+  const used = new Set();
+  let left = 12;
+  const fmt = (o) => Object.entries(o).map(([k, v]) => `${icon(k, 14)} ${RES_NAME[k]} ${v}`).join(' ');
+  const draw = () => {
+    openModal(`
+      <div class="row"><span class="badge" style="background:#ff8a7a">TRADE</span><h2>상인 열차가 나란히 달린다</h2></div>
+      <p class="muted">상인 열차 '붉은 깃발호'가 옆 선로로 다가왔어요. 곧 떠나요 · <span class="num warm">${left}초</span></p>
+      <div class="list">${offers.map((o, i) => {
+        const can = Object.entries(o.give).every(([k, v]) => S[k] >= v) && !used.has(i);
+        return `<div class="item">${fmt(o.give)}<span class="muted">→</span>${o.repair || o.person ? `<span>${o.note}</span>` : fmt(o.get) + (o.note ? `<span class="muted" style="font-size:12px">(${o.note})</span>` : '')}
+          <button class="big" data-t="${i}" style="margin-left:auto;height:36px;font-size:14px;padding:0 14px" ${can ? '' : 'disabled'}>${used.has(i) ? '완료' : '교환'}</button></div>`;
+      }).join('')}</div>
+      <button class="ghost" id="mBye">보내기</button>`, { w: 560, border: '#ff8a7a', lock: true });
+    $('card').querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
+      const i = +b.dataset.t, o = offers[i];
+      const before = { fuel: S.fuel, food: S.food, heat: S.heat, scrap: S.scrap, hope: S.hope };
+      const neg = {}; for (const k in o.give) neg[k] = -o.give[k];
+      applyDelta(neg); applyDelta(o.get);
+      if (o.repair) S.cars.forEach((c) => (c.hp = 100));
+      if (o.person) { const j = pick(['doctor', 'hunter', 'mech', 'cook']); const p = newPassenger(j, { car: firstCabin(), hp: 70 }); S.people.push(p); run.r.notes.push(`상인 열차에서 ${p.name}(${JOB[j].name})이(가) 건너왔어요.`); }
+      for (const k in before) { const d = S[k] - before[k]; run.after[k] = S[k]; run.r.d[k] = (run.r.d[k] || 0) + d; shown[k] += d; }
+      used.add(i); blip(990, 0.08); drawTop(); drawTags(); draw();
+    }));
+    $('mBye').onclick = bye;
+  };
+  const bye = () => { clearInterval(tm); S._merchant = false; closeModal(); if (run) run.paused = false; };
+  const tm = setInterval(() => { left--; if (left <= 0) { bye(); toast('상인 열차가 멀어졌어요.', '#ff8a7a'); } else { const n = document.querySelector('#card .num.warm'); if (n) n.textContent = left + '초'; } }, 1000);
+  draw();
+}
+function drawMerchant() {
+  const mx = 290 + Math.sin(time * 0.6) * 4, my = 158;
+  R(0, my + 8, W, 1, '#3d4350');
+  R(mx, my, 22, 8, '#3a2a2e'); R(mx + 2, my - 3, 3, 3, '#2a2026'); R(mx + 18, my + 1, 3, 2, '#ffd58a');
+  for (let i = 0; i < 4; i++) { const cx = mx + 25 + i * 26; R(cx, my + 1, 24, 7, '#4a2a2a'); R(cx + 3, my + 3, 4, 2, '#ffd58a'); R(cx + 13, my + 3, 4, 2, '#ffd58a'); R(cx, my, 24, 1, '#eef3f9'); }
+  R(mx + 80, my - 8, 1, 8, '#2a2026'); R(mx + 81, my - 8, 6, 3, Math.floor(time * 4) % 2 ? '#d0453a' : '#b8352a');
+}
+
+// ───────────────────────── 오늘의 선로 기록·공유 ─────────────────────────
+function dailyRec() { try { return JSON.parse(localStorage.getItem(DREC)); } catch { return null; } }
+async function shareDaily(days, km) {
+  const text = `빙하기 열차 · 오늘의 선로 ${todayKey()}\n${days}일 버팀 · ${km.toLocaleString()}km 🚂❄️\nhttps://letsdev-games.vercel.app/g/ice-age-train/`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text); toast('기록을 복사했어요. 붙여 넣어 자랑해 보세요!', '#8fe08a'); } catch { toast('복사하지 못했어요.', '#ff8a7a'); }
+}
+function thudSoft() { blip(523, 0.15, 'sine', 0.05); setTimeout(() => blip(659, 0.15, 'sine', 0.05), 140); setTimeout(() => blip(784, 0.3, 'sine', 0.05), 280); }
+
 function toPrep() {
   S.phase = 'prep';
   save();
@@ -1091,7 +1320,7 @@ function growUp(p) {
   openModal(`
     <div class="row">${portrait(p, 28)}<div style="display:flex;flex-direction:column"><h2>${esc(p.name)}이(가) 어른이 되었다</h2><span class="muted">열차에서 10일을 버틴 아이. 이제 일을 맡을 수 있어요.</span></div></div>
     <div class="grid3">${jobs.map((j) => `<button class="choice" data-j="${j}"><span class="a">${JOB[j].name}</span><span class="b">${JOB[j].tip}</span></button>`).join('')}</div>`, { w: 600, border: '#8fe08a', lock: true });
-  $('card').querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => { p.job = b.dataset.j; p.age = -1; S.hope = clamp(S.hope + 6, 0, 100); closeModal(); toPrep(); toast(`${p.name}이(가) ${JOB[p.job].name}이(가) 되었어요. 희망 +6`, '#8fe08a'); }));
+  $('card').querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => { p.job = b.dataset.j; p.age = -1; S.hope = clamp(S.hope + 6, 0, 100); closeModal(); afterDay(null); toast(`${p.name}이(가) ${JOB[p.job].name}이(가) 되었어요. 희망 +6`, '#8fe08a'); }));
 }
 
 // ───────────────────────── 정차·탐색 ─────────────────────────
@@ -1103,7 +1332,7 @@ function openExplore(grown) {
   let rounds = 1;
   const render = () => {
     const loot = [['고철 1~3', '식량 1~3', '연료 2~4'], ['고철 2~5', '식량 2~5', '연료 4~7'], ['고철 4~7', '식량 4~8', '연료 6~10']][rounds - 1].join(' · ');
-    const risk = [12, 25, 42][rounds - 1] + (level() - 1) * 4 - (Array.from(picked).some((id) => S.people.find((p) => p.id === id).job === 'hunter') ? 6 : 0);
+    const risk = [12, 25, 42][rounds - 1] + (level() - 1) * 4 - (S.perks && S.perks.dog ? 8 : 0) - (Array.from(picked).some((id) => S.people.find((p) => p.id === id).job === 'hunter') ? 6 : 0);
     openModal(`
       <div class="row"><h2>탐색 보내기</h2><span class="muted">${stationName()} · 승객 2~3명 · 선택 ${picked.size}/3</span></div>
       <div class="grid3">${S.people.map((p) => `<button class="choice ${picked.has(p.id) ? 'sel' : ''}" data-p="${p.id}" aria-pressed="${picked.has(p.id)}" style="flex-direction:row;align-items:center;gap:8px">${portrait(p, 16)}<span style="display:flex;flex-direction:column"><span style="font-size:14px">${esc(p.name)} · ${JOB[p.job].name}</span><span class="b">체력 ${p.hp}${p.trait === 'coward' ? ' · 겁쟁이' : ''}</span></span></button>`).join('')}</div>
@@ -1113,7 +1342,7 @@ function openExplore(grown) {
       <div class="row"><button class="big" id="eGo" style="flex:1;font-size:18px" ${picked.size < 2 ? 'disabled' : ''}>내보내기</button><button class="ghost" id="eNo" style="flex:1;height:48px;font-size:16px">그냥 출발</button></div>`, { w: 640, lock: true });
     $('card').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const id = +b.dataset.p; if (picked.has(id)) picked.delete(id); else if (picked.size < 3) picked.add(id); render(); }));
     $('card').querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { rounds = +b.dataset.r; render(); }));
-    $('eNo').onclick = () => { closeModal(); passStation(); if (grown) growUp(grown); else toPrep(); };
+    $('eNo').onclick = () => { closeModal(); passStation(); afterDay(grown); };
     $('eGo').onclick = () => { closeModal(); doExplore([...picked], rounds, risk, grown); };
   };
   render();
@@ -1133,20 +1362,21 @@ function doExplore(team, rounds, risk, grown) {
 }
 function finishExplore(team, rounds, risk, grown) {
   expl = null;
+  rand = dayRng(4);
   const g = { scrap: 0, food: 0, fuel: 0 };
   const R3 = [[1, 3, 1, 3, 2, 4], [2, 5, 2, 5, 4, 7], [4, 7, 4, 8, 6, 10]][rounds - 1];
   const bonus = (team.length === 3 ? 1.25 : 1) * Math.max(0.5, 1 - (level() - 1) * 0.08);
   g.scrap = Math.round(rnd(R3[0], R3[1]) * bonus); g.food = Math.round(rnd(R3[2], R3[3]) * bonus); g.fuel = Math.round(rnd(R3[4], R3[5]) * bonus);
   const notes = [];
   const people = team.map((id) => S.people.find((p) => p.id === id)).filter(Boolean);
-  if (people.some((p) => p.job === 'hunter') && Math.random() < 0.5) { g.food += 3; notes.push('사냥꾼이 얼음 토끼를 잡았어요 (식량 +3).'); }
+  if (people.some((p) => p.job === 'hunter') && rand() < 0.5) { g.food += 3; notes.push('사냥꾼이 얼음 토끼를 잡았어요 (식량 +3).'); }
   // 위험
   let wolves = false;
   people.forEach((p) => {
     const rr = risk + (p.trait === 'coward' ? 10 : 0);
-    if (Math.random() * 100 < rr) { const n = rnd(15, 35); p.hp = clamp(p.hp - n, 0, 100); notes.push(`${p.name}이(가) 다쳤어요 (체력 −${n}).`); }
+    if (rand() * 100 < rr) { const n = rnd(15, 35); p.hp = clamp(p.hp - n, 0, 100); notes.push(`${p.name}이(가) 다쳤어요 (체력 −${n}).`); }
   });
-  if (rounds >= 2 && Math.random() < 0.18 + rounds * 0.05) wolves = true;
+  if (rounds >= 2 && rand() < (0.18 + rounds * 0.05) * (S.perks && S.perks.dog ? 0.5 : 1)) wolves = true;
   applyDelta({ scrap: g.scrap, food: g.food, fuel: g.fuel, heat: -rounds * 6 });
   const finish = (extra) => {
     S.people = S.people.filter((p) => { if (p.hp > 0) return true; S.lost.push({ id: p.id, name: p.name, job: p.job, day: S.day }); notes.push(`${p.name}이(가) 돌아오지 못했어요.`); S.hope = clamp(S.hope - 15, 0, 100); return false; });
@@ -1157,7 +1387,7 @@ function finishExplore(team, rounds, risk, grown) {
       <div class="list">${deltaRow('scrap', '고철', g.scrap)}${deltaRow('food', '식량', g.food)}${deltaRow('fuel', '연료', g.fuel)}${deltaRow('heat', '엔진이 식음 (온기)', -rounds * 6)}</div>
       ${[...notes, ...(extra ? [extra] : [])].map((n) => `<div class="item" style="font-size:13px;color:#cdd6e4">${esc(n)}</div>`).join('')}
       <button class="big" id="xOk" style="font-size:18px">다음 날 준비</button>`, { dim: true, w: 520, lock: true });
-    $('xOk').onclick = () => { closeModal(); if (!S.people.length) return gameOver({ notes: [] }); if (grown && S.people.includes(grown)) growUp(grown); else toPrep(); };
+    $('xOk').onclick = () => { closeModal(); if (!S.people.length) return gameOver({ notes: [] }); afterDay(grown && S.people.includes(grown) ? grown : null); };
   };
   if (wolves) {
     const hunter = people.some((p) => p.job === 'hunter');
@@ -1167,7 +1397,7 @@ function finishExplore(team, rounds, risk, grown) {
     $('card').querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => {
       let extra;
       if (b.dataset.w === '0') {
-        if (Math.random() < (hunter ? 0.75 : 0.4)) { applyDelta({ food: 5 }); extra = '늑대를 쫓아냈어요! 고기도 얻었어요 (식량 +5).'; }
+        if (rand() < (hunter ? 0.75 : 0.4)) { applyDelta({ food: 5 }); extra = '늑대를 쫓아냈어요! 고기도 얻었어요 (식량 +5).'; }
         else { const p = pick(people); p.hp = clamp(p.hp - 30, 0, 100); extra = `${p.name}이(가) 물렸어요 (체력 −30).`; }
       } else { const lostFood = Math.ceil(g.food / 2); applyDelta({ food: -lostFood }); g.food -= lostFood; extra = `도망쳤지만 식량 ${lostFood}을(를) 잃었어요.`; }
       finish(extra);
@@ -1176,13 +1406,17 @@ function finishExplore(team, rounds, risk, grown) {
 }
 
 // ───────────────────────── 게임 오버 ─────────────────────────
+let gameOverAgain = () => {}, gameOverCard = () => {};
 function gameOver(r) {
   S.phase = 'over';
   const b = best();
   const days = S.day - 1;
   const newBest = days > b.day || S.km > b.km;
   try { localStorage.setItem(BKEY, JSON.stringify({ day: Math.max(b.day, days), km: Math.max(b.km || 0, S.km) })); } catch {}
-  try { localStorage.removeItem(SKEY); } catch {}
+  try { localStorage.removeItem(saveKey()); } catch {}
+  const earned = days + Math.floor(S.km / 100);
+  const m = meta(); m.pts += earned; saveMeta(m);
+  if (S.daily) { const d = dailyRec(); if (!d || d.date !== S.daily || days > d.day) try { localStorage.setItem(DREC, JSON.stringify({ date: S.daily, day: days, km: S.km })); } catch {} }
   const longest = S.people[0] || S.lost.slice().sort((a, c) => c.day - a.day)[0];
   const cause = !S.people.length ? '마지막 승객까지 떠났다.' : S.fuel <= 0 ? '연료가 바닥나 열차가 멈췄다. 엔진이 식고, 창마다 성에가 덮였다.' : '열차가 너무 오래 멈춰 있었다.';
   thud();
@@ -1195,19 +1429,96 @@ function gameOver(r) {
       <div class="item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="muted" style="font-size:12px">함께한 승객</span><span class="num" style="font-size:22px;color:#fff">${S.people.length + S.lost.length}명</span><span class="cold" style="font-size:12px">${longest ? esc(longest.name) + '이(가) 가장 오래' : ''}</span></div>
     </div>
     ${S.lost.length ? `<p class="muted">떠난 사람들: ${S.lost.map((l) => `${esc(l.name)}(${l.day}일)`).join(', ')}</p>` : ''}
-    <button class="big" id="oAgain" style="font-size:18px">다시 출발</button>`, { dim: true, center: true, w: 600, border: '#8fc4ff', lock: true });
+    <div class="item" style="background:#2a2a1e"><span style="color:#ffd58a;font-size:16px">기록 포인트 +${earned}</span><span class="muted">보유 ${m.pts}P · 다음 판 영구 보너스로 써요</span></div>
+    <div class="row">${S.daily ? '<button class="ghost" id="oShare" style="flex:1;height:48px">기록 공유</button>' : ''}<button class="ghost" id="oUnlock" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain" style="flex:2;font-size:18px">${S.daily ? '평소 판 하기' : '다시 출발'}</button></div>`, { dim: true, center: true, w: 620, border: '#8fc4ff', lock: true });
   $('oAgain').onclick = () => { closeModal(); startNew(); };
+  $('oUnlock').onclick = () => openUnlocks(() => gameOverAgain());
+  if ($('oShare')) $('oShare').onclick = () => shareDaily(days, S.km);
+  gameOverAgain = () => { closeModal(); gameOverCard(); };
+  gameOverCard = () => { openModal(`<h2>다음 판 준비</h2><p>보유 기록 포인트 ${meta().pts}P</p><div class="row"><button class="ghost" id="oUnlock2" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain2" style="flex:2;font-size:18px">다시 출발</button></div>`, { dim: true, center: true, w: 460, lock: true }); $('oAgain2').onclick = () => { closeModal(); startNew(); }; $('oUnlock2').onclick = () => openUnlocks(() => gameOverAgain()); };
 }
 
 // ───────────────────────── 소리 (짧은 효과음, 웹 오디오) ─────────────────────────
-const sound = { on: (() => { try { return localStorage.getItem('ice-age-train:sound') !== '0'; } catch { return true; } })(), ac: null };
-function ac() { if (!sound.on) return null; try { sound.ac = sound.ac || new (window.AudioContext || window.webkitAudioContext)(); if (sound.ac.state === 'suspended') sound.ac.resume(); return sound.ac; } catch { return null; } }
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } };
+const sound = { on: lsGet('ice-age-train:sound', true), music: lsGet('ice-age-train:music', true), ac: null, sfx: null, mus: null, amb: null };
+function getAC() {
+  try {
+    if (!sound.ac) {
+      const a = (sound.ac = new (window.AudioContext || window.webkitAudioContext)());
+      for (const k of ['sfx', 'mus', 'amb']) { sound[k] = a.createGain(); sound[k].connect(a.destination); }
+      applyVolumes();
+    }
+    if (sound.ac.state === 'suspended') sound.ac.resume();
+    return sound.ac;
+  } catch { return null; }
+}
+function applyVolumes() {
+  if (!sound.ac) return;
+  const t = sound.ac.currentTime;
+  sound.sfx.gain.setTargetAtTime(sound.on ? 1 : 0, t, 0.05);
+  sound.amb.gain.setTargetAtTime(sound.on ? 1 : 0, t, 0.3);
+  sound.mus.gain.setTargetAtTime(sound.music ? 1 : 0, t, 0.3);
+}
+function ac() { return sound.on ? getAC() : null; }
 function blip(f = 440, d = 0.08, type = 'square', vol = 0.04) {
   const a = ac(); if (!a) return;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + d);
-  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + d);
+  o.connect(g); g.connect(sound.sfx); o.start(); o.stop(a.currentTime + d);
 }
+function noiseBuf(a, sec) { const b = a.createBuffer(1, a.sampleRate * sec, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+// 바람 소리 (추울수록, 달릴수록 커져요)와 난로 타닥 소리
+let ambOn = false, windGain = null;
+function startAmbience() {
+  const a = getAC(); if (!a || ambOn) return; ambOn = true;
+  const src = a.createBufferSource(); src.buffer = noiseBuf(a, 4); src.loop = true;
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.7;
+  windGain = a.createGain(); windGain.gain.value = 0.02;
+  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 220; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+  src.connect(bp); bp.connect(windGain); windGain.connect(sound.amb); src.start();
+  setInterval(() => {
+    if (!S || !sound.ac) return;
+    const cold = clamp((-outside() - 20) / 40, 0, 1);
+    const target = (S.phase === 'running' ? 0.03 : 0.014) + cold * 0.03;
+    windGain.gain.setTargetAtTime(target, sound.ac.currentTime, 0.8);
+    const lit = S.cars.some((c) => c.t === 'stove' && c.hp > 0) && S.fuel > 0;
+    if (lit && S.phase !== 'running' && Math.random() < 0.35) {
+      const s = sound.ac.createBufferSource(), g = sound.ac.createGain(), f = sound.ac.createBiquadFilter();
+      s.buffer = noiseBuf(sound.ac, 0.02); f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.02 + Math.random() * 0.03;
+      s.connect(f); f.connect(g); g.connect(sound.amb); s.start();
+    }
+  }, 260);
+}
+// 잔잔한 음악: 가단조 화음 (Am - F - C - G) 위에 펜타토닉 종소리
+let musOn = false;
+function startMusic() {
+  const a = getAC(); if (!a || musOn) return; musOn = true;
+  const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  const PENTA = [69, 72, 74, 76, 79, 81];
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const beat = 60 / 64;
+  let next = a.currentTime + 0.3, step = 0;
+  const pad = (m, t, len) => {
+    const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = hz(m - 12); f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022, t + 1.2); g.gain.setValueAtTime(0.022, t + len - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + len);
+    o.connect(f); f.connect(g); g.connect(sound.mus); o.start(t); o.stop(t + len + 0.05);
+  };
+  const bell = (m, t) => {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = hz(m);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    o.connect(g); g.connect(sound.mus); o.start(t); o.stop(t + 1.9);
+  };
+  setInterval(() => {
+    while (next < a.currentTime + 1.2) {
+      if (step % 8 === 0) CH[(step / 8) % 4].forEach((m) => pad(m, next, beat * 8));
+      if (Math.random() < (S && S.phase === 'running' ? 0.45 : 0.3)) bell(PENTA[Math.floor(Math.random() * PENTA.length)] - (step % 16 < 8 ? 0 : 12), next);
+      next += beat; step = (step + 1) % 32;
+    }
+  }, 300);
+}
+function startAudio() { if (!getAC()) return; startAmbience(); startMusic(); }
 function chug() {
   const a = ac(); if (!a) return;
   let n = 0;
@@ -1218,7 +1529,7 @@ function chug() {
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
       const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
       f.type = 'lowpass'; f.frequency.value = n % 2 ? 500 : 900; g.gain.value = 0.05;
-      s.buffer = buf; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+      s.buffer = buf; s.connect(f); f.connect(g); g.connect(sound.sfx); s.start();
       n++;
     }
     setTimeout(once, (n % 2 ? 180 : 320) / (run && run.fast ? 2 : 1));
@@ -1230,12 +1541,34 @@ function thud() { blip(110, 0.6, 'sine', 0.08); setTimeout(() => blip(82, 0.8, '
 // ───────────────────────── 시작 ─────────────────────────
 function refresh() { drawTop(); drawTags(); if (S.phase === 'prep') drawBottomPrep(); }
 function startNew() {
-  newGame(); save();
+  startAudio();
+  newGame(false); save();
   $('start')?.remove();
-  toPrep();
-  setTimeout(() => toast('승객을 누르고 칸을 누르면 옮겨요. 준비되면 ▶ 출발!', '#ffd58a', 4200), 400);
+  beginRun();
+}
+function startDaily() {
+  startAudio();
+  $('start')?.remove();
+  if (load(DKEY) && S.daily === todayKey()) { toPrep(); return; }
+  const d = dailyRec();
+  if (d && d.date === todayKey()) {
+    openModal(`<h2>오늘의 선로는 이미 달렸어요</h2><p>오늘 기록: <span class="num">${d.day}</span>일 · <span class="num">${d.km.toLocaleString()}</span>km. 내일 자정(한국 시간)에 새 선로가 열려요.</p>
+      <div class="row"><button class="ghost" id="dShare" style="flex:1;height:48px">기록 공유</button><button class="big" id="dNormal" style="flex:1;font-size:17px">평소 판 하기</button></div>`, { w: 460, center: true, lock: true });
+    $('dShare').onclick = () => shareDaily(d.day, d.km);
+    $('dNormal').onclick = () => { closeModal(); if (load(SKEY)) toPrep(); else startNew(); };
+    return;
+  }
+  newGame(true); save();
+  toast(`오늘의 선로 (${todayKey()}) — 모두 같은 선로를 달려요. 하루 한 판!`, '#8fe08a', 4200);
+  beginRun();
+}
+function beginRun() {
+  S.phase = 'prep'; refresh();
+  const go1 = () => { radio(() => { toPrep(); setTimeout(() => toast('승객을 누르고 칸을 누르면 옮겨요. 준비되면 ▶ 출발!', '#ffd58a', 4200), 400); }); };
+  if (S.pickJob) pickStartJob(go1); else go1();
 }
 function startContinue() {
+  startAudio();
   $('start')?.remove();
   if (S.phase !== 'prep') S.phase = 'prep';
   toPrep();
@@ -1255,6 +1588,11 @@ function startContinue() {
     } else startNew();
   };
   $('btnHelp').onclick = openHelp;
+  $('btnDaily').onclick = startDaily;
+  const dr = dailyRec();
+  $('dailySub').textContent = dr && dr.date === todayKey() ? `오늘 ${dr.day}일 달림` : '하루 한 판';
+  $('ptsSub').textContent = meta().pts + 'P';
+  $('btnUnlock').onclick = () => openUnlocks(() => { closeModal(); $('ptsSub').textContent = meta().pts + 'P'; });
   if (S.phase !== 'prep') S.phase = 'prep';
   drawTop(); drawTags();
   $('bottom').innerHTML = '';
