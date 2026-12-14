@@ -634,7 +634,8 @@ export class World {
     if (this.pond) { const k = this.pond, R = k.R + 5, floor = k.y - 0.02;
       const i0 = Math.floor((k.x - R + SIZE / 2) / RES), i1 = Math.ceil((k.x + R + SIZE / 2) / RES), j0 = Math.floor((k.z - R + SIZE / 2) / RES), j1 = Math.ceil((k.z + R + SIZE / 2) / RES);
       for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
-        const idx = j * W + i, x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, d = Math.hypot(x - k.x, z - k.z), e = d - k.rad(Math.atan2(z - k.z, x - k.x));
+        const idx = j * W + i; if (this.roadMask[idx]) continue;
+        const x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, d = Math.hypot(x - k.x, z - k.z), e = d - k.rad(Math.atan2(z - k.z, x - k.x));
         const w = 1 - smoothstep(0.6, 4.5, e);
         if (w > 0 && H[idx] !== floor) { H[idx] = lerp(H[idx], floor, w); changed = true; }
       }
@@ -1337,7 +1338,9 @@ export class World {
   icePond(x, z) {
     const P = this.P, add = (g, c, m) => P.solid.push(part(g, c, m)), r = mulberry32(55);
     // its shore follows the snowfield's own wavy edge, a strip of snow in from it
-    const NA = 144, RA = []; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; let q = 1; while (q < 80 && inField(x + Math.cos(a) * q, z + Math.sin(a) * q, -1.8)) q += 0.25; RA.push(q); }
+    const NA = 144, RA = []; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; let q = 1; while (q < 80 && inField(x + Math.cos(a) * q, z + Math.sin(a) * q, -1.8) && this.roadDist(x + Math.cos(a) * q, z + Math.sin(a) * q) > ROAD_W / 2 + 4) q += 0.25; RA.push(q); }
+    // (and well clear of the road): eased round so the shore stays a smooth curve, never further out than it may go
+    for (let pass = 0; pass < 3; pass++) { const sm = RA.map((v, i) => (RA[(i + NA - 2) % NA] + RA[(i + NA - 1) % NA] * 2 + v * 3 + RA[(i + 1) % NA] * 2 + RA[(i + 2) % NA]) / 9); for (let i = 0; i < NA; i++) RA[i] = Math.min(sm[i], RA[i]); }
     const rad = (a) => { const u = ((a / (Math.PI * 2)) % 1 + 1) % 1 * NA, i = Math.floor(u) % NA, f = u - Math.floor(u); return RA[i] * (1 - f) + RA[(i + 1) % NA] * f; };
     let RX = 0, RZ = 0; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; RX = Math.max(RX, Math.abs(Math.cos(a)) * RA[i]); RZ = Math.max(RZ, Math.abs(Math.sin(a)) * RA[i]); }
     let sum = 0; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; sum += this.heightAt(x + Math.cos(a) * rad(a), z + Math.sin(a) * rad(a)); }
