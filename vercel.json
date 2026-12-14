@@ -110,6 +110,19 @@
           "value": "public, max-age=300, stale-while-revalidate=86400"
         }
       ]
+    },
+    {
+      "source": "/games/:id/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
     }
   ]
 }

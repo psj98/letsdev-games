@@ -243,6 +243,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
     <div class="dist" id="rDist"></div>
     <div class="next">다음 문제까지<b id="rNext">--:--:--</b></div>
     <div class="btns"><button class="btn" id="rGrass">잔디 보기</button><button class="btn main jua" id="rShare">결과 공유</button></div>
+    <button class="move" id="imgBtn">이미지로 공유</button>
     <button class="move" id="homeBtn">홈 화면에 추가하기</button>
   </div>
 </div>
@@ -630,6 +631,54 @@ $('rShare').onclick = async () => {
   toast(await copy(text) ? '결과를 복사했어요. 붙여 넣어 자랑해 보세요!' : '복사하지 못했어요', 2200);
 };
 
+// ── 결과 이미지 (정답 글자는 안 보이게, 색 칸과 잔디만) ──────
+async function resultImage(r) {
+  const W = 1080, H = 1350, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue('--' + n).trim();
+  const T = '"JamoTitle","Jua",sans-serif', B = '"JamoBody","Pretendard","Apple SD Gothic Neo",sans-serif';
+  await Promise.all([document.fonts.load(`96px ${T}`, '자모자모'), document.fonts.load(`700 40px ${B}`, '연속')]).catch(() => {});
+  const box = (bx, by, w, h, rad, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(bx, by, w, h, rad); x.fill(); };
+  const text = (t, tx, ty, font, col, al = 'center') => { x.font = font; x.fillStyle = col; x.textAlign = al; x.fillText(t, tx, ty); };
+  x.fillStyle = v('bg'); x.fillRect(0, 0, W, H);
+  box(60, 60, W - 120, H - 120, 48, v('card'));
+  const st = stats();
+  text('자모자모', W / 2, 190, `96px ${T}`, v('ink'));
+  text(`#${r.n} · ${prettyDate(numToKey(keyToNum(START) + r.n - 1)).replace(/^\d+년 /, '')}`, W / 2, 245, `500 36px ${B}`, v('sub'));
+  const big = r.win ? `${r.g.length}/6` : 'X/6';
+  text(big, W / 2, 355, `96px ${T}`, r.win ? v('g') : v('barxh'));
+  if (r.win && st.streak >= 2) text(`${st.streak}일 연속 성공`, W / 2, 410, `700 36px ${B}`, v('ink'));
+  // 결과 칸
+  const t = 56, gap = 10, gw = t * 6 + gap * 5, gx = (W - gw) / 2, gy = 450 + (6 - r.g.length) * (t + gap) / 2, col = { g: v('g'), y: v('y'), b: v('b') };
+  r.g.forEach((g, i) => judge([...g], split(r.w)).forEach((k, j) => box(gx + j * (t + gap), gy + i * (t + gap), t, t, 12, col[k])));
+  // 잔디: 오늘이 들어간 주까지 최근 17주
+  const top = 830, cs = 28, cg = 6, weeks = 17, cw = weeks * (cs + cg) - cg, cx = (W - cw) / 2;
+  const today = keyToNum(kstKey()), first = today - new Date(today * DAY).getUTCDay() - (weeks - 1) * 7, lv = { lv5: 'l5', lv4: 'l4', lv3: 'l3', lv2: 'l2', lv1: 'l1', lvx: 'lx' };
+  for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
+    const n = first + w * 7 + d; if (n > today) continue;
+    const k = numToKey(n), L = level(store.days[k]);
+    box(cx + w * (cs + cg), top + d * (cs + cg), cs, cs, 8, L ? v(lv[L]) : v('l0'));
+  }
+  // 통계
+  const sy = top + 7 * (cs + cg) + 62, items = [[st.streak, '연속 성공'], [st.best, '최고 연속'], [st.rate + '%', '정답률'], [st.played, '푼 날']];
+  items.forEach(([a, b], i) => { const ix = W / 2 + (i - 1.5) * 220; text(String(a), ix, sy, `56px ${T}`, v('ink')); text(b, ix, sy + 40, `500 30px ${B}`, v('sub')); });
+  text('letsdev-games.vercel.app/g/jamojamo', W / 2, H - 84, `500 28px ${B}`, v('sub'));
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+$('imgBtn').onclick = async () => {
+  const blob = await resultImage(rec);
+  if (!blob) return toast('이미지를 만들지 못했어요', 2000);
+  const file = new File([blob], `jamojamo-${rec.n}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('이미지를 저장했어요', 1800);
+};
+
 // ── 잔디 ─────────────────────────────────────────────
 let gYear, gSel = null;
 const level = r => !r?.done ? '' : !r.win ? 'lvx' : r.g.length <= 2 ? 'lv5' : 'lv' + (7 - r.g.length);
@@ -816,6 +865,12 @@ function applyCb() {
 }
 $('cbMode').addEventListener('change', e => { store.cb = e.target.checked ? 1 : 0; save(); applyCb(); });
 applyCb();
+
+// ── 오프라인: 한 번 열면 인터넷 없이도 열리게 (sw.js) ──
+if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+  navigator.serviceWorker.register('sw.js', { scope: '/g/jamojamo/' }).catch(() => {}); // 홈 화면 아이콘으로 여는 주소
+});
 
 // ── 시작 ─────────────────────────────────────────────
 buildKb();
