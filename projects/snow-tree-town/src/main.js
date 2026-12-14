@@ -25,13 +25,13 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
-const MAPBASE_V = 1; // bump when the minimap's drawing changes
+const MAPBASE_V = 2; // bump when the minimap's drawing changes
 const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // minimap markers: simple coloured shapes, all drawn the same size (r = radius in map layout units)
 // landmarks: a white disc with a coloured rim and a picture in it
-const LANDMARKS = { tree: ['🎄', '#1f7a4d'], santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], shop: ['🛍️', '#3f6f8f'] };
+const LANDMARKS = { tree: ['🎄', '#1f7a4d'], santa: ['🎅', '#d8322f'], fire: ['🔥', '#e0781e'], rink: ['⛸️', '#4aa8ff'], fish: ['🎣', '#2f7fb0'], shop: ['🛍️', '#3f6f8f'] };
 function mapMark(g, kind, x, y, r) {
   g.lineWidth = Math.max(1.5, r * 0.22); g.strokeStyle = '#fff';
   if (LANDMARKS[kind]) {
@@ -1258,7 +1258,7 @@ class Game {
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
     const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['gift', '선물']],
-      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어']]];
+      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타']], [['fire', '캠프파이어'], ['fish', '낚시터']]];
     const box = $('#mapLegend');
     for (const row of rows) {
       const r = document.createElement('div'); r.className = 'lgRow';
@@ -1287,7 +1287,7 @@ class Game {
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       const x = -SIZE / 2 + i + 0.5, z = -SIZE / 2 + j + 0.5, h = W.heightAt(x, z), k = (j * SIZE + i) * 4;
       let col;
-      if (onIce(x, z)) col = [196, 228, 244];
+      if (onIce(x, z) || W.inPond(x, z)) col = [196, 228, 244];
       else if (h < -0.2) col = [70 + h * 3, 140 + h * 4, 190 + h * 2];
       else if (W.onPlaza(x, z)) col = [214, 205, 192];
       else if (h < 1) col = [222, 210, 175];
@@ -1348,6 +1348,7 @@ class Game {
     // landmarks last, on top, so nothing to pick up ever hides them
     if (W.santa) mark('santa', W.santa.x, W.santa.z);
     if (W.fire) mark('fire', W.fire.x, W.fire.z);
+    if (W.pond) mark('fish', W.pond.x, W.pond.z);
     for (const k of W.rinkTrees || []) mark('rink', k.x, k.z);
     mark('tree', W.plazaTree.x, W.plazaTree.z);
     // player arrow

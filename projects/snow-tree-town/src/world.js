@@ -634,7 +634,8 @@ export class World {
     if (this.pond) { const k = this.pond, R = k.R + 5, floor = k.y - 0.02;
       const i0 = Math.floor((k.x - R + SIZE / 2) / RES), i1 = Math.ceil((k.x + R + SIZE / 2) / RES), j0 = Math.floor((k.z - R + SIZE / 2) / RES), j1 = Math.ceil((k.z + R + SIZE / 2) / RES);
       for (let j = Math.max(0, j0); j <= Math.min(N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(N, i1); i++) {
-        const idx = j * W + i, x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, d = Math.hypot(x - k.x, z - k.z), e = d - k.rad(Math.atan2(z - k.z, x - k.x));
+        const idx = j * W + i; if (this.roadMask[idx]) continue;
+        const x = -SIZE / 2 + i * RES, z = -SIZE / 2 + j * RES, d = Math.hypot(x - k.x, z - k.z), e = d - k.rad(Math.atan2(z - k.z, x - k.x));
         const w = 1 - smoothstep(0.6, 4.5, e);
         if (w > 0 && H[idx] !== floor) { H[idx] = lerp(H[idx], floor, w); changed = true; }
       }
@@ -666,7 +667,8 @@ export class World {
     this.P = P;
     this.reserved.push({ x: 0, z: 0, r: PLAZA_R + 5 });
     this.plaza();
-    if (this.forestHill) { this.campfire(this.forestHill.x, this.forestHill.z); this.icePond(this.forestHill.x - 1.4, this.forestHill.z + 8.2); }
+    if (this.forestHill) { this.campfire(this.forestHill.x, this.forestHill.z); }
+    this.icePond(FIELD.x, FIELD.z);
     // tree & clothes shop facing the plaza, between the ring and the lane
     this.placeNear(41, 0.42, 9, 6.5, (x, z, rot, y) => this.shop(x, y, z, rot));
     // just two apartment blocks now — the village is mostly cottages
@@ -1331,29 +1333,37 @@ export class World {
     F.light.k = 2.4 * (0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07);
   }
 
-  // a small frozen pond a short walk from the campfire: three holes cut in the ice, each with a
-  // stool beside it, where you sit and fish (the holes face different ways, not in a row)
+  // the big frozen fishing lake filling the western snowfield: a long oval of ice with holes cut here
+  // and there (not in rows), each with a stool and a bucket beside it, where you sit and fish
   icePond(x, z) {
-    const P = this.P, R = 4.3, add = (g, c, m) => P.solid.push(part(g, c, m)), r = mulberry32(55);
-    const rad = (a) => R * (1 + 0.09 * Math.sin(2 * a + 1.1) + 0.05 * Math.sin(3 * a + 2.4) + 0.03 * Math.sin(5 * a + 0.3));
-    let sum = 0; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; sum += this.heightAt(x + Math.cos(a) * rad(a), z + Math.sin(a) * rad(a)); }
-    const y = sum / 20 + 0.05;
-    this.pond = { x, z, R, y, rad, holes: [] };
-    // [angle from the centre, distance, which side the stool is on, stool distance]
-    for (const [a, d, sa, sd] of [[2.1, 1.9, 0.6, 1.45], [-0.35, 2.3, 2.5, 1.5], [-2.2, 1.4, -1.0, 1.4]]) {
-      const hx = x + Math.cos(a) * d, hz = z + Math.sin(a) * d;
+    const P = this.P, add = (g, c, m) => P.solid.push(part(g, c, m)), r = mulberry32(55);
+    // its shore follows the snowfield's own wavy edge, a strip of snow in from it
+    const NA = 144, RA = []; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; let q = 1; while (q < 80 && inField(x + Math.cos(a) * q, z + Math.sin(a) * q, -1.8) && this.roadDist(x + Math.cos(a) * q, z + Math.sin(a) * q) > ROAD_W / 2 + 4) q += 0.25; RA.push(q); }
+    // (and well clear of the road): eased round so the shore stays a smooth curve, never further out than it may go
+    for (let pass = 0; pass < 3; pass++) { const sm = RA.map((v, i) => (RA[(i + NA - 2) % NA] + RA[(i + NA - 1) % NA] * 2 + v * 3 + RA[(i + 1) % NA] * 2 + RA[(i + 2) % NA]) / 9); for (let i = 0; i < NA; i++) RA[i] = Math.min(sm[i], RA[i]); }
+    const rad = (a) => { const u = ((a / (Math.PI * 2)) % 1 + 1) % 1 * NA, i = Math.floor(u) % NA, f = u - Math.floor(u); return RA[i] * (1 - f) + RA[(i + 1) % NA] * f; };
+    let RX = 0, RZ = 0; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; RX = Math.max(RX, Math.abs(Math.cos(a)) * RA[i]); RZ = Math.max(RZ, Math.abs(Math.sin(a)) * RA[i]); }
+    let sum = 0; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; sum += this.heightAt(x + Math.cos(a) * rad(a), z + Math.sin(a) * rad(a)); }
+    const y = sum / 24 + 0.05;
+    this.pond = { x, z, R: Math.max(RX, RZ), y, rad, holes: [] };
+    const inside = (px, pz, pad) => Math.hypot(px - x, pz - z) < rad(Math.atan2(pz - z, px - x)) - pad;
+    const BUCKETS = [0x3f7fb0, 0xd8322f, 0x4f8a5a, 0xf2b632, 0x8a5ab0];
+    for (let tries = 0; tries < 900 && this.pond.holes.length < 16; tries++) {
+      const hx = x + (r() - 0.5) * 2 * RX, hz = z + (r() - 0.5) * 2 * RZ, sa = r() * Math.PI * 2, sd = 1.35 + r() * 0.2;
+      const sx = hx + Math.cos(sa) * sd, sz = hz + Math.sin(sa) * sd;
+      if (!inside(hx, hz, 1.6) || !inside(sx, sz, 0.9) || this.pond.holes.some(h => Math.hypot(h.x - hx, h.z - hz) < 4.6 || Math.hypot(h.stool[0] - sx, h.stool[1] - sz) < 3)) continue;
       add(cyl(0.44, 0.44, 0.03, 18), 0x1d3f5c, T(hx, y + 0.012, hz));                 // dark water
       add(cyl(0.34, 0.34, 0.032, 16), 0x2a5677, T(hx + 0.04, y + 0.014, hz - 0.03));
       for (let i = 0; i < 7; i++) { const b = i / 7 * Math.PI * 2 + r() * 0.6, s = 0.08 + r() * 0.07;      // chipped ice round it
         add(sph(s, 6, 4), 0xeef6fb, T(hx + Math.cos(b) * (0.5 + r() * 0.08), y + 0.02, hz + Math.sin(b) * (0.5 + r() * 0.08), r(), r() * 3, 0, 1.3, 0.45, 1)); }
-      const sx = hx + Math.cos(sa) * sd, sz = hz + Math.sin(sa) * sd, rot = Math.atan2(hx - sx, hz - sz);
+      const rot = Math.atan2(hx - sx, hz - sz);
       // the stool: a round wooden seat on three legs
       add(cyl(0.27, 0.25, 0.08, 14), 0x8a5a36, T(sx, y + 0.32, sz));
       add(cyl(0.255, 0.255, 0.02, 14), 0xf4f7fb, T(sx, y + 0.37, sz, 0, 0, 0, 0.7, 1, 0.75)); // a dusting of snow
       for (let i = 0; i < 3; i++) { const b = i / 3 * Math.PI * 2 + rot; add(cyl(0.035, 0.04, 0.32, 6), 0x6e4a2a, T(sx + Math.cos(b) * 0.17, y + 0.15, sz + Math.sin(b) * 0.17, Math.sin(b) * 0.12, 0, -Math.cos(b) * 0.12)); }
       // a little bucket for the catch beside it
-      const bx = sx + Math.cos(rot + 1.3 + r()) * 0.6, bz = sz - Math.sin(rot + 1.3) * 0.6;
-      add(cyl(0.17, 0.13, 0.3, 12), [0x3f7fb0, 0xd8322f, 0x4f8a5a][this.pond.holes.length], T(bx, y + 0.15, bz));
+      const ba = rot + (r() < 0.5 ? 1 : -1) * (1.1 + r() * 0.6), bx = sx + Math.sin(ba) * 0.6, bz = sz + Math.cos(ba) * 0.6;
+      add(cyl(0.17, 0.13, 0.3, 12), BUCKETS[this.pond.holes.length % BUCKETS.length], T(bx, y + 0.15, bz));
       add(cyl(0.15, 0.15, 0.02, 12), 0x23384d, T(bx, y + 0.29, bz));
       const hole = { x: hx, z: hz, y, stool: [sx, sz] };
       this.pond.holes.push(hole);
