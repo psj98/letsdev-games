@@ -3,7 +3,7 @@
 // - 화면(HTML)과 단어 파일: 먼저 인터넷에서 받고, 안 되면 저장해 둔 것을 써요 (늘 최신)
 // - 글꼴·아이콘·스타일: 저장해 둔 것을 바로 쓰고, 뒤에서 새로 받아 둬요
 // 파일 목록을 바꿀 때만 VERSION 을 올려요.
-const VERSION = 'jamojamo-v1';
+const VERSION = 'jamojamo-v2';
 const PRECACHE = [
   '/g/jamojamo/',
   '/games/jamojamo/index.html',

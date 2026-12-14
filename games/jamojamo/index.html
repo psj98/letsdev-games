@@ -367,10 +367,11 @@ function compose(keys) { // 자모 배열 → 화면에 보일 글자 (두벌식
 // ── 단어 ─────────────────────────────────────────────
 const W = window.JAMO_WORDS;
 const VALID = new Set();
-for (let i = 0; i < W.w2.length; i += 2) VALID.add(split(W.w2.slice(i, i + 2)).join(''));
-for (let i = 0; i < W.w3.length; i += 3) VALID.add(split(W.w3.slice(i, i + 3)).join(''));
+// 한 줄 = 첫 글자 + 나머지 글자들 (2음절은 1글자씩, 3음절은 2글자씩)
+for (const [list, n] of [[W.w2, 1], [W.w3, 2]]) for (const line of list.split('\n'))
+  for (let i = 1; i < line.length; i += n) VALID.add(split(line[0] + line.slice(i, i + n)).join(''));
 // 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2 (뒤집어서 base64 로 감춰 둠)
-const ROWS = [...new TextDecoder().decode(Uint8Array.from(atob(W.a), c => c.charCodeAt(0)))].reverse().join('').split('\n').map(l => l.split('\t'));
+const ROWS = [...W.a].map(c => String.fromCodePoint(c.codePointAt(0) - 1)).reverse().join('').split('\n').map(l => l.split('\t'));
 const ANSWERS = ROWS.map(r => r[0]);
 const MEANING = Object.fromEntries(ROWS.map(r => [r[0], r.slice(1)]));
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -670,7 +671,8 @@ $('imgBtn').onclick = async () => {
   if (!blob) return toast('이미지를 만들지 못했어요', 2000);
   const file = new File([blob], `jamojamo-${rec.n}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    // 이미지와 함께 결과 글·주소도 보내요
+    try { await navigator.share({ files: [file], text: shareText(rec) }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = file.name;

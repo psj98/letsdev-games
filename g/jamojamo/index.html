@@ -28,15 +28,21 @@
 <link rel="canonical" href="https://letsdev-games.vercel.app/g/jamojamo/">
 <!-- share:end -->
 <meta name="claude:search" content="게임 사이트에서 고른 게임 하나를 화면 가득 실행하는 플레이 화면이에요. 왼쪽 위의 작은 버튼으로 게임 목록으로 돌아갈 수 있어요.">
-<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="preload" href="fonts/play-title.woff2" as="font" type="font/woff2" crossorigin>
+<!-- 공용 글꼴은 빠진 글자를 채우는 용도라 화면을 막지 않게 늦게 붙여요 -->
+<link rel="stylesheet" href="fonts/fonts.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="fonts/fonts.css"></noscript>
 <style>
+/* 불러오는 화면에 나오는 글자만 담은 작은 글꼴 (scripts/make-play-fonts.py 가 만들어요) */
+@font-face{font-family:PlayTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/play-title.woff2) format('woff2')}
+@font-face{font-family:PlayBody;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/play-body.woff2) format('woff2')}
 /* VOICE quiet frame that gets out of the game's way
    IDEA no frame at all: the game fills the screen, one small floating button leads back
    PICTURE the game itself
    COLOUR translucent ink pill, white text, yellow focus ring
    TYPE Jua
    LAYOUT the iframe fills the visible screen (100dvh); top left: a '‹ 목록' pill on the start screen, a '<' back button in the game (safe area aware) */
-html,body{margin:0;height:100%;background:#0d1730;color:#fff6da;font:16px/1.4 Jua,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:#0d1730;color:#fff6da;font:16px/1.4 PlayTitle,Jua,PlayBody,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 *{box-sizing:border-box;min-width:0}
 /* the game fills the visible screen, with or without the browser's own bars */
 #app{position:fixed;inset:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
@@ -61,7 +67,7 @@ iframe{flex:1;width:100%;height:100%;border:0;display:block;background:#0d1730}
 .float.away{opacity:0;visibility:hidden;pointer-events:none}
 .float a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 /* share pill: top right, only on the game's start screen */
-.sharepill{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));display:none;align-items:center;gap:5px;height:32px;padding:0 12px 0 10px;border:0;border-radius:16px;font:14px Jua,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#fff;background:rgba(18,16,10,.55);box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);cursor:pointer}
+.sharepill{position:fixed;z-index:10;top:calc(6px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));display:none;align-items:center;gap:5px;height:32px;padding:0 12px 0 10px;border:0;border-radius:16px;font:14px PlayTitle,Jua,PlayBody,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#fff;background:rgba(18,16,10,.55);box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);cursor:pointer}
 .sharepill svg{width:15px;height:15px}
 .sharepill:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 body.on-start .sharepill{display:inline-flex}
@@ -71,7 +77,7 @@ body.on-start .sharepill{display:inline-flex}
 #loader svg{width:84px;height:84px;animation:bob 1.2s ease-in-out infinite}
 #loader b{font-weight:400;font-size:20px}
 #loader small{font-size:14px;color:#c9d3ea;min-height:1.4em}
-#loader .tip{margin:-6px 0 0;font:14px/1.4 Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#c9d3ea}
+#loader .tip{margin:-6px 0 0;font:14px/1.4 PlayBody,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#c9d3ea}
 .dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:#7ee07a;animation:blink 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes blink{50%{opacity:.25}}

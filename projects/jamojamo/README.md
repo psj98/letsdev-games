@@ -59,6 +59,7 @@
 - `games/jamojamo/fonts/title.woff2` — 제목·버튼(주아에서 글자를 줄인 판). 약 210자, 약 40 KB
 - 여기 없는 글자(결과 창의 정답 단어 큰 글씨 등)는 사이트 공용 조각에서 그 글자가 나올 때만 받아요.
 - 프리텐다드는 라이선스(OFL)의 예약 글꼴 이름이 있어서, 글자를 줄인 판은 글꼴 안의 이름을 `Jamo Body`로 바꿨어요. 라이선스 파일도 같은 폴더에 있어요.
+- 공용 코드는 `scripts/fontsubset.py`예요. 게임 불러오는 화면(play.html)도 같은 방식으로 `fonts/play-title.woff2`, `fonts/play-body.woff2`를 써요(`scripts/make-play-fonts.py`, GitHub Actions가 자동으로 다시 만들어요).
 - 화면 문구나 정답·뜻풀이를 고치면 `python3 scripts/make-jamojamo-fonts.py`로 다시 만들어요 (`make-jamojamo-words.py`가 끝에 자동으로 불러요. `pip install fonttools brotli` 필요).
 
 ## 단어
@@ -69,13 +70,14 @@
   목록을 다 쓰면 처음부터 다시 돌아요.
   - 이미 지난 날의 순서는 바꾸지 마세요. 새 단어는 **끝에** 덧붙여요.
   - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words.js` 를 다시 만들어요.
+- `words.js` 의 입력 허용 단어는 첫 글자가 같은 단어끼리 한 줄로 묶어(첫 글자 + 나머지 글자들) 적어요. 그냥 이어 붙일 때보다 파일이 거의 절반이에요.
     정답이 사전에 없거나, 자모 6칸이 아니거나, 겹치면 멈추고 알려 줘요.
     (사전 파일은 처음 한 번 내려받아 `scripts/.dict-cache/` 에 둬요. 이 폴더는 커밋하지 않아요.)
 - **정답 뜻풀이:** [`meanings.tsv`](meanings.tsv) (한 줄 = 단어<TAB>뜻1<TAB>뜻2). 다 풀면 결과 창과 잔디 화면에 보여요.
   - 출처: 국립국어원 [한국어기초사전](https://krdict.korean.go.kr) (CC BY-SA 2.0 KR). XML 은 [spellcheck-ko/korean-dict-nikl](https://github.com/spellcheck-ko/korean-dict-nikl) 의 `krdict/` 에서 받아요.
   - 같은 소리의 단어가 여럿이면 쉬운 등급의 명사를 고르고 뜻은 두 개까지 써요. 잘못 골라지거나 기초사전에 없는 단어(와플·타이머 등)는 `scripts/make-jamojamo-meanings.py` 의 `FIX` 에 직접 적어요.
   - 정답을 늘렸으면 `python3 scripts/make-jamojamo-meanings.py` → `python3 scripts/make-jamojamo-words.py` 순서로 실행해요. 뜻풀이가 빠진 정답이 있으면 멈춰요.
-- 정답 목록과 뜻풀이는 `words.js` 에 살짝 감춰서(뒤집어 base64) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
+- 정답 목록과 뜻풀이는 `words.js` 에 살짝 감춰서(뒤집고 글자마다 코드 값 +1) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
 
 ## 기록
 

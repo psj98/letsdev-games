@@ -10,7 +10,7 @@
 실행: python3 scripts/make-jamojamo-words.py [사전 폴더]
       사전 폴더에 wordslistUnique.txt, korean_dictionary1.json, korean_dictionary2.json 이 없으면 내려받아요.
 """
-import ast, base64, json, sys, urllib.request
+import ast, json, sys, urllib.request
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -60,9 +60,17 @@ dup = {w for w in answers if answers.count(w) > 1}
 if bad or dup:
     sys.exit(f'정답 목록 문제 — 사전에 없거나 자모 6개가 아님: {bad}, 중복: {sorted(dup)}')
 
-w2 = ''.join(w for w in valid if len(w) == 2)
-w3 = ''.join(w for w in valid if len(w) == 3)
-assert len(w2) // 2 + len(w3) // 3 == len(valid)
+# 첫 글자가 같은 단어끼리 묶어 첫 글자를 한 번만 적어요 (파일이 거의 절반으로 줄어요)
+# 한 줄 = 첫 글자 + 나머지 글자들 이어 붙임. 예: 2음절 '가각간…' = 가가, 가각, 가간…
+def group(words):
+    out, prev = [], None
+    for w in sorted(words):
+        if w[0] != prev:
+            out.append(w[0]); prev = w[0]
+        out[-1] += w[1:]
+    return '\n'.join(out)
+w2 = group(w for w in valid if len(w) == 2)
+w3 = group(w for w in valid if len(w) == 3)
 meanings = {}
 for line in (root / 'projects/jamojamo/meanings.tsv').read_text(encoding='utf-8').split('\n'):
     if line.strip():
@@ -71,13 +79,15 @@ for line in (root / 'projects/jamojamo/meanings.tsv').read_text(encoding='utf-8'
 nomean = [w for w in answers if not meanings.get(w)]
 if nomean:
     sys.exit(f'뜻풀이가 없어요 (python3 scripts/make-jamojamo-meanings.py 를 먼저 실행해 주세요): {nomean}')
-# 정답과 뜻풀이는 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집어서 base64)
+# 정답과 뜻풀이는 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집고 글자마다 코드 값을 1 올려요.
+# base64 보다 압축이 잘 돼서 파일이 작아요)
 # 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2
 payload = '\n'.join('\t'.join([w] + meanings[w]) for w in answers)
-enc = base64.b64encode(payload[::-1].encode()).decode()
+enc = ''.join(chr(ord(c) + 1) for c in payload[::-1])
+assert not any(0xD800 <= ord(c) <= 0xDFFF for c in enc), '뜻풀이에 감출 수 없는 글자(U+D7FF 등)가 있어요'
 js = ('// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.txt 를 고친 뒤 python3 scripts/make-jamojamo-words.py 를 실행해요.\n'
-      '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리 (2음절·3음절 단어를 이어 붙인 문자열)\n'
-      f'window.JAMO_WORDS = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)}, a: {json.dumps(enc)} }};\n')
+      '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리. 한 줄에 첫 글자가 같은 단어를 묶어 첫 글자 + 나머지 글자들로 적어요\n'
+      f'window.JAMO_WORDS = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)}, a: {json.dumps(enc, ensure_ascii=False)} }};\n')
 out = root / 'games/jamojamo/words.js'
 out.write_text(js, encoding='utf-8')
 print(f'입력 허용 {len(valid)}개, 정답 {len(answers)}개 → {out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
