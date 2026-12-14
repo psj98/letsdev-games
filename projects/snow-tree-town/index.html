@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>스노우 트리 타운</title>
-<link rel="stylesheet" href="/fonts/fonts.css">
+<script>
+// the site serves its own Jua / Pretendard from /fonts; played anywhere else (no such folder) the same
+// Jua comes from Google Fonts instead, so the lettering never drops to the system font
+(function(){var done=false;window.__fontsAlt=function(){if(done)return;done=true;var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Jua&display=swap';document.head.appendChild(l);};
+window.__fontsOk=function(){var has=false;document.fonts&&document.fonts.forEach(function(f){if(f.family.replace(/["']/g,'')==='Jua')has=true;});if(!has)__fontsAlt();};})();
+</script>
+<link rel="stylesheet" href="/fonts/fonts.css" onload="window.__fontsOk&&__fontsOk()" onerror="window.__fontsAlt&&__fontsAlt()">
 <style>
 /*
 VOICE: cozy winter toy-town, playful and warm, never noisy.
