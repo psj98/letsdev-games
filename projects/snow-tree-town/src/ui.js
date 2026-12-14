@@ -3,6 +3,7 @@ import { FISH, MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForT
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
+import { fishSVG } from './fishart.js';
 import { OUTFITS, HAIR_COLORS, HAT_COLORS, buildCharacter, animateCharacter } from './player.js';
 import { buildAnimal, disposeAnimal } from './pets.js';
 
@@ -500,17 +501,17 @@ export class UI {
   // the fish log: every kind in the lake, the ones not caught yet shown as a grey shadow
   openFish() {
     const L = this.g.state.fishLog || {}, hex = (c) => '#' + c.toString(16).padStart(6, '0');
-    const pic = (c) => `<svg viewBox="0 0 76 44" aria-hidden="true"><path d="M8 22 Q28 4 52 14 L66 6 L62 22 L66 38 L52 30 Q28 40 8 22Z" fill="${c}"/><circle cx="18" cy="19" r="3" fill="#1d2a33"/></svg>`;
+    const pic = (id, grey) => fishSVG(id, grey);
     let got = 0, total = 0;
     $('#fishList').innerHTML = FISH.map(f => { const e = L[f.id];
       if (e) { got++; total += e.n; }
-      return e ? `<div class="fishCard" data-id="${f.id}" role="button" tabindex="0">${pic(hex(f.color))}<div><b>${esc(f.name)}</b><small>${esc(f.note)}</small><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>처음 ${e.first}</span></div></div></div>`
-        : `<div class="fishCard no" data-id="${f.id}" role="button" tabindex="0">${pic('#c3ccd4')}<div><b>???</b><small>아직 낚지 못했어요 · ${f.night ? '밤에만 나타나요' : '마을 서쪽 얼음 낚시터에서'}</small></div></div>`; }).join('');
+      return e ? `<div class="fishCard" data-id="${f.id}" role="button" tabindex="0">${pic(f.id)}<div><b>${esc(f.name)}</b><small>${esc(f.note)}</small><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>처음 ${e.first}</span></div></div></div>`
+        : `<div class="fishCard no" data-id="${f.id}" role="button" tabindex="0">${pic(f.id, true)}<div><b>???</b><small>아직 낚지 못했어요 · ${f.night ? '밤에만 나타나요' : '마을 서쪽 얼음 낚시터에서'}</small></div></div>`; }).join('');
     // tap a card: the fish big, with its note and records (a caught one), or just its shadow and a hint
     const det = $('#fishDetail'); det.hidden = true;
     const showFish = (id) => { const f = FISH.find(o => o.id === id), e = L[id]; if (!f) return;
-      det.innerHTML = e ? `${pic(hex(f.color))}<h3>${esc(f.name)}</h3>${f.night ? '<span class="tag">🌙 밤에만</span>' : f.id === 'gold' ? '<span class="tag">🌌 오로라 밤에 잘 잡혀요</span>' : ''}<p>${esc(f.note)}</p><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>보통 ${f.cm[0]}~${f.cm[1]}cm</span><span>코인 ${f.coins}</span><span>처음 ${e.first}</span></div><button class="mbtn primary">돌아가기</button>`
-        : `${pic('#c3ccd4')}<h3>???</h3><p>${f.night ? '달이 뜬 밤에 얼음 낚시터에서 만날 수 있대요' : '마을 서쪽 얼음 낚시터에서 기다려 봐요'}</p><button class="mbtn primary">돌아가기</button>`;
+      det.innerHTML = e ? `${pic(f.id)}<h3>${esc(f.name)}</h3>${f.night ? '<span class="tag">🌙 밤에만</span>' : f.id === 'gold' ? '<span class="tag">🌌 오로라 밤에 잘 잡혀요</span>' : ''}<p>${esc(f.note)}</p><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>보통 ${f.cm[0]}~${f.cm[1]}cm</span><span>코인 ${f.coins}</span><span>처음 ${e.first}</span></div><button class="mbtn primary">돌아가기</button>`
+        : `${pic(f.id, true)}<h3>???</h3><p>${f.night ? '달이 뜬 밤에 얼음 낚시터에서 만날 수 있대요' : '마을 서쪽 얼음 낚시터에서 기다려 봐요'}</p><button class="mbtn primary">돌아가기</button>`;
       det.hidden = false; sfx.pick?.(); };
     det.onclick = () => { det.hidden = true; };
     $('#fishList').onclick = (ev) => { const c = ev.target.closest('.fishCard'); if (c) showFish(c.dataset.id); };

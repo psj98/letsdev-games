@@ -13,6 +13,7 @@ import { Gifts } from './gifts.js';
 import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
+import { buildFish, buildBauble } from './fishart.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
@@ -570,16 +571,13 @@ class Game {
     add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xe8322a, 0, 0, 0);
     add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xffffff, 0, 0, 0);
     add(bob, new THREE.CylinderGeometry(0.008, 0.008, 0.08, 4), 0xe8322a, 0, 0.08, 0);
-    const fish = new THREE.Group(), fm = new THREE.MeshLambertMaterial({ color: 0x9fb6c8 });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), fm); body.scale.set(0.55, 1.9, 1); fish.add(body);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 6), fm); tail.scale.set(0.35, 1, 1); tail.position.y = 0.23; tail.rotation.x = Math.PI; fish.add(tail);
-    for (const s of [-1, 1]) add(fish, new THREE.SphereGeometry(0.016, 6, 4), 0x111111, s * 0.05, -0.12, 0.03);
+    const fish = new THREE.Group();
     const boot = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: 0x6b5a3a });
     const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.26, 10), bm); b1.position.y = 0.06; boot.add(b1);
     const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.24), bm); b2.position.set(0, -0.06, 0.06); boot.add(b2);
     fish.add(boot);
     this.scene.add(line, bob, fish);
-    return (this._gear = { rod, tip, line, bob, fish, fm, body, tail, boot });
+    return (this._gear = { rod, tip, line, bob, fish, boot, models: {} });
   }
   stopFishing() {
     const G = this._gear; this.fishing = null; if (!G) return;
@@ -656,10 +654,11 @@ class Game {
     return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm };
   }
   showCatch(c) {
-    const G = this.fishGear(), isBoot = c.kind === 'boot', isFish = c.kind === 'fish';
-    G.body.visible = G.tail.visible = !isBoot; G.boot.visible = isBoot;
-    for (const ch of G.fish.children) if (ch.geometry?.parameters?.radius === 0.016) ch.visible = !isBoot;
-    G.fm.color.setHex(isFish ? c.color : c.kind === 'mat' ? 0xd8322f : 0x9fb6c8);
+    // each kind of fish has its own model (made the first time it bites); a snagged decoration is a bauble
+    const G = this.fishGear(), isFish = c.kind === 'fish', key = isFish ? c.id : c.kind === 'mat' ? 'bauble' : 'boot';
+    if (!G.models[key] && key !== 'boot') { G.models[key] = isFish ? buildFish(c.id) : buildBauble(); G.fish.add(G.models[key]); }
+    for (const ch of G.fish.children) ch.visible = false;
+    (key === 'boot' ? G.boot : G.models[key]).visible = true;
     G.fish.scale.setScalar(isFish ? c.size : 0.85);
   }
   giveCatch(c) {
