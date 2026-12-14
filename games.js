@@ -5,6 +5,7 @@ window.SITE = {
 };
 
 // status: 'live' 는 플레이 가능, 'soon' 은 준비 중 카드로 보여요.
+// time 은 한 판에 걸리는 시간, controls 는 조작법이에요. 홈 카드와 게임 불러오는 화면에 보여요.
 // path 는 games/ 아래 폴더 이름이에요. 그 폴더에 index.html 과 cover.jpg 를 넣어 주세요.
 window.GAMES = [
   {
@@ -14,6 +15,8 @@ window.GAMES = [
     tags: ['3D', '오픈월드', '크리스마스'],
     genre: '어드벤처',
     devices: '모바일 · PC',
+    time: '자유롭게 · 자동 저장',
+    controls: '터치 조이스틱 · 키보드 WASD/방향키',
     added: '2026-12-08',
     status: 'live',
     featured: true,
@@ -26,6 +29,8 @@ window.GAMES = [
     tags: ['단어', '퍼즐', '매일'],
     genre: '퍼즐',
     devices: '모바일 · PC',
+    time: '하루 한 판 · 3분',
+    controls: '화면 자판 터치 · 키보드 입력',
     added: '2026-12-09',
     status: 'live',
     color: '#3a9a4f',
@@ -41,4 +46,14 @@ window.GAMES = [
     status: 'soon',
     color: '#2a64f6',
   },
+];
+
+// 홈의 '새 소식'. 맨 위가 최신이에요. game 에 게임 id 를 넣으면 그 게임으로 가는 링크가 붙어요.
+window.NEWS = [
+  { date: '2026-12-14', game: 'jamojamo', text: '인터넷이 없어도 할 수 있고, 결과를 이미지로 공유할 수 있어요.' },
+  { date: '2026-12-12', game: 'snow-tree-town', text: '캠프파이어 옆 얼음 낚시, 펫 꾸미기, 밤하늘 오로라와 불꽃놀이가 생겼어요.' },
+  { date: '2026-12-11', game: 'jamojamo', text: '다크 모드와 색약 모드, 정답 단어 뜻풀이가 생겼어요.' },
+  { date: '2026-12-11', text: '사이트에 다크 모드 버튼이 생겼어요.' },
+  { date: '2026-12-09', game: 'jamojamo', text: '새 게임 자모자모가 올라왔어요.' },
+  { date: '2026-12-08', game: 'snow-tree-town', text: '첫 게임 스노우 트리 타운이 올라왔어요.' },
 ];

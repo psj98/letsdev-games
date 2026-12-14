@@ -94,6 +94,22 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .card .foot{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
 .card .go{font-family:Jua,sans-serif;font-size:17px;color:var(--coral)}
 .card.soon{border-style:dashed;box-shadow:none;background:transparent}
+.cw{position:relative;display:flex}.cw>.card{flex:1}
+.fav{position:absolute;top:10px;right:10px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:2.5px solid #1c1a17;border-radius:999px;background:#fff;color:#1c1a17;cursor:pointer;box-shadow:0 3px 0 #1c1a17}
+.fav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.fav[aria-pressed=true]{color:var(--coral)}.fav[aria-pressed=true] svg{fill:currentColor}
+.fav:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1a17}
+.info{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.info li{display:flex;align-items:center;gap:5px}.info svg{width:15px;height:15px;flex:none}
+.feat .info{font-size:14px;margin:-10px 0 22px}.feat .info svg{width:17px;height:17px}
+.sr:not([hidden]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.news{padding-top:clamp(28px,4vw,52px)}
+.news h2{font-size:34px;line-height:1.05;margin:0 0 16px}
+.news ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-width:760px}
+.news li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-bottom:2px dashed color-mix(in srgb,var(--line) 25%,transparent)}
+.news time{font-family:Jua,sans-serif;font-size:17px;color:var(--coral)}
+.news p{margin:0}.news a{color:var(--blue);font-weight:700;text-decoration:none}.news a:hover{text-decoration:underline}
+footer a{color:var(--blue);font-weight:700}
 .soonart{display:grid;place-items:center;height:100%;color:var(--ink);opacity:.55}
 .soonart svg{width:42%;height:auto}
 .empty{grid-column:1/-1;text-align:center;padding:40px 0;font-weight:700}
@@ -148,12 +164,17 @@ footer p{margin:0}
         <p>눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만들어요.</p>
         <ul class="tags"><li>3D</li><li>오픈월드</li><li>크리스마스</li></ul>
         <div class="meta"><span>장르 <b>어드벤처</b></span><span>기기 <b>모바일 · PC</b></span><span>올린 날 <b>2026년 12월 8일</b></span></div>
+        <ul class="info"><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2"/></svg><span><span class="sr">한 판 </span>자유롭게 · 자동 저장</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="16" height="9" rx="4.5"/><path d="M6 9v3M4.5 10.5h3"/><circle cx="13" cy="9.5" r=".6" fill="currentColor"/><circle cx="15" cy="11.5" r=".6" fill="currentColor"/></svg><span><span class="sr">조작 </span>터치 조이스틱 · 키보드 WASD/방향키</span></li></ul>
         <div class="acts"><a class="btn" href="g/snow-tree-town/"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>지금 플레이</a><button type="button" class="btn2" id="shareFeat"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6 7l4-4 4 4M4 11v5h12v-5"/></svg>공유하기</button></div>
       </div>
   <!-- /build:feat --></section>
 
   <section class="shelf" id="games">
     <div class="wrap">
+      <div class="recent" id="favs" hidden>
+        <h3>즐겨찾기</h3>
+        <div class="rrow" id="frow"></div>
+      </div>
       <div class="recent" id="recent" hidden>
         <h3>최근에 한 게임</h3>
         <div class="rrow" id="rrow"></div>
@@ -164,22 +185,27 @@ footer p{margin:0}
         <label class="search" id="searchBox" hidden><span class="sr" hidden>게임 찾기</span><input id="q" type="search" placeholder="게임 이름으로 찾기" aria-label="게임 찾기"></label>
       </div>
       <div class="grid" id="grid"><!-- build:grid -->
-      <a class="card" href="g/snow-tree-town/" data-id="snow-tree-town">
+      <div class="cw"><a class="card" href="g/snow-tree-town/" data-id="snow-tree-town">
         <div class="shot" style="--tone:#1f5e45"><img src="games/snow-tree-town/cover-640.webp" srcset="games/snow-tree-town/cover-640.webp 640w, games/snow-tree-town/cover.webp 960w" sizes="(max-width: 600px) 92vw, 320px" width="960" height="600" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='games/snow-tree-town/cover.jpg'"></div>
-        <div class="body"><h3>스노우 트리 타운</h3><p>눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만들어요.</p>
+        <div class="body"><h3>스노우 트리 타운</h3><p>눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만들어요.</p><ul class="info"><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2"/></svg><span><span class="sr">한 판 </span>자유롭게 · 자동 저장</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="16" height="9" rx="4.5"/><path d="M6 9v3M4.5 10.5h3"/><circle cx="13" cy="9.5" r=".6" fill="currentColor"/><circle cx="15" cy="11.5" r=".6" fill="currentColor"/></svg><span><span class="sr">조작 </span>터치 조이스틱 · 키보드 WASD/방향키</span></li></ul>
           <div class="foot"><span>어드벤처 · 모바일 · PC</span><span class="go">플레이 ▶</span></div></div>
-      </a>
-      <a class="card" href="g/jamojamo/" data-id="jamojamo">
+      </a><button type="button" class="fav" data-fav="snow-tree-town" aria-pressed="false" aria-label="스노우 트리 타운 즐겨찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button></div>
+      <div class="cw"><a class="card" href="g/jamojamo/" data-id="jamojamo">
         <div class="shot" style="--tone:#3a9a4f"><img src="games/jamojamo/cover-640.webp" srcset="games/jamojamo/cover-640.webp 640w, games/jamojamo/cover.webp 960w" sizes="(max-width: 600px) 92vw, 320px" width="960" height="600" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='games/jamojamo/cover.jpg'"></div>
-        <div class="body"><h3>자모자모</h3><p>하루에 한 단어, 자음·모음 6칸을 6번 안에 맞혀요. 맞힌 날은 잔디처럼 쌓여요.</p>
+        <div class="body"><h3>자모자모</h3><p>하루에 한 단어, 자음·모음 6칸을 6번 안에 맞혀요. 맞힌 날은 잔디처럼 쌓여요.</p><ul class="info"><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v4l2.5 2"/></svg><span><span class="sr">한 판 </span>하루 한 판 · 3분</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="16" height="9" rx="4.5"/><path d="M6 9v3M4.5 10.5h3"/><circle cx="13" cy="9.5" r=".6" fill="currentColor"/><circle cx="15" cy="11.5" r=".6" fill="currentColor"/></svg><span><span class="sr">조작 </span>화면 자판 터치 · 키보드 입력</span></li></ul>
           <div class="foot"><span>퍼즐 · 모바일 · PC</span><span class="go">플레이 ▶</span></div></div>
-      </a>
+      </a><button type="button" class="fav" data-fav="jamojamo" aria-pressed="false" aria-label="자모자모 즐겨찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></button></div>
       <div class="card soon"><div class="soonart"><svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="30" rx="15"/><path d="M18 28v10M13 33h10"/><circle cx="44" cy="30" r="2.5" fill="currentColor"/><circle cx="50" cy="36" r="2.5" fill="currentColor"/></svg></div>
         <div class="body"><h3>다음 게임</h3><p>새 게임을 만들고 있어요. 곧 여기에서 만나요!</p></div></div>
       <!-- /build:grid --></div>
     </div>
   </section>
 </main>
+
+<section class="wrap news" id="news" aria-labelledby="newsT">
+  <h2 id="newsT">새 소식</h2>
+  <ol id="newsList"><!-- build:news --><li><time datetime="2026-12-14">12.14</time><p><a href="g/jamojamo/">자모자모</a> 인터넷이 없어도 할 수 있고, 결과를 이미지로 공유할 수 있어요.</p></li><li><time datetime="2026-12-12">12.12</time><p><a href="g/snow-tree-town/">스노우 트리 타운</a> 캠프파이어 옆 얼음 낚시, 펫 꾸미기, 밤하늘 오로라와 불꽃놀이가 생겼어요.</p></li><li><time datetime="2026-12-11">12.11</time><p><a href="g/jamojamo/">자모자모</a> 다크 모드와 색약 모드, 정답 단어 뜻풀이가 생겼어요.</p></li><li><time datetime="2026-12-11">12.11</time><p>사이트에 다크 모드 버튼이 생겼어요.</p></li><!-- /build:news --></ol>
+</section>
 
 <section class="wrap about" id="about" aria-labelledby="aboutT">
   <h2 id="aboutT">letsdev.games는</h2>
@@ -193,7 +219,7 @@ footer p{margin:0}
 
 <footer class="wrap">
   <p><b id="footName">letsdev.games</b> · <span id="footTag">브라우저에서 바로 하는 작은 게임들</span></p>
-  <p>게임은 모두 무료예요.</p>
+  <p>게임은 모두 무료예요. · <a href="https://github.com/psj98/letsdev-games/issues/new?template=feedback.yml" target="_blank" rel="noopener">의견·버그 보내기</a></p>
 </footer>
 
 <script>
@@ -239,6 +265,28 @@ footer p{margin:0}
   // 미리 그린 내용이 없을 때(로컬에서 스크립트를 안 돌렸을 때 등)만 여기서 그려요.
   if (!featEl.querySelector('.cart') && feat) featEl.innerHTML = H.featHtml(feat);
   if (!grid.querySelector('.card, .empty')) grid.innerHTML = H.gridHtml(GAMES);
+  const newsEl = document.getElementById('newsList');
+  if (!newsEl.querySelector('li')) newsEl.innerHTML = H.newsHtml(window.NEWS, GAMES);
+  if (!newsEl.querySelector('li')) document.getElementById('news').hidden = true;
+
+  // 즐겨찾기: 이 기기에만 저장돼요
+  let favs = [];
+  try { favs = JSON.parse(localStorage.getItem('portal:favs') || '[]'); } catch {}
+  const tile = g => `<a href="${H.playUrl(g)}" data-id="${H.esc(g.id)}"><img src="${H.dir(g)}cover-640.webp" alt="" width="96" height="60" loading="lazy" onerror="this.onerror=null;this.src='${H.dir(g)}cover.jpg'"><span>${H.esc(g.title)}</span></a>`;
+  const showFavs = () => {
+    const fg = favs.map(id => live.find(g => g.id === id)).filter(Boolean);
+    document.getElementById('frow').innerHTML = fg.map(tile).join('');
+    document.getElementById('favs').hidden = !fg.length;
+    for (const b of grid.querySelectorAll('.fav')) b.setAttribute('aria-pressed', favs.includes(b.dataset.fav));
+  };
+  grid.addEventListener('click', e => {
+    const b = e.target.closest('.fav'); if (!b) return;
+    const id = b.dataset.fav;
+    favs = favs.includes(id) ? favs.filter(x => x !== id) : [id, ...favs];
+    try { localStorage.setItem('portal:favs', JSON.stringify(favs)); } catch {}
+    showFavs();
+  });
+  showFavs();
 
   // '새 게임' 딱지: 미리 그린 날이 아니라 오늘 날짜로 다시 판단해요.
   const badge = featEl.querySelector('.badge');
@@ -259,16 +307,16 @@ footer p{margin:0}
     const b = e.target.closest('button'); if (!b) return;
     genre = b.dataset.g;
     for (const c of chips.children) c.setAttribute('aria-pressed', c === b);
-    grid.innerHTML = H.gridHtml(GAMES, genre, q);
+    grid.innerHTML = H.gridHtml(GAMES, genre, q, favs);
   });
-  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); grid.innerHTML = H.gridHtml(GAMES, genre, q); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); grid.innerHTML = H.gridHtml(GAMES, genre, q, favs); });
 
   // 최근에 한 게임: 게임이 2개 이상일 때만 (하나뿐이면 바로 아래 카드와 겹쳐요)
   let recent = [];
   try { recent = JSON.parse(localStorage.getItem('portal:recent') || '[]'); } catch {}
   const rg = recent.map(r => ({ r, g: live.find(g => g.id === r.id) })).filter(x => x.g).slice(0, 4);
   if (rg.length && live.length >= 2) {
-    document.getElementById('rrow').innerHTML = rg.map(({ g }) => `<a href="${H.playUrl(g)}" data-id="${H.esc(g.id)}"><img src="${H.dir(g)}cover-640.webp" alt="" width="96" height="60" loading="lazy" onerror="this.onerror=null;this.src='${H.dir(g)}cover.jpg'"><span>${H.esc(g.title)}</span></a>`).join('');
+    document.getElementById('rrow').innerHTML = rg.map(({ g }) => tile(g)).join('');
     document.getElementById('recent').hidden = false;
   }
 
@@ -292,6 +340,7 @@ footer p{margin:0}
   }, { capture: true, passive: true });
 }
 </script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>

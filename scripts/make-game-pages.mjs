@@ -8,7 +8,7 @@ const SITE_URL = 'https://letsdev-games.vercel.app/';
 const root = new URL('..', import.meta.url).pathname;
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(root + 'games.js', 'utf8'), ctx);
-const { SITE = {}, GAMES = [] } = ctx.window;
+const { SITE = {}, GAMES = [], NEWS = [] } = ctx.window;
 const play = fs.readFileSync(root + 'play.html', 'utf8');
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
@@ -64,6 +64,12 @@ const fill = (html, name, inner) => {
 let home = fs.readFileSync(root + 'index.html', 'utf8');
 home = fill(home, 'feat', H.featHtml(H.featured(GAMES)));
 home = fill(home, 'grid', H.gridHtml(GAMES));
+home = fill(home, 'news', H.newsHtml(NEWS, GAMES));
 home = home.replace(/<span id="footTag">[^<]*<\/span>/, `<span id="footTag">${H.esc(SITE.tagline || '')}</span>`);
 fs.writeFileSync(root + 'index.html', home);
 console.log('index.html (미리 그리기)');
+
+// 사이트맵: 홈과 플레이 가능한 게임 주소를 검색엔진에 알려 줘요.
+const urls = [SITE_URL, ...live.map((g) => `${SITE_URL}g/${encodeURIComponent(g.id)}/`)];
+fs.writeFileSync(root + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url>\n    <loc>${u}</loc>\n  </url>`).join('\n')}\n</urlset>\n`);
+console.log('sitemap.xml (' + urls.length + '개 주소)');

@@ -71,6 +71,7 @@ body.on-start .sharepill{display:inline-flex}
 #loader svg{width:84px;height:84px;animation:bob 1.2s ease-in-out infinite}
 #loader b{font-weight:400;font-size:20px}
 #loader small{font-size:14px;color:#c9d3ea;min-height:1.4em}
+#loader .tip{margin:-6px 0 0;font:14px/1.4 Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#c9d3ea}
 .dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:#7ee07a;animation:blink 1s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes bob{50%{transform:translateY(-8px)}}
 @keyframes blink{50%{opacity:.25}}
@@ -114,6 +115,7 @@ body.on-start .sharepill{display:inline-flex}
     ld.setAttribute('role', 'status');
     ld.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><rect x="4" y="4" width="40" height="40" rx="11" fill="#1f4fd6" shape-rendering="geometricPrecision"/><g fill="#7ee07a"><rect x="22" y="9" width="4" height="4"/><rect x="26" y="7" width="4" height="4"/></g><g fill="#fff"><rect x="18" y="13" width="12" height="4"/><rect x="14" y="17" width="20" height="4"/><rect x="10" y="21" width="28" height="12"/><rect x="12" y="33" width="24" height="3"/></g><rect x="16" y="24" width="4" height="5" fill="#1c1a17"/><rect x="28" y="24" width="4" height="5" fill="#1c1a17"/><rect x="21" y="29" width="6" height="2" fill="#ff4f3b"/></svg><b></b><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><small></small>';
     ld.querySelector('b').textContent = g.title + ' 불러오는 중';
+    if (g.controls) { const t = document.createElement('p'); t.className = 'tip'; t.textContent = '조작 · ' + g.controls; ld.querySelector('b').after(t); }
     app.append(ld);
     const slow = setTimeout(() => { ld.querySelector('small').textContent = '인터넷이 느리면 조금 더 걸릴 수 있어요.'; }, 8000);
     current = g;
@@ -164,5 +166,6 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
 window.va('beforeSend', e => { try { const u = new URL(e.url); const id = u.hash.slice(1); if (id) { u.pathname = '/play/' + id; u.hash = ''; } return { ...e, url: u.toString() }; } catch { return e; } });
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

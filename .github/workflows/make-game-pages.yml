@@ -36,7 +36,7 @@ jobs:
         run: node scripts/make-game-pages.mjs
       - name: 바뀌었으면 커밋
         run: |
-          git add -A g index.html games/*/cover.webp games/*/cover-640.webp
+          git add -A g index.html sitemap.xml games/*/cover.webp games/*/cover-640.webp
           if git diff --cached --quiet; then echo "바뀐 게 없어요."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

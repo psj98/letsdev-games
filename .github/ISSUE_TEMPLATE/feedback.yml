@@ -1,0 +1,37 @@
+name: 의견·버그 보내기
+description: letsdev.games 사이트나 게임에 대한 의견, 버그 제보
+title: "[의견] "
+labels: ["feedback"]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: 어디에 대한 건가요?
+      options:
+        - 사이트 (홈·목록)
+        - 스노우 트리 타운
+        - 자모자모
+        - 기타
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 종류
+      options:
+        - 버그 (안 되거나 이상해요)
+        - 의견·아이디어
+    validations:
+      required: true
+  - type: textarea
+    id: body
+    attributes:
+      label: 내용
+      description: 무엇을 했을 때 어떻게 됐는지, 또는 어떤 게 있으면 좋겠는지 적어 주세요.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 기기·브라우저 (버그일 때)
+      placeholder: 예) 아이폰 15 사파리, 윈도우 크롬
