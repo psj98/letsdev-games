@@ -35,7 +35,7 @@
 ├── robots.txt · sitemap.xml # 검색엔진용 (sitemap 에 홈 주소)
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
 ├── share.js          # 게임 링크 공유 (휴대폰은 공유 창, PC는 링크 복사)
-├── fonts/            # 제목·버튼 글꼴 Jua (직접 올려 둔 파일, OFL 라이선스). 본문은 기기 기본 글꼴
+├── fonts/            # 글꼴(OFL). 홈·불러오는 화면은 쓰는 글자만 남긴 home-*/play-*.woff2 (scripts/make-site-fonts.py)
 ├── icons/            # 사이트 아이콘(탭, 홈 화면), 링크 공유 미리보기 이미지(og.jpg)
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
 ├── games/            # 사이트에 올라가는 게임 (빌드 결과)

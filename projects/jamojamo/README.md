@@ -47,19 +47,26 @@
 ## 오프라인
 
 `games/jamojamo/sw.js`(서비스 워커)가 게임 화면(`/games/jamojamo/`)과 홈 화면 아이콘 주소(`/g/jamojamo/`) 두 곳에 등록돼요. 한 번 열어 본 뒤에는 인터넷이 없어도 열리고 풀 수 있어요.
-화면과 단어 파일은 인터넷이 되면 늘 새로 받아요. 저장해 둘 파일 목록을 바꿀 때만 `sw.js`의 `VERSION`을 올려요.
+화면과 단어 파일은 인터넷이 되면 늘 새로 받아요. 인터넷이 느려서 3초 안에 안 오면 저장해 둔 것을 먼저 보여 주고, 늦게 온 새 파일은 저장해 뒀다가 다음에 써요. 저장해 둘 파일 목록을 바꿀 때만 `sw.js`의 `VERSION`을 올려요.
 `/g/jamojamo/`까지 맡으려고 `vercel.json`에서 `sw.js`에 `Service-Worker-Allowed: /` 헤더를 줘요.
+
+## 화면 읽기·키보드
+
+- 칸마다 "ㄱ 맞아요 / 자리가 달라요 / 없어요 / 빈 칸"처럼 읽히고, 줄을 낼 때마다 그 줄 결과를 한 번에 읽어 줘요. 화면 키보드 글쇠도 색 상태를 같이 읽어요.
+- 팝업이 열리면 포커스가 팝업 안(닫기 버튼)으로 가고, Tab 이 팝업 밖으로 나가지 않아요. 닫으면 열기 전 자리로 돌아가요. 메뉴도 열면 첫 항목, 닫으면 메뉴 버튼으로 가요.
 
 ## 글꼴
 
 사이트 공용 글꼴(`fonts/fonts.css`)은 글자 범위마다 조각을 따로 받아서, 자모자모 한 판에 주아·프리텐다드 조각을 수십 개(600 KB 가까이) 받게 돼요.
-그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴 두 개를 써요.
+그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴을 써요.
 
-- `games/jamojamo/fonts/body.woff2` — 본문(프리텐다드에서 글자를 줄인 판). 화면 문구·정답·뜻풀이 글자 약 960개, 약 130 KB
+- `games/jamojamo/fonts/body.woff2` — 본문(프리텐다드에서 글자를 줄인 판). 화면 문구 글자 약 470개, 약 70 KB. 처음에 바로 받아요
+- `games/jamojamo/fonts/body-extra.woff2` — 정답·뜻풀이에만 나오는 글자 약 490개, 약 65 KB. `unicode-range`로 그 글자가 처음 나올 때(결과 창)만 받아요.
+  두 파일의 `@font-face`는 스크립트가 `index.html`의 `/* fonts:start */` ~ `/* fonts:end */` 사이에 적어요
 - `games/jamojamo/fonts/title.woff2` — 제목·버튼(주아에서 글자를 줄인 판). 약 210자, 약 40 KB
 - 여기 없는 글자(결과 창의 정답 단어 큰 글씨 등)는 사이트 공용 조각에서 그 글자가 나올 때만 받아요.
 - 프리텐다드는 라이선스(OFL)의 예약 글꼴 이름이 있어서, 글자를 줄인 판은 글꼴 안의 이름을 `Jamo Body`로 바꿨어요. 라이선스 파일도 같은 폴더에 있어요.
-- 공용 코드는 `scripts/fontsubset.py`예요. 게임 불러오는 화면(play.html)도 같은 방식으로 `fonts/play-title.woff2`, `fonts/play-body.woff2`를 써요(`scripts/make-play-fonts.py`, GitHub Actions가 자동으로 다시 만들어요).
+- 공용 코드는 `scripts/fontsubset.py`예요. 홈(index.html)과 게임 불러오는 화면(play.html)도 같은 방식으로 `fonts/home-*.woff2`, `fonts/play-*.woff2`를 써요(`scripts/make-site-fonts.py`, GitHub Actions가 자동으로 다시 만들어요).
 - 화면 문구나 정답·뜻풀이를 고치면 `python3 scripts/make-jamojamo-fonts.py`로 다시 만들어요 (`make-jamojamo-words.py`가 끝에 자동으로 불러요. `pip install fonttools brotli` 필요).
 
 ## 단어

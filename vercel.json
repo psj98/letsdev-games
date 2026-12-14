@@ -112,7 +112,7 @@
       ]
     },
     {
-      "source": "/fonts/(play-title|play-body).woff2",
+      "source": "/fonts/(play-title|play-body|home-title|home-body).woff2",
       "headers": [
         {
           "key": "Cache-Control",

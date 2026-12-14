@@ -1,5 +1,5 @@
 """글꼴에서 필요한 글자만 남긴 작은 woff2 를 만드는 공용 코드예요.
-make-jamojamo-fonts.py, make-play-fonts.py 가 불러 써요. 원본 글꼴은 scripts/.font-cache/ 에 내려받아 둬요.
+make-jamojamo-fonts.py, make-site-fonts.py 가 불러 써요. 원본 글꼴은 scripts/.font-cache/ 에 내려받아 둬요.
 """
 import io, sys, tarfile, urllib.request
 from pathlib import Path

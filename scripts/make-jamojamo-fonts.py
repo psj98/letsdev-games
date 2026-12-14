@@ -5,7 +5,11 @@
 골라 작은 파일 두 개로 만들어요.
 
 담는 글자:
-- 프리텐다드(본문): games/jamojamo/index.html 에 적힌 모든 글자, 정답 단어(answers.txt), 뜻풀이(meanings.tsv)
+- 프리텐다드(본문): 두 파일로 나눠요
+  body.woff2       — games/jamojamo/index.html 에 적힌 글자(화면 문구). 처음에 바로 받아요
+  body-extra.woff2 — 정답 단어(answers.txt)·뜻풀이(meanings.tsv)에만 나오는 글자.
+                     unicode-range 로 그 글자가 화면에 처음 나올 때(결과 창 등)에만 받아요
+  두 파일의 @font-face 는 index.html 의 /* fonts:start */ ~ /* fonts:end */ 사이에 이 스크립트가 적어요
 - 주아(제목·버튼): class="jua" 인 곳에 적힌 글자와 결과 제목 문구만
   정답 단어처럼 여기 없는 글자는 사이트 공용 글꼴 조각에서 그 글자가 나올 때만 받아요.
 - 둘 다: 한글 자모(ㄱ~ㅣ), 영문·숫자·기본 문장 부호
@@ -28,8 +32,35 @@ words = (root / 'projects' / 'jamojamo' / 'answers.txt').read_text()
 means = (root / 'projects' / 'jamojamo' / 'meanings.tsv').read_text()
 # 주아는 제목·버튼에만 써요. 정답 단어(결과 창의 큰 글씨)는 사이트 공용 주아 조각에서 필요할 때만 받아요
 jua_chars = base | keep(''.join(re.findall(r'class="[^"]*\bjua\b[^"]*"[^>]*>([^<]*)<', page))) | keep('번 만에 맞혔어요! 아쉽게 못 맞혔어요 년% 입력')
-pt_chars = base | keep(page) | keep(words) | keep(means)
+core = base | keep(page)
+extra = (keep(words) | keep(means)) - core
+
+
+def ranges(chars):  # 글자 목록을 unicode-range 값으로 (이어진 코드는 묶어서)
+    cps, out_ = sorted(map(ord, chars)), []
+    for c in cps:
+        if out_ and c == out_[-1][1] + 1:
+            out_[-1][1] = c
+        else:
+            out_.append([c, c])
+    return ','.join(f'U+{a:X}' if a == b else f'U+{a:X}-{b:X}' for a, b in out_)
+
+
+def face(file, chars):
+    src = f"url(fonts/{file}) format('woff2-variations'),url(fonts/{file}) format('woff2')"
+    return (f"@font-face{{font-family:JamoBody;font-style:normal;font-display:swap;font-weight:400 700;"
+            f"src:{src};unicode-range:{ranges(chars)}}}")
+
 
 build(jua(), jua_chars, out / 'title.woff2', family='Jamo Title')
-build(pretendard(), pt_chars, out / 'body.woff2', {"wght": (400, 700)}, 'Jamo Body')
+build(pretendard(), core, out / 'body.woff2', {"wght": (400, 700)}, 'Jamo Body')
+build(pretendard(), extra, out / 'body-extra.woff2', {"wght": (400, 700)}, 'Jamo Body')
+
+# index.html 에 @font-face 를 적어요 (본문 글꼴 두 개)
+start, end = '/* fonts:start */', '/* fonts:end */'
+a, b = page.index(start) + len(start), page.index(end)
+rules = '\n' + face('body.woff2', core) + '\n' + face('body-extra.woff2', extra) + '\n'
+if page[a:b] != rules:
+    (root / 'games' / 'jamojamo' / 'index.html').write_text(page[:a] + rules + page[b:])
+    print('games/jamojamo/index.html: @font-face 를 다시 적었어요')
 licenses(out)
