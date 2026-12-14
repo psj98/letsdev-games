@@ -1319,8 +1319,52 @@ export class World {
     // its glow goes through the shared lamp lights (no real PointLight: every material would pay for it)
     const light = { x, y, z, h: 1.8 * S, k: 0 };
     this.fire = { flames, embers, eSt, light, x, z };
+    this.campProps(x, z);
     this.addCircle(x, z, 1.6 * S);
     this.reserved.push({ x, z, r: 7 });
+  }
+  // the open snow just south of the campfire: a woodpile, a sled left leaning on it, a stump with an
+  // axe in it and a kettle on a few stones (each a different way round, nothing lined up)
+  campProps(fx, fz) {
+    const add = (g, c, m) => this.P.solid.push(part(g, c, m)), hy = (x, z) => this.heightAt(x, z), C = this.campCols = [];
+    { // woodpile: split logs stacked in a long uneven heap, snow on top
+      const x = fx - 4.6, z = fz + 6.4, ry = 0.42, y = hy(x, z), cs = Math.cos(ry), sn = Math.sin(ry), r = mulberry32(31);
+      const at = (u, v, h, rx = 0, rz = 0) => T(x + u * cs + v * sn, y + h, z - u * sn + v * cs, rx, ry, rz);
+      const rows = [[-1.05, -0.62, -0.2, 0.22, 0.66, 1.08], [-0.83, -0.4, 0.03, 0.45, 0.86], [-0.6, -0.17, 0.27]];
+      rows.forEach((row, ri) => row.forEach((u, i) => { const rr = 0.17 + r() * 0.04;
+        add(cyl(rr, rr, 1.25 + r() * 0.2, 8), [0x7a5232, 0x6b4428, 0x8a5f3a][(i + ri) % 3], at(u, (r() - 0.5) * 0.15, 0.18 + ri * 0.31, Math.PI / 2));
+        add(cyl(rr * 0.85, rr * 0.85, 1.28, 8), 0xd9b48a, at(u, 0.02, 0.18 + ri * 0.31, Math.PI / 2, 0, 0)); }));
+      // snow settled along the top logs and the shoulders of the row below
+      for (const [u, h, w] of [[-0.6, 0.95, 0.3], [-0.17, 0.97, 0.32], [0.27, 0.94, 0.28], [-0.83, 0.64, 0.18], [0.86, 0.63, 0.22]])
+        add(sph(1, 10, 6), 0xf4f7fb, T(x + u * cs, y + h, z - u * sn, 0, ry, 0, w, 0.09, 0.62));
+      C.push([x, z, 1.3], [x + cs * 0.9, z - sn * 0.9, 0.8], [x - cs * 0.9, z + sn * 0.9, 0.8]);
+      // a red wooden sled left on the snow beside the pile, at an angle to it
+      const sx = x + cs * 1.9 + sn * 0.9, sz = z - sn * 1.9 + cs * 0.9, sy = hy(sx, sz), srot = ry + 0.9, sc = Math.cos(srot), ss = Math.sin(srot);
+      const sp = (u, v) => [sx + u * sc + v * ss, sz - u * ss + v * sc];
+      for (const u of [-0.3, 0.3]) { const [ax, az] = sp(u, 0);
+        add(box(0.05, 0.05, 1.3), 0x3a3f46, T(ax, sy + 0.03, az, 0, srot, 0));
+        const [fx2, fz2] = sp(u, 0.68); add(new THREE.TorusGeometry(0.12, 0.025, 5, 10, Math.PI), 0x3a3f46, T(fx2, sy + 0.15, fz2, 0, srot + Math.PI / 2, Math.PI / 2));
+        for (const v of [-0.4, 0.05, 0.45]) { const [px2, pz2] = sp(u, v); add(box(0.04, 0.2, 0.04), 0x3a3f46, T(px2, sy + 0.13, pz2, 0, srot, 0)); } }
+      for (let i = 0; i < 5; i++) { const [px2, pz2] = sp(0, -0.55 + i * 0.26); add(box(0.78, 0.04, 0.18), 0xc8302d, T(px2, sy + 0.25, pz2, 0, srot, 0)); }
+      { const [rx2, rz2] = sp(0, 0.82); add(new THREE.TorusGeometry(0.2, 0.02, 4, 10), 0xf2c14e, T(rx2, sy + 0.28, rz2, Math.PI / 2 - 0.3, 0, srot)); } // the pull rope
+      C.push([sx, sz, 0.7]);
+    }
+    { // stump with an axe in it
+      const x = fx - 0.9, z = fz + 9.6, y = hy(x, z);
+      add(cyl(0.38, 0.44, 0.5, 12), 0x6b4428, T(x, y + 0.22, z)); add(cyl(0.33, 0.33, 0.02, 12), 0xd9b48a, T(x, y + 0.475, z));
+      add(cyl(0.035, 0.04, 0.8, 6), 0x9a6a3a, T(x + 0.1, y + 0.78, z + 0.04, 0.35, 0, -0.5));
+      add(box(0.06, 0.2, 0.26), 0x8a949e, T(x - 0.02, y + 0.53, z - 0.02, 0.35, 0, -0.5));
+      add(cyl(0.16, 0.18, 0.28, 8), 0x7a5232, T(x + 0.75, y + 0.12, z - 0.35, 0, 0, Math.PI / 2 - 0.2)); // a split log beside it
+      C.push([x, z, 0.5]);
+    }
+    { // a kettle hanging from a little tripod by the fire, on the side away from the logs
+      const x = fx + 2.3, z = fz + 3.4, y = hy(x, z);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.4; add(cyl(0.03, 0.03, 1.3, 5), 0x5a3820, T(x + Math.cos(a) * 0.28, y + 0.6, z + Math.sin(a) * 0.28, Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25)); }
+      add(sph(0.2, 10, 8), 0x2f3a44, T(x, y + 0.55, z, 0, 0, 0, 1, 0.85, 1)); add(cyl(0.05, 0.08, 0.08, 8), 0x2f3a44, T(x, y + 0.74, z));
+      add(cyl(0.015, 0.015, 0.3, 4), 0x222222, T(x, y + 0.92, z));
+      add(cyl(0.02, 0.03, 0.18, 5), 0x2f3a44, T(x + 0.2, y + 0.6, z, 0, 0, -1.0)); // spout
+      C.push([x, z, 0.4]);
+    }
   }
   updateFire(dt, t, night) {
     const F = this.fire; if (!F) return;
@@ -1373,6 +1417,7 @@ export class World {
   inPond(x, z, pad = 0) { const k = this.pond; if (!k) return false; const d = Math.hypot(x - k.x, z - k.z); return d < k.rad(Math.atan2(z - k.z, x - k.x)) + pad; }
   buildPond() {
     const k = this.pond; if (!k) return; const n = 96, shape = new THREE.Shape();
+    for (const [cx, cz, cr] of this.campCols || []) this.addCircle(cx, cz, cr); // (the campfire's props too)
     // (the holes and stools only become solid now, after the forest is planted, so the trees stay where they were)
     for (const h of k.holes) { this.addCircle(h.x, h.z, 0.42); this.addCircle(h.stool[0], h.stool[1], 0.3); }
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a), px = Math.cos(a) * rr, pz = Math.sin(a) * rr; i ? shape.lineTo(px, -pz) : shape.moveTo(px, -pz); }

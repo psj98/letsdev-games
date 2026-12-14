@@ -13,7 +13,7 @@ import { Gifts } from './gifts.js';
 import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
-import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
+import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
 import { store } from './platform.js';
@@ -76,7 +76,7 @@ class Game {
     const base = v2 || v1 || {};
     const bOwned = migrateOwned(base.owned || {});
     const owned = {}; for (const [slot, o] of Object.entries(OUTFITS)) owned[slot] = [...new Set([...o.items.filter(i => !i.price && !i.hidden).map(i => i.id), ...(bOwned[slot] || [])])];
-    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: migrateLook({ ...DEFAULT_LOOK, ...(base.look || {}) }), owned };
+    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: migrateLook({ ...DEFAULT_LOOK, ...(base.look || {}) }), owned, fishLog: base.fishLog || {} };
     this.saved = saved;
   }
 
@@ -248,7 +248,7 @@ class Game {
   save() {
     if (!this.player || this.noSave) return;
     const p = this.player.pos, s = this.state;
-    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
+    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, fishLog: s.fishLog, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
   }
 
   // ---------- look / day / wave ----------
@@ -606,7 +606,7 @@ class Game {
     } else if (F.phase === 'bite') { // pulled under: tap now!
       by = water - 0.08 + Math.sin(t * 30) * 0.03; bx += Math.sin(t * 17) * 0.05;
       label = '지금! 당기기'; icon = '❗'; tapIt = true;
-      if (ev.action) { F.phase = 'reel'; F.t = 0; F.catch = this.rollCatch(); sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(F.catch); }
+      if (ev.action) { F.phase = 'reel'; F.t = 0; F.catch = this.rollCatch(); sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(F.catch); if (F.catch.kind !== 'boot' && this.pet) this.pet.cheer = 2.2; }
       else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; sfx.no(); this.ui.toast('앗, 물고기가 도망갔어요 💨'); }
     } else if (F.phase === 'reel') { // the catch comes up out of the hole and swings under the tip
       const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
@@ -629,10 +629,10 @@ class Game {
       let w = 0; for (const [, m] of ids) w += m.weight; let x = Math.random() * w;
       for (const [id, m] of ids) { x -= m.weight; if (x <= 0) return { kind: 'mat', id, name: m.name, coins: 0 }; }
     }
-    const FISH = [['빙어', 2, 0x9fb6c8, 0.8, 50], ['송어', 4, 0x8aa06a, 1, 28], ['연어', 7, 0xe8866a, 1.2, 15], ['무지개송어', 10, 0xd98aa8, 1.25, 6], ['황금 빙어', 25, 0xf2c14e, 0.9, 1.6]];
-    let w = 0; for (const f of FISH) w += f[4]; let x = Math.random() * w;
-    for (const f of FISH) { x -= f[4]; if (x <= 0) return { kind: 'fish', name: f[0], coins: f[1], color: f[2], size: f[3] }; }
-    return { kind: 'fish', name: '빙어', coins: 2, color: 0x9fb6c8, size: 0.8 };
+    let w = 0; for (const f of FISH) w += f.w; let x = Math.random() * w, f = FISH[0];
+    for (const o of FISH) { x -= o.w; if (x <= 0) { f = o; break; } }
+    const u = Math.random(), cm = Math.round((f.cm[0] + (f.cm[1] - f.cm[0]) * u * u) * 10) / 10; // big ones are rarer
+    return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm };
   }
   showCatch(c) {
     const G = this.fishGear(), isBoot = c.kind === 'boot', isFish = c.kind === 'fish';
@@ -643,7 +643,15 @@ class Game {
   }
   giveCatch(c) {
     const st = this.state;
-    if (c.kind === 'fish') { st.coins += c.coins; sfx.coin(); this.ui.coinBump(); this.ui.toast(`🐟 ${c.name}${c.name === '황금 빙어' ? '!!' : ''}를 낚았어요 · 코인 +${c.coins}`); if (c.coins >= 10) sfx.fanfare(); }
+    if (c.kind === 'fish') {
+      st.coins += c.coins; sfx.coin(); this.ui.coinBump();
+      // the fish log: how many of each, the biggest, and the day the first one came up
+      const L = st.fishLog || (st.fishLog = {}), e = L[c.id], d = new Date(), day = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+      const isNew = !e, rec = e && c.cm > e.best;
+      L[c.id] = { n: (e?.n || 0) + 1, best: Math.max(e?.best || 0, c.cm), first: e?.first || day };
+      this.ui.toast(`🐟 ${c.name} ${c.cm}cm${c.id === 'gold' ? '!!' : ''} · 코인 +${c.coins}${isNew ? ' · 도감에 새로 올렸어요!' : rec ? ' · 최고 기록!' : ''}`, null, isNew || rec ? 3200 : undefined);
+      if (c.coins >= 10 || isNew) sfx.fanfare();
+    }
     else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.toast(`✨ 낚싯줄에 ${c.name}이(가) 걸려 올라왔어요!`); }
     else { sfx.no(); this.ui.toast('🥾 낡은 장화… 다시 연못에 돌려보냈어요'); }
     this.ui.updateHud(); this.save();
@@ -1128,7 +1136,7 @@ class Game {
     // sky / world
     const env = this.sky.update(dt, t, focus);
     { const fw = this.fireworks; fw.update(dt, env.night, pl.pos);
-      if (fw.started) { fw.started = false; if (!fw.told) { fw.told = true; this.ui.toast('🎆 광장 하늘에 불꽃놀이가 시작됐어요!'); } }
+      if (fw.started) { fw.started = false; if (!fw.told) { fw.told = true; this.ui.toast('🎆 광장 하늘에 불꽃놀이가 시작됐어요!'); if (!this.photo && !pl.vehicle) { this.skyCamT = 6.5; this.skyCamAt = t; } } }
       if (env.night < 0.3) fw.told = false; }
     W.update(dt, t, env.night, focus);
     this.gifts.update(dt, t, env.night);
@@ -1161,9 +1169,20 @@ class Game {
     const rk = this.snow.holding && !v ? clamp((this.snow.size - 0.3) / 0.75, 0, 1) : 0;
     this.rollCam = (this.rollCam || 0) + (rk - (this.rollCam || 0)) * Math.min(1, dt * 2);
     const rc = this.rollCam * (1 - wc);
-    const d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
-    const pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
-    const yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
+    // fireworks starting: for a few seconds the camera drops low behind the player and tilts up at the
+    // plaza sky (a drag of the view hands it straight back)
+    if (this.skyCamT > 0) { this.skyCamT -= dt; if (this.lastDrag > this.skyCamAt || v) this.skyCamT = 0; }
+    this.skyCam = clamp((this.skyCam || 0) + (this.skyCamT > 0 ? dt * 0.8 : -dt * 0.7), 0, 1);
+    const sc = this.skyCam * this.skyCam * (3 - 2 * this.skyCam) * (1 - wc);
+    // fishing: come in close beside the player so the bobber in the hole is easy to see
+    const fishing = this.fishCamOn && pl.bench?.fish && !this.photo;
+    this.fishCam = clamp((this.fishCam || 0) + (fishing ? dt * 1.5 : -dt * 1.5), 0, 1);
+    const fcm = this.fishCam * this.fishCam * (3 - 2 * this.fishCam);
+    let d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
+    let pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
+    let yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
+    if (sc > 0) { const P0 = W.plazaTree, py = Math.atan2(pl.pos.x - P0.x, pl.pos.z - P0.z); d += (11 - d) * sc; pitch += (0.1 - pitch) * sc; yaw += angDiff(py, yaw) * sc; }
+    if (fcm > 0) { const fy = pl.heading + Math.PI - 0.75; d += (6.5 - d) * fcm; pitch += (0.62 - pitch) * fcm; yaw += angDiff(fy, yaw) * fcm; }
     const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0) + Math.sin(pl.heading) * rc * 1.6, focus.y + 1.2 - wc * 0.2 + rc * 0.5, focus.z + (ws ? ws.z * wc : 0) + Math.cos(pl.heading) * rc * 1.6);
     // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
     // bumps) and uneven frame times no longer shake the view
@@ -1196,7 +1215,11 @@ class Game {
     const minY = W.heightAt(cp.x, cp.z) + 2 - wc * 0.8; if (cp.y < minY) cp.y = minY;
     if (!this.camInit) { this.camera.position.copy(cp); this.camInit = true; }
     if (this.photo) this.photoCamera(dt); // selfie camera takes over completely
-    else { this.camera.position.lerp(cp, ex(12)); this.camera.lookAt(tgt); }
+    else { this.camera.position.lerp(cp, ex(12));
+      const look = this._look || (this._look = new THREE.Vector3()); look.copy(tgt);
+      if (sc > 0) { const P0 = W.plazaTree, dx = P0.x - pl.pos.x, dz = P0.z - pl.pos.z, l = Math.hypot(dx, dz) || 1; look.x += dx / l * 8 * sc; look.z += dz / l * 8 * sc; look.y += 7 * sc; } // up at the sky over the plaza, the player still in the frame
+      if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
+      this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
     updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
 

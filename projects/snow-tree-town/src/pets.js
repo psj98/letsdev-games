@@ -78,7 +78,9 @@ export function buildAnimal(kind, wear = 'none') {
   if (wear === 'scarf') { // a striped scarf, one end hanging down the side
     bp.push(part(box(W * 1.02, 0.09, 0.12), 0xd8322f, T(0, ny, nz)));
     for (const x of [-0.3, 0.05, 0.38]) bp.push(part(box(0.025, 0.095, 0.125), 0xffffff, T(W * x, ny, nz)));
-    bp.push(part(box(0.075, 0.2, 0.04), 0xd8322f, T(W * 0.34, ny - 0.11, nz + 0.07, 0.15, 0, 0.18)), part(box(0.08, 0.025, 0.045), 0xffffff, T(W * 0.36, ny - 0.2, nz + 0.08, 0.15, 0, 0.18)));
+    // (the hanging end only as long as there is room above the ground: short for the turtle)
+    const tl = Math.max(0.06, Math.min(0.2, ny + leg + H / 2 - 0.1));
+    bp.push(part(box(0.075, tl, 0.04), 0xd8322f, T(W * 0.34, ny - 0.01 - tl / 2, nz + 0.07, 0.15, 0, 0.18)), part(box(0.08, 0.025, 0.045), 0xffffff, T(W * 0.36, ny - tl, nz + 0.08, 0.15, 0, 0.18)));
   } else if (wear !== 'sweater') bp.push(part(box(W * 0.95, 0.06, 0.08), 0xd8322f, T(0, ny, nz)), part(sph(0.03, 6, 4), 0xf2c14e, T(0, hy - hs * 0.5, hz - hs * 0.36)));
   if (wear === 'santa') { // a little Santa hat, tipped over to one side
     bp.push(part(cyl(hs * 0.4, hs * 0.42, 0.05, 12), 0xffffff, T(0, top + 0.02, hz - 0.01)));
@@ -92,13 +94,18 @@ export function buildAnimal(kind, wear = 'none') {
   }
   if (wear === 'rudolph') { // a reindeer headband and a shiny red nose
     bp.push(part(box(hs * 1.05, 0.03, 0.04), 0x6b4428, T(0, top + 0.005, hz - 0.03)));
-    for (const s of [-1, 1]) { const ax = s * hs * 0.3;
+    if (!S.antler) for (const s of [-1, 1]) { const ax = s * hs * 0.3; // (a deer has antlers of its own: just the headband and nose)
       bp.push(part(cyl(0.017, 0.022, 0.17, 5), 0x8a5a36, T(ax, top + 0.08, hz - 0.03, 0, 0, -s * 0.2)));
       bp.push(part(cyl(0.013, 0.017, 0.08, 5), 0x8a5a36, T(ax + s * 0.045, top + 0.13, hz - 0.03, 0, 0, -s * 0.95)));
       bp.push(part(cyl(0.012, 0.015, 0.06, 5), 0x8a5a36, T(ax - s * 0.03, top + 0.1, hz - 0.03, 0, 0, s * 0.8))); }
     bp.push(part(sph(0.045, 8, 6), 0xe0201e, T(0, hy - hs * 0.08, hz + hs * 0.46 + sn + 0.005)));
   }
-  if (wear === 'sweater') { // a knitted jumper over the front of the body, with a white zigzag band
+  if (wear === 'sweater' && S.shell) { // the turtle: a knitted band round the rim of its shell instead
+    const sc = L * 0.62 / (W * 0.72);
+    bp.push(part(cyl(W * 0.8, W * 0.8, 0.09, 16), 0x2f7a4f, T(0, H * 0.25 + 0.02, -0.02, 0, 0, 0, 1, 1, sc)));
+    bp.push(part(cyl(W * 0.81, W * 0.81, 0.025, 16), 0xffffff, T(0, H * 0.25 + 0.02, -0.02, 0, 0, 0, 1, 1, sc)));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; bp.push(part(box(0.025, 0.025, 0.025), 0xd8322f, T(Math.cos(a) * W * 0.82, H * 0.25 + 0.05, -0.02 + Math.sin(a) * W * 0.82 * sc))); }
+  } else if (wear === 'sweater') { // a knitted jumper over the front of the body, with a white zigzag band
     const sl = L * 0.62, sz = L / 2 - sl / 2 + 0.01;
     bp.push(part(box(W + 0.035, H + 0.035, sl), 0x2f7a4f, T(0, 0, sz)));
     bp.push(part(box(W + 0.04, 0.05, sl + 0.005), 0xffffff, T(0, H * 0.08, sz)));
@@ -237,7 +244,10 @@ export class PlayerPet {
     const C = pl.bench?.carousel && W.carousel;
     const pspeed = C ? 2.8 : pl.speed;
     if (C) { const a = Math.atan2(px - C.x, pz - C.z) - 0.28, r = C.R + 1.25; tx = C.x + Math.sin(a) * r; tz = C.z + Math.cos(a) * r; }
-    const idle = !C && pl.speed < 0.3;
+    // the player fishing on a stool: come and sit just beside them, facing the hole
+    const FH = pl.bench?.fish;
+    if (FH) { const a = pl.heading - Math.PI / 2; tx = px + Math.sin(a) * 0.85 + Math.sin(pl.heading) * 0.35; tz = pz + Math.cos(a) * 0.85 + Math.cos(pl.heading) * 0.35; }
+    const idle = !C && !FH && pl.speed < 0.3;
     if (idle && !look) { this.sniff -= dt; if (this.sniff <= 0) { const a = Math.random() * Math.PI * 2, r = 0.9 + Math.random() * 1.1; this.sx = px + Math.sin(a) * r; this.sz = pz + Math.cos(a) * r; this.sniff = 1.6 + Math.random() * 2.4; } tx = this.sx; tz = this.sz; }
     if (look) { tx = this.x; tz = this.z; }
     const far = Math.hypot(px - this.x, pz - this.z);
@@ -291,7 +301,10 @@ export class PlayerPet {
     const ox = this.x - px, oz = this.z - pz, od = Math.hypot(ox, oz);
     if (od < 0.7 && od > 1e-3) { this.x = px + ox / od * 0.7; this.z = pz + oz / od * 0.7; }
     // facing: the camera for photos, the player when the player stops or waves
-    const excited = (pl.waveT || 0) > 0 || !!look;
+    if (this.cheer > 0) this.cheer -= dt;
+    const excited = (pl.waveT || 0) > 0 || !!look || this.cheer > 0; // (cheer: a fish just came up)
+    const sitting = FH && d < 0.35 && !(this.cheer > 0);
+    if (FH && d < 0.35) this.heading += angDiff(Math.atan2(FH.x - this.x, FH.z - this.z), this.heading) * Math.min(1, dt * 5);
     if (look) this.heading += angDiff(Math.atan2(look.x - this.x, look.z - this.z), this.heading) * Math.min(1, dt * 6);
     else if (idle && this.speed < 0.3 && (pl.waveT || 0) > 0) this.heading += angDiff(Math.atan2(px - this.x, pz - this.z), this.heading) * Math.min(1, dt * 4);
     // on the ice the pet wears its skates (and stands a touch taller on the blades)
@@ -299,7 +312,11 @@ export class PlayerPet {
     if (ice !== this.onIce) { this.onIce = ice; for (const l of m.userData.legs) if (l.userData.skate) l.userData.skate.visible = ice; }
     const gy = Math.max(W.walkHeight(this.x, this.z), -0.6) + (ice ? 0.07 * m.scale.y : 0);
     m.position.set(this.x, gy, this.z); m.rotation.y = this.heading;
-    animateAnimal(m, dt, t, this.speed, excited);
+    animateAnimal(m, dt, t, sitting ? 0 : this.speed, excited);
+    // sitting: haunches down, front up, tail swishing slowly on the ice
+    const u = m.userData, k = this.sitK = (this.sitK || 0) + ((sitting ? 1 : 0) - (this.sitK || 0)) * Math.min(1, dt * 6);
+    u.body.rotation.x = -0.38 * k; u.body.position.y -= 0.06 * k;
+    u.legs[2].rotation.x = u.legs[3].rotation.x = u.legs[2].rotation.x * (1 - k) - 1.1 * k;
   }
 }
 

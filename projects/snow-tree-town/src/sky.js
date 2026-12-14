@@ -81,7 +81,7 @@ export class Sky {
   }
 
   buildSnow() {
-    const n = this.q.low ? 2200 : 5000; this.snowN = n; this.snowR = 55;
+    const n = this.q.low ? 2200 : this.q.hq ? 5000 : 3200; this.snowN = n; this.snowR = 55;
     const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3); this.snowV = new Float32Array(n);
     for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 2 * this.snowR; p[i * 3 + 1] = Math.random() * 40; p[i * 3 + 2] = (Math.random() - 0.5) * 2 * this.snowR; this.snowV[i] = 1.2 + Math.random() * 1.6; }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -147,29 +147,25 @@ export class Sky {
     { const k = smoothstep(0.45, 0.95, this.night); this.aurora.visible = k > 0.01; this.auroraU.k.value = k * 1.25; this.auroraU.time.value = t; this.aurora.position.set(focus.x, 0, focus.z); }
     this.snowMat.color.setScalar(lerp(0.75, 1, day));
 
-    // snow particles
-    const p = this.snow.geometry.attributes.position.array, R = this.snowR;
+    // snow particles: one pass that lets each flake fall and drift, keeps it world-fixed as the focus
+    // moves (shifted the other way), and wraps it round the box about the focus
+    const p = this.snow.geometry.attributes.position.array, R = this.snowR, R2 = 2 * R;
     this.snow.position.set(focus.x, 0, focus.z);
     const wind = Math.sin(t * 0.2) * 0.8;
-    for (let i = 0; i < this.snowN; i++) {
-      let y = p[i * 3 + 1] - this.snowV[i] * dt;
-      p[i * 3] += (wind + Math.sin(t * 1.3 + i) * 0.4) * dt;
-      if (y < focus.y - 6) y += 40;
-      p[i * 3 + 1] = y;
-      // keep within box relative to focus (wrap x/z as focus moves)
-      let x = p[i * 3], z = p[i * 3 + 2];
-      if (x > R) x -= 2 * R; if (x < -R) x += 2 * R; if (z > R) z -= 2 * R; if (z < -R) z += 2 * R;
-      p[i * 3] = x; p[i * 3 + 2] = z;
-    }
-    // shift particles opposite to focus movement so they appear world-fixed
-    if (this.lastFocus) {
-      const dx = focus.x - this.lastFocus.x, dz = focus.z - this.lastFocus.z;
-      if (Math.abs(dx) + Math.abs(dz) > 0) for (let i = 0; i < this.snowN; i++) { p[i * 3] -= dx; p[i * 3 + 2] -= dz; }
-    } else this.lastFocus = new THREE.Vector3();
+    let mdx = 0, mdz = 0;
+    if (this.lastFocus) { mdx = focus.x - this.lastFocus.x; mdz = focus.z - this.lastFocus.z; } else this.lastFocus = new THREE.Vector3();
     this.lastFocus.copy(focus);
+    const lo = focus.y - 6, hi = focus.y + 34;
+    for (let i = 0, j = 0; i < this.snowN; i++, j += 3) {
+      let y = p[j + 1] - this.snowV[i] * dt;
+      if (y < lo) y += 40; else if (y > hi) y -= 40;
+      let x = p[j] + (wind + Math.sin(t * 1.3 + i) * 0.4) * dt - mdx, z = p[j + 2] - mdz;
+      if (x > R) x -= R2; else if (x < -R) x += R2;
+      if (z > R) z -= R2; else if (z < -R) z += R2;
+      p[j] = x; p[j + 1] = y; p[j + 2] = z;
+    }
     this.snow.geometry.attributes.position.needsUpdate = true;
     this.snowBaseY = focus.y;
-    for (let i = 0; i < this.snowN; i++) { if (p[i * 3 + 1] > focus.y + 34) p[i * 3 + 1] -= 40; }
     return { h, night: this.night, day };
   }
 }

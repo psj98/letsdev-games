@@ -286,6 +286,12 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 /* outfits */
 /* wardrobe: character (top left) and slot buttons (top right) stay put; only the list scrolls */
 #mWardrobe .sheet{height:min(760px,100%)}
+#fishList{display:grid;gap:10px}
+.fishCard{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:18px;padding:10px 12px}
+.fishCard svg{width:76px;height:44px}
+.fishCard b{font-weight:400;font-size:19px}.fishCard small{display:block;color:var(--mute);font-family:Pretendard,system-ui,sans-serif;font-size:13px;line-height:1.4}
+.fishCard .st{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:14px}.fishCard .st span{background:#eef4f8;border-radius:10px;padding:2px 8px}
+.fishCard.no{background:#f2f5f8}.fishCard.no b{color:var(--mute)}
 .wardBody{display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:0;padding-bottom:0}
 .wardTop{display:flex;gap:16px;align-items:flex-start;flex:none;padding-bottom:12px;border-bottom:2px dashed var(--line)}
 .wardPrev{display:flex;flex-direction:column;gap:4px;width:170px;flex:none}
@@ -453,6 +459,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
     <button id="bWardrobe" data-l="옷장" class="tag ib" aria-label="옷장 · 캐릭터 꾸미기" title="옷장">👕</button>
     <button id="bGallery" data-l="갤러리" class="tag ib" aria-label="트리 갤러리" title="트리 갤러리">🖼️</button>
     <button id="bSave" data-l="저장" class="tag ib" aria-label="저장 옮기기 (다른 기기에서 이어 하기)" title="저장 옮기기">💾</button>
+    <button id="bFish" data-l="도감" class="tag ib" aria-label="물고기 도감" title="물고기 도감">🐟</button>
   </div>
   <div class="trow">
     <button id="music" data-l="배경음" class="tag" aria-label="배경음 고르기" aria-haspopup="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="#1d2a33" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="#d8322f"/><circle cx="17.5" cy="16" r="2.8" fill="#d8322f"/></svg></button>
@@ -592,6 +599,12 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 </div>
 
 <!-- move the save to another device -->
+<div class="modal" id="mFish" role="dialog" aria-modal="true" aria-labelledby="tFish">
+  <div class="sheet" style="width:min(560px,100%)">
+    <header><h2 id="tFish">물고기 도감</h2><button class="x" data-close aria-label="닫기">✕</button></header>
+    <div class="body"><p class="note" id="fishSum" style="margin:0 0 12px"></p><div id="fishList"></div></div>
+  </div>
+</div>
 <div class="modal" id="mSave" role="dialog" aria-modal="true" aria-labelledby="tSave">
   <div class="sheet" style="width:min(520px,100%)">
     <header><h2 id="tSave">저장 옮기기</h2><button class="x" data-close aria-label="닫기">✕</button></header>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, selCount, canBuildSel } from './data.js';
+import { FISH, MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, selCount, canBuildSel } from './data.js';
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
@@ -120,20 +120,19 @@ export class Studio {
     this.r.setPixelRatio(opr); this.size(old.x || 300, old.y || 200);
     return url;
   }
-  icons() {
-    const out = {}, w = 96; const old = new THREE.Vector2(); this.r.getSize(old); const opr = this.r.getPixelRatio();
+  // one material's picture (made when first needed, not all at once while the game loads)
+  icon(id) {
+    const w = 96; const old = new THREE.Vector2(); this.r.getSize(old); const opr = this.r.getPixelRatio();
     this.r.setPixelRatio(1); this.size(w, w); this.ground.visible = false; this.snow.visible = false;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    for (const id of Object.keys(MATERIALS)) {
-      const g = itemGeometry(id); const m = new THREE.Mesh(g, mat); g.computeBoundingSphere();
-      const bs = g.boundingSphere; m.position.sub(bs.center); m.rotation.set(0.25, 0.5, 0);
-      this.scene.add(m);
-      this.cam.position.set(0, 0, bs.radius * 3.6); this.cam.lookAt(0, 0, 0);
-      this.r.render(this.scene, this.cam); out[id] = this.canvas.toDataURL('image/png');
-      this.scene.remove(m); g.dispose();
-    }
+    const mat = this._iconMat || (this._iconMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 }));
+    const g = itemGeometry(id); const m = new THREE.Mesh(g, mat); g.computeBoundingSphere();
+    const bs = g.boundingSphere; m.position.sub(bs.center); m.rotation.set(0.25, 0.5, 0);
+    this.scene.add(m);
+    this.cam.position.set(0, 0, bs.radius * 3.6); this.cam.lookAt(0, 0, 0);
+    this.r.render(this.scene, this.cam); const url = this.canvas.toDataURL('image/png');
+    this.scene.remove(m); g.dispose();
     this.ground.visible = true; this.snow.visible = true; this.r.setPixelRatio(opr); this.size(old.x || 300, old.y || 200);
-    return out;
+    return url;
   }
 }
 
@@ -189,6 +188,7 @@ export class UI {
     $('#bShop').onclick = () => this.openShop();
     $('#bGallery').onclick = () => this.openGallery();
     $('#bSave').onclick = () => this.openSave();
+    $('#bFish').onclick = () => this.openFish();
     $('#bSaveCopy').onclick = () => this.copySave();
     $('#bSaveLoad').onclick = () => this.loadSave();
     $('#saveIn').oninput = () => { this.saveArm = false; $('#saveMsg').textContent = ''; };
@@ -211,8 +211,14 @@ export class UI {
     const loop = () => { requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (this.open === 'mBuild' && this.studio.tree) this.studio.render(dt); };
     loop();
   }
-  makeIcons() { this.icons = this.studio.icons(); }
-  icon(id) { return this.icons[id] || ''; }
+  // material pictures: drawn one at a time in idle moments after the game has started, or right away
+  // the first time one is needed
+  makeIcons() {
+    const ids = Object.keys(MATERIALS), idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 200));
+    const work = (d) => { while (ids.length && d.timeRemaining() > 4) this.icon(ids.shift()); if (ids.length) idle(work, { timeout: 2000 }); };
+    setTimeout(() => idle(work, { timeout: 2000 }), 1500);
+  }
+  icon(id) { if (!MATERIALS[id]) return ''; return this.icons[id] || (this.icons[id] = this.studio.icon(id)); }
 
   // picked something up: a little bubble from the 📦 button with what it was and how far along the
   // tree is, gone again a second later (not while the full list is already open)
@@ -491,6 +497,18 @@ export class UI {
     }, () => { clearTimeout(timer); this.galState = 'err'; if (this.open === 'mGallery') this.renderGallery(); });
   }
   // ---- moving the save to another device: the whole save as one short code ----
+  // the fish log: every kind in the lake, the ones not caught yet shown as a grey shadow
+  openFish() {
+    const L = this.g.state.fishLog || {}, hex = (c) => '#' + c.toString(16).padStart(6, '0');
+    const pic = (c) => `<svg viewBox="0 0 76 44" aria-hidden="true"><path d="M8 22 Q28 4 52 14 L66 6 L62 22 L66 38 L52 30 Q28 40 8 22Z" fill="${c}"/><circle cx="18" cy="19" r="3" fill="#1d2a33"/></svg>`;
+    let got = 0, total = 0;
+    $('#fishList').innerHTML = FISH.map(f => { const e = L[f.id];
+      if (e) { got++; total += e.n; }
+      return e ? `<div class="fishCard">${pic(hex(f.color))}<div><b>${esc(f.name)}</b><small>${esc(f.note)}</small><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>처음 ${e.first}</span></div></div></div>`
+        : `<div class="fishCard no">${pic('#c3ccd4')}<div><b>???</b><small>아직 낚지 못했어요 · 마을 서쪽 얼음 낚시터에서</small></div></div>`; }).join('');
+    $('#fishSum').textContent = `${FISH.length}종 중 ${got}종 발견 · 지금까지 ${total}마리 낚았어요`;
+    this.show('mFish');
+  }
   async openSave() {
     this.g.save(); this.saveArm = false;
     $('#saveIn').value = ''; $('#saveMsg').textContent = ''; $('#saveOut').value = '만드는 중…';
