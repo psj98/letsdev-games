@@ -3,8 +3,8 @@ import { sfx } from './audio.js';
 
 // Fireworks over the plaza at night: now and then a show of a dozen or so rockets, each rising with a
 // little spark trail and bursting into a ball of coloured sparks that droop and fade; quiet in between.
-const COLORS = [[1, 0.35, 0.3], [1, 0.8, 0.3], [0.4, 0.85, 1], [0.5, 1, 0.55], [1, 0.5, 0.9], [1, 1, 1], [0.75, 0.55, 1]];
-const N = 1600;
+const COLORS = [[1, 0.22, 0.18], [1, 0.75, 0.15], [0.25, 0.75, 1], [0.35, 1, 0.4], [1, 0.35, 0.85], [1, 1, 1], [0.7, 0.4, 1]];
+const N = 2400;
 
 export class Fireworks {
   constructor(scene, cx, cz, gy) {
@@ -13,9 +13,9 @@ export class Fireworks {
     this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 3);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
-    const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-    this.mat = new THREE.PointsMaterial({ size: 1.5, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+    this.mat = new THREE.PointsMaterial({ size: 2.4, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.visible = false; scene.add(this.pts);
     // each spark: position, velocity, age, life, colour
     this.p = Array.from({ length: N }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 1, life: 0, r: 0, g: 0, b: 0, drag: 1 }));
@@ -33,7 +33,7 @@ export class Fireworks {
     if (player && Math.hypot(player.x - x, player.z - z) < 120) sfx.launch();
   }
   burst(r, player) {
-    const n = r.kind === 'willow' ? 110 : 90, sp = r.kind === 'willow' ? 9 : 13 + Math.random() * 4;
+    const n = r.kind === 'willow' ? 150 : r.kind === 'ring' ? 54 : 130, sp = r.kind === 'willow' ? 9 : 13 + Math.random() * 4;
     const tilt = Math.random() * Math.PI, ca = Math.cos(tilt), sa = Math.sin(tilt);
     for (let i = 0; i < n; i++) {
       let vx, vy, vz;
@@ -42,6 +42,7 @@ export class Fireworks {
       const s = sp * (r.kind === 'ring' ? 1 : 0.8 + Math.random() * 0.25);
       this.spark(r.x, r.y, r.z, vx * s, vy * s, vz * s, r.kind === 'willow' ? 2.6 + Math.random() * 0.6 : 1.5 + Math.random() * 0.5, i % 3 === 0 ? r.c2 : r.c, r.kind === 'willow' ? 2.2 : 1.3);
     }
+    for (let i = 0; i < 6; i++) this.spark(r.x, r.y, r.z, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5, 0.18, [1.6, 1.5, 1.3], 4); // the flash
     if (player) { const d = Math.hypot(player.x - r.x, player.y - r.y, player.z - r.z), v = Math.max(0, 1 - d / 220);
       if (v > 0.02) setTimeout(() => sfx.boom(v), Math.min(600, d / 340 * 1000)); }
   }
@@ -71,7 +72,7 @@ export class Fireworks {
       any = true; s.a += dt;
       const dr = Math.exp(-s.drag * dt); s.vx *= dr; s.vy = s.vy * dr - 5.5 * dt; s.vz *= dr;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      const k = 1 - s.a / s.life, f = k * k * (s.a < 0.08 ? 1.6 : 1) * (0.75 + Math.random() * 0.25);
+      const k = 1 - s.a / s.life, f = Math.pow(k, 1.3) * (s.a < 0.1 ? 2.4 : 1.45) * (s.a > s.life * 0.55 && Math.random() < 0.3 ? 0.3 : 1); // bright, with a crackling twinkle as it fades
       this.pos[j] = s.x; this.pos[j + 1] = s.y; this.pos[j + 2] = s.z;
       this.col[j] = s.r * f; this.col[j + 1] = s.g * f; this.col[j + 2] = s.b * f;
     }
