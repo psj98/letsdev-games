@@ -189,7 +189,9 @@ class Game {
       const start = () => { const a = [...pts.values()];
         if (a.length === 1) g0 = { x: a[0].x, y: a[0].y, px: this.mapPan.x, pz: this.mapPan.z };
         else if (a.length === 2) g0 = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), z: this.mapZoom }; };
-      cv.addEventListener('pointerdown', (e) => { if (!isBig()) return; e.preventDefault(); cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) dragged = false; start(); });
+      // the small map opens the moment it is touched (not on a click, which phones drop while another
+      // finger is on the joystick), so it can be opened and closed while walking
+      cv.addEventListener('pointerdown', (e) => { if (!isBig()) { e.preventDefault(); e.stopPropagation(); this.mapZoom = 1; this.mapPan.x = this.mapPan.z = 0; cv.classList.add('big'); cv._opened = performance.now(); return; } e.preventDefault(); cv.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) dragged = false; start(); });
       cv.addEventListener('pointermove', (e) => {
         if (!pts.has(e.pointerId) || !g0) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const a = [...pts.values()];
         if (a.length === 1 && g0.px !== undefined) {
@@ -201,11 +203,11 @@ class Game {
       const up = (e) => { if (!pts.delete(e.pointerId)) return; start(); };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
       cv.addEventListener('wheel', (e) => { if (!isBig()) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, this.mapZoom * Math.exp(-e.deltaY * 0.002)); }, { passive: false });
-      cv.onclick = () => { if (!isBig()) { this.mapZoom = 1; this.mapPan.x = this.mapPan.z = 0; cv.classList.add('big'); } };
+
     }
     // redraw the moment the map opens or closes (before the next paint), so the small
     // map's picture is never shown stretched to the big size
-    $('#mapClose').onclick = (e) => { e.stopPropagation(); $('#map').classList.remove('big'); };
+    $('#mapClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('#map').classList.remove('big'); });
     this.buildMapLegend();
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
