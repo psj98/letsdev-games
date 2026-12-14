@@ -216,10 +216,11 @@ export function buildCharacter(look = DEFAULT_LOOK) {
     g.add(mk(p)); g.position.set(side * 0.41, 1.2, 0); return g;
   };
   const leg = (side) => {
-    const g = new THREE.Group(), p = [part(rbox(0.22, 0.62, 0.22, 0.45), pants, T(0, -0.31, 0))];
+    // thigh and shin are separate, with a knee 0.3 down, so a seated character's lower legs hang down
+    const g = new THREE.Group(), p = [part(rbox(0.22, 0.38, 0.22, 0.45), pants, T(0, -0.18, 0)), part(rbox(0.22, 0.38, 0.22, 0.45), pants, T(0, -0.44, 0))];
     // stripes: a rounded cube squashed flat, so their corners follow the leg's rounded ones
     const band = rbox(0.235, 0.235, 0.235, 0.45);
-    if (look.bottom === 'check') for (let i = 0; i < 4; i++) p.push(part(band, 0xc8302d, T(0, -0.1 - i * 0.14, 0, 0, 0, 0, 1, 0.065 / 0.235, 1)), part(rbox(0.235, 0.6, 0.235, 0.45), 0xc8302d, T(side * 0.04, -0.31, 0, 0, 0, 0, 0.06 / 0.235, 1, 1)));
+    if (look.bottom === 'check') for (let i = 0; i < 4; i++) p.push(part(band, 0xc8302d, T(0, -0.1 - i * 0.14, 0, 0, 0, 0, 1, 0.065 / 0.235, 1)), part(rbox(0.235, 0.3, 0.235, 0.45), 0xc8302d, T(side * 0.04, -0.16, 0, 0, 0, 0, 0.06 / 0.235, 1, 1)), part(rbox(0.235, 0.3, 0.235, 0.45), 0xc8302d, T(side * 0.04, -0.46, 0, 0, 0, 0, 0.06 / 0.235, 1, 1)));
     if (look.bottom === 'candy') for (let i = 0; i < 5; i++) p.push(part(band, 0xd8322f, T(0, -0.06 - i * 0.12, 0, 0.25 * side, 0, 0, 1, 0.08 / 0.235, 1)));
     if (look.bottom === 'white') p.push(part(band, 0x9fb8d0, T(0, -0.2, 0, 0, 0, 0, 1, 0.075 / 0.235, 1)));
     // the chosen shoes, and a pair of ice skates swapped in for them on the ice
@@ -236,8 +237,13 @@ export function buildCharacter(look = DEFAULT_LOOK) {
       part(box(0.05, 0.07, 0.3), 0x9aa0a8, T(0, -0.68, 0.03)),          // blade holder
       part(box(0.03, 0.05, 0.44), 0xe3e9f0, T(0, -0.735, 0.05)),        // blade
     ];
+    const KNEE = -0.3, shin = new THREE.Group(); shin.position.y = KNEE;
+    const up = [], low = [];
+    for (const q of p) { q.computeBoundingBox(); (q.boundingBox.max.y + q.boundingBox.min.y) / 2 < KNEE ? low.push(q.translate(0, -KNEE, 0)) : up.push(q); }
+    for (const q of sp) q.translate(0, -KNEE, 0); for (const q of kp) q.translate(0, -KNEE, 0);
     const shoes = mk(sp), skates = mk(kp); skates.visible = false;
-    g.add(mk(p), shoes, skates); g.position.set(side * 0.15, 0.66, 0); g.userData = { shoes, skates }; return g;
+    shin.add(mk(low), shoes, skates);
+    g.add(mk(up), shin); g.position.set(side * 0.15, 0.66, 0); g.userData = { shoes, skates, shin }; return g;
   };
   const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
   body.add(armL, armR, legL, legR);
@@ -266,6 +272,7 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
   const lastT = u.lastT; u.lastT = t;
   u.armR.rotation.z = 0; u.armL.rotation.z = 0;
   u.legL.rotation.z = u.legR.rotation.z = 0; u.body.rotation.z = 0;
+  const shL = u.legL.userData.shin, shR = u.legR.userData.shin; if (shL) shL.rotation.x = shR.rotation.x = 0;
   if (mode === 'skate') {
     // gliding: lean forward, arms out for balance, one foot then the other pushing back and out
     const s = Math.min(1, speed / 5);
@@ -279,12 +286,13 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
   } else if (mode === 'sit' || mode === 'rideMoto' || mode === 'rideSleigh' || mode === 'rideHorse') {
     u.legL.rotation.x = u.legR.rotation.x = -1.45; u.armL.rotation.x = u.armR.rotation.x = -0.5;
     u.body.position.y = 0; u.body.rotation.x = 0; u.head.rotation.y = Math.sin(t * 0.6) * 0.25;
+    if (shL) shL.rotation.x = shR.rotation.x = 1.4; // knees bent, lower legs hanging down
     if (mode === 'rideMoto') { // leaning in, both hands out on the grips
       u.body.rotation.x = 0.3; u.armL.rotation.x = u.armR.rotation.x = -1.3; u.armL.rotation.z = -0.3; u.armR.rotation.z = 0.3; u.head.rotation.y = 0;
-      u.legL.rotation.x = u.legR.rotation.x = -1.15; u.legL.rotation.z = 0.18; u.legR.rotation.z = -0.18;
+      u.legL.rotation.x = u.legR.rotation.x = -1.15; u.legL.rotation.z = 0.18; u.legR.rotation.z = -0.18; if (shL) shL.rotation.x = shR.rotation.x = 1.0;
     } else if (mode === 'rideHorse') { // astride the carousel horse, both hands on the pole in front
       u.body.rotation.x = 0.05; u.armL.rotation.x = u.armR.rotation.x = -1.35; u.armL.rotation.z = -0.22; u.armR.rotation.z = 0.22; u.head.rotation.y *= 0.5;
-      u.legL.rotation.x = u.legR.rotation.x = -0.35; u.legL.rotation.z = -0.45; u.legR.rotation.z = 0.45;
+      u.legL.rotation.x = u.legR.rotation.x = -0.35; u.legL.rotation.z = -0.45; u.legR.rotation.z = 0.45; if (shL) shL.rotation.x = shR.rotation.x = 0.3;
     } else if (mode === 'rideSleigh') { // both hands out in front, holding the reins
       u.body.rotation.x = 0.06; u.armL.rotation.x = u.armR.rotation.x = -1.0 + Math.sin(t * 3) * 0.04; u.armL.rotation.z = 0.08; u.armR.rotation.z = -0.08; u.head.rotation.y *= 0.4;
     }
@@ -320,6 +328,7 @@ export function animateCharacter(ch, t, speed, mode = 'walk') {
     u.body.position.y = L(u.body.position.y, -0.36 + Math.sin(t * 7) * 0.01);
     u.body.rotation.x = L(u.body.rotation.x, 0.22);
     u.legL.rotation.x = L(u.legL.rotation.x, -1.0); u.legR.rotation.x = L(u.legR.rotation.x, 0.35);
+    if (shL) { shL.rotation.x = L(shL.rotation.x, 1.1); shR.rotation.x = L(shR.rotation.x, 0.9); }
     u.armL.rotation.x = L(u.armL.rotation.x, -0.75); u.armL.rotation.z = L(u.armL.rotation.z, 0.12);
     u.armR.rotation.x = L(u.armR.rotation.x, -1.05 + Math.sin(t * 6) * 0.22); u.armR.rotation.z = L(u.armR.rotation.z, 0.1);
     u.head.rotation.z = 0;

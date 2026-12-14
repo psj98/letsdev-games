@@ -1348,16 +1348,16 @@ export class World {
         add(sph(s, 6, 4), 0xeef6fb, T(hx + Math.cos(b) * (0.5 + r() * 0.08), y + 0.02, hz + Math.sin(b) * (0.5 + r() * 0.08), r(), r() * 3, 0, 1.3, 0.45, 1)); }
       const sx = hx + Math.cos(sa) * sd, sz = hz + Math.sin(sa) * sd, rot = Math.atan2(hx - sx, hz - sz);
       // the stool: a round wooden seat on three legs
-      add(cyl(0.27, 0.25, 0.08, 14), 0x8a5a36, T(sx, y + 0.62, sz));
-      add(cyl(0.255, 0.255, 0.02, 14), 0xf4f7fb, T(sx, y + 0.67, sz, 0, 0, 0, 0.7, 1, 0.75)); // a dusting of snow
-      for (let i = 0; i < 3; i++) { const b = i / 3 * Math.PI * 2 + rot; add(cyl(0.035, 0.04, 0.62, 6), 0x6e4a2a, T(sx + Math.cos(b) * 0.17, y + 0.3, sz + Math.sin(b) * 0.17, Math.sin(b) * 0.12, 0, -Math.cos(b) * 0.12)); }
+      add(cyl(0.27, 0.25, 0.08, 14), 0x8a5a36, T(sx, y + 0.32, sz));
+      add(cyl(0.255, 0.255, 0.02, 14), 0xf4f7fb, T(sx, y + 0.37, sz, 0, 0, 0, 0.7, 1, 0.75)); // a dusting of snow
+      for (let i = 0; i < 3; i++) { const b = i / 3 * Math.PI * 2 + rot; add(cyl(0.035, 0.04, 0.32, 6), 0x6e4a2a, T(sx + Math.cos(b) * 0.17, y + 0.15, sz + Math.sin(b) * 0.17, Math.sin(b) * 0.12, 0, -Math.cos(b) * 0.12)); }
       // a little bucket for the catch beside it
       const bx = sx + Math.cos(rot + 1.3 + r()) * 0.6, bz = sz - Math.sin(rot + 1.3) * 0.6;
       add(cyl(0.17, 0.13, 0.3, 12), [0x3f7fb0, 0xd8322f, 0x4f8a5a][this.pond.holes.length], T(bx, y + 0.15, bz));
       add(cyl(0.15, 0.15, 0.02, 12), 0x23384d, T(bx, y + 0.29, bz));
       const hole = { x: hx, z: hz, y, stool: [sx, sz] };
       this.pond.holes.push(hole);
-      this.benches.push({ x: sx, z: sz, rot, y: y + 0.03, fish: hole });
+      this.benches.push({ x: sx, z: sz, rot, y: y - 0.18, fish: hole });
     }
   }
   inPond(x, z, pad = 0) { const k = this.pond; if (!k) return false; const d = Math.hypot(x - k.x, z - k.z); return d < k.rad(Math.atan2(z - k.z, x - k.x)) + pad; }

@@ -51,6 +51,31 @@ function buildCar(color = 0xd8322f) {
   return { g, body, wheels };
 }
 
+// what the truck carries in its bed (floor at y 1.05, x within ±1.04, z from -2.59 to 0.55):
+// trucks take turns with a bundle of logs and a load of netted Christmas trees
+let cargoN = 0;
+function truckCargo() {
+  const P = [], kind = cargoN++ % 2;
+  if (kind === 0) { // logs, stacked in uneven rows and strapped down
+    const bark = [0x6b4428, 0x7a5232, 0x5e3b22], rows = [[[-0.76, 0.2], [-0.33, 0.22], [0.12, 0.21], [0.58, 0.2]], [[-0.55, 0.19], [-0.1, 0.21], [0.37, 0.2]], [[-0.3, 0.18], [0.16, 0.19]]];
+    let y = 1.05;
+    rows.forEach((row, ri) => { const ry = y + 0.2; row.forEach(([x, r], i) => { const zs = -1.02 + ((i * 7 + ri * 3) % 5 - 2) * 0.05, L = 2.75 - ((i + ri) % 3) * 0.12;
+      P.push(part(cyl(r, r, L, 10), bark[(i + ri) % 3], T(x, ry, zs, Math.PI / 2)));
+      for (const e of [-1, 1]) P.push(part(cyl(r * 0.86, r * 0.86, 0.02, 10), 0xd9b48a, T(x, ry, zs + e * L / 2, Math.PI / 2))); }); y += 0.36; });
+    for (const z of [-1.9, -0.25]) P.push(part(box(2.12, 0.035, 0.09), 0xd8322f, T(0, 1.98, z)), part(box(0.035, 0.85, 0.09), 0xd8322f, T(1.06, 1.55, z)), part(box(0.035, 0.85, 0.09), 0xd8322f, T(-1.06, 1.55, z)));
+  } else { // Christmas trees lying in the bed, butts to the tailgate, wrapped in twine
+    for (const [x, s, tilt] of [[-0.5, 1, 0.08], [0.47, 0.88, -0.05]]) {
+      const lean = Math.PI / 2 - 0.12, y0 = 1.45 + (1 - s) * 0.1;
+      P.push(part(cyl(0.08, 0.1, 0.5, 6), 0x6b4a2e, T(x, y0 - 0.05, -2.45, lean, 0, 0)));
+      for (const [k, r, h, c] of [[0, 0.48, 0.9, 0x2c5e3f], [0.5, 0.42, 0.85, 0x336b48], [0.98, 0.35, 0.75, 0x2c5e3f], [1.42, 0.26, 0.65, 0x3a7550]]) {
+        const z = -2.25 + (k + h / 2) * s;
+        P.push(part(cone(r * s, h * s, 10), c, T(x, y0 + 0.025 * k, z, lean, tilt, 0, 1, 1, 0.82)));
+      }
+      for (const k of [0.35, 1.2]) P.push(part(new THREE.TorusGeometry(0.4 * s * (1 - k * 0.28), 0.02, 4, 14), 0xc9a56a, T(x, y0 + 0.02, -2.2 + k * s)));
+    }
+  }
+  return P;
+}
 function buildTruck(color = 0x3f7fb0) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   body.add(mk([
@@ -61,10 +86,7 @@ function buildTruck(color = 0x3f7fb0) {
     part(box(2.25, 0.15, 1.85), 0xf7f9fc, T(0, 2.5, 1.5)),
     part(box(2.3, 0.6, 0.12), 0x3f7fb0, T(0, 1.3, -2.65)),
     part(box(0.12, 0.6, 3.0), 0x3f7fb0, T(1.1, 1.3, -1.15)), part(box(0.12, 0.6, 3.0), 0x3f7fb0, T(-1.1, 1.3, -1.15)),
-    // tree cargo
-    part(cyl(0.12, 0.15, 3.2, 6), 0x6b4a2e, T(0, 1.4, -1.2, Math.PI / 2 - 0.15, 0, 0)),
-    part(cone(0.9, 2.6, 8), 0x2c5e3f, T(0, 1.6, -1.5, -Math.PI / 2 - 0.15, 0, 0)),
-    part(cone(0.7, 1.6, 8), 0xf4f7fb, T(0, 1.85, -1.4, -Math.PI / 2 - 0.15, 0, 0, 0.8, 1, 0.5)),
+    ...truckCargo(),
     part(box(0.3, 0.14, 0.05), 0xff3030, T(0.85, 0.85, -2.72)), part(box(0.3, 0.14, 0.05), 0xff3030, T(-0.85, 0.85, -2.72)),
   ]));
   body.add(mk([part(box(0.35, 0.22, 0.05), 0xffffff, T(0.75, 1.15, 2.42)), part(box(0.35, 0.22, 0.05), 0xffffff, T(-0.75, 1.15, 2.42))], glow));
