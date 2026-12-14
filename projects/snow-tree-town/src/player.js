@@ -173,7 +173,6 @@ export function buildCharacter(look = DEFAULT_LOOK) {
       hp.push(part(sph(sz, 12, 8), hairC, T(Math.sin(a) * 0.33, 0.47 + dy, Math.cos(a) * 0.3, -0.5, a, tilt, 1.3, 0.85, 0.55)));
   } else hp.push(part(rbox(0.12, 0.27, 0.3, 0.5), hairC, T(0.33, 0.33, -0.08)), part(rbox(0.12, 0.27, 0.3, 0.5), hairC, T(-0.33, 0.33, -0.08)));
   if (h === 'red' && !covered) {
-    hp.push(part(sph(0.18, 10, 8), hairC, T(0, 0.5, -0.32)), part(sph(0.12, 10, 8), hairC, T(0.26, 0.62, -0.1)), part(sph(0.12, 10, 8), hairC, T(-0.26, 0.62, -0.1)));
     hp.push(part(sph(0.09, 8, 6), 0xffffff, T(0.36, 0.32, 0)), part(sph(0.09, 8, 6), 0xffffff, T(-0.36, 0.32, 0)));
   }
   if (h === 'brown') hp.push(part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(0.3, 0.3, -0.06)), part(rbox(0.18, 0.42, 0.42, 0.5), hairC, T(-0.3, 0.3, -0.06)), part(rbox(0.6, 0.42, 0.18, 0.5), hairC, T(0, 0.32, -0.3)));
