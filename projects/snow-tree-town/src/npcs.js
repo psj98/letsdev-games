@@ -247,10 +247,21 @@ export class Villagers {
     return k;
   }
 
-  update(dt, t, player, vehicles, camera) {
+  update(dt0, t, player, vehicles, camera) {
     const W = this.world, pp = player.vehicle ? player.vehicle.center : player.pos;
     this.cam = camera.position;
+    // villagers far away and out of view are moved only a few times a second (in bigger steps):
+    // nobody can see them, and the ones in view or near the player stay smooth
+    const fr = this._fr || (this._fr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(new THREE.Vector3(), 2.2) });
+    fr.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.f.setFromProjectionMatrix(fr.m);
     for (const n of this.list) {
+      const pd = Math.hypot(pp.x - n.x, pp.z - n.z);
+      let far = false;
+      if (pd > 40 && n.talkT <= 0 && !n.camLook) { fr.s.center.set(n.x, n.mesh.position.y + 1, n.z); far = pd > 120 || !fr.f.intersectsSphere(fr.s); }
+      if (far) { n.acc = (n.acc || 0) + dt0; if (n.acc < 0.2) continue; }
+      // shadows only for the villagers (and their pets) near the player, where the shadow map reaches
+      { const sh = pd < 34; if (n.sh !== sh) { n.sh = sh; n.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); n.pet?.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); } }
+      const dt = far ? Math.min(0.3, n.acc) : dt0; n.acc = 0;
       // waving back: turn to look at the player for the whole wave
       if (n.delay > 0 || n.waveT > 0) n.heading += angDiff(Math.atan2(pp.x - n.x, pp.z - n.z), n.heading) * Math.min(1, dt * 8);
       if (n.delay > 0) n.delay -= dt;

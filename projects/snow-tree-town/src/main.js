@@ -50,6 +50,19 @@ function mapMark(g, kind, x, y, r) {
   if (kind === 'gift') { g.fillStyle = '#fff'; g.font = `${Math.round(r * 1.45)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + r * 0.08); }
 }
 
+// markers drawn once into little images and then just stamped onto the map (dozens a redraw)
+const MARKS = new Map();
+function stampMark(g, kind, x, y, r, s) {
+  const key = kind + '|' + (r * s).toFixed(1); let c = MARKS.get(key);
+  const h = r * 2 + 3;
+  if (!c) {
+    if (MARKS.size > 80) MARKS.clear();
+    c = document.createElement('canvas'); c.width = c.height = Math.ceil(h * 2 * s);
+    const x2 = c.getContext('2d'); x2.scale(c.width / (h * 2), c.width / (h * 2)); mapMark(x2, kind, h, h, r); MARKS.set(key, c);
+  }
+  g.drawImage(c, x - h, y - h, h * 2, h * 2);
+}
+
 class Game {
   constructor() {
     this.canvas = $('#game');
@@ -215,6 +228,10 @@ class Game {
     { const g = $('#gfx'), show = () => { g.dataset.l = this.q.hq ? '화질 높음' : '화질 보통'; g.textContent = this.q.hq ? 'HD' : 'SD'; g.classList.toggle('on', this.q.hq); };
       show(); g.onclick = () => { store('snowtown:hq', !this.q.hq); this.q.hq = !this.q.hq; show(); this.save(); this.ui.toast(this.q.hq ? '화질 높음: 다시 불러오는 중…' : '화질 보통: 다시 불러오는 중…'); setTimeout(() => location.reload(), 600); }; }
     $('#bSnow').addEventListener('click', () => this.snowAction());
+    // fishing view: close in beside the hole (the default) or the usual view; remembered
+    { const b = $('#bFishCam'); this.fishCamOn = store('stt-fishcam') !== false;
+      const show = () => { b.classList.toggle('on', this.fishCamOn); b.setAttribute('aria-pressed', String(this.fishCamOn)); b.querySelector('small').textContent = this.fishCamOn ? '가까이' : '멀리'; };
+      show(); b.addEventListener('click', () => { this.fishCamOn = !this.fishCamOn; store('stt-fishcam', this.fishCamOn); show(); sfx.pick?.(); }); this._fishCamBtn = b; }
     // smash: turn to it and punch; it bursts as the fist lands
     $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
       const pl = this.player, o = t.pile || t.sm; pl.heading = Math.atan2(o.x - pl.pos.x, o.z - pl.pos.z); pl.speed = 0; this.punch = { t: 0, target: t, hit: false }; sfx.jump?.(); });
@@ -573,7 +590,9 @@ class Game {
   fishTick(dt, t, ev) {
     const pl = this.player, b = pl.bench, h = b.fish, G = this.fishGear(), u = pl.mesh.userData;
     const F = this.fishing || (this.fishing = { phase: 'idle', t: 0 });
-    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); } }
+    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); }
+      if (this.sky.night > 0.5 && !this._nightFishTold) { this._nightFishTold = true; setTimeout(() => this.ui.toast('🌌 오로라가 뜬 밤이에요! 황금 빙어와 달빛 송어가 잘 잡혀요', null, 3200), this._fishTold === 1 ? 0 : 3400); }
+      if (this._fishTold) this._fishTold = 1; }
     F.t += dt;
     if (G.rod.parent !== u.armR) { G.rod.parent?.remove(G.rod); u.armR.add(G.rod); G.rod.position.set(0, -0.47, 0.06); }
     G.line.visible = G.bob.visible = true;
@@ -629,8 +648,10 @@ class Game {
       let w = 0; for (const [, m] of ids) w += m.weight; let x = Math.random() * w;
       for (const [id, m] of ids) { x -= m.weight; if (x <= 0) return { kind: 'mat', id, name: m.name, coins: 0 }; }
     }
-    let w = 0; for (const f of FISH) w += f.w; let x = Math.random() * w, f = FISH[0];
-    for (const o of FISH) { x -= o.w; if (x <= 0) { f = o; break; } }
+    // at night the moonlight trout comes up too, and under the northern lights the golden smelt bites three times as often
+    const night = this.sky.night > 0.5, pool = FISH.filter(f => !f.night || night), wt = (f) => f.w * (night && f.id === 'gold' ? 3 : 1);
+    let w = 0; for (const f of pool) w += wt(f); let x = Math.random() * w, f = pool[0];
+    for (const o of pool) { x -= wt(o); if (x <= 0) { f = o; break; } }
     const u = Math.random(), cm = Math.round((f.cm[0] + (f.cm[1] - f.cm[0]) * u * u) * 10) / 10; // big ones are rarer
     return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm };
   }
@@ -684,7 +705,7 @@ class Game {
     v.driver = null; pl.vehicle = null;
     this.scene.add(pl.mesh); pl.mesh.visible = true; pl.mesh.scale.setScalar(1);
     pl.pos.set(spot[0], W.walkHeight(spot[0], spot[1]), spot[1]); pl.vy = 0;
-    v.speed = 0;
+    v.speed = 0; v.rest = 0;
     sfx.enter();
   }
 
@@ -1038,7 +1059,8 @@ class Game {
         }
       } }
 
-    for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
+    // parked vehicles: once settled (standing still a moment) there is nothing to move, so they are skipped
+    for (const v of this.vehicles) if (!v.driver) { if (v.speed === 0 && v.rest > 1.5) continue; v.update(dt, null, t); v.rest = v.speed === 0 ? (v.rest || 0) + dt : 0; }
     // tyre / runner tracks on snow
     for (const v of this.vehicles) {
       if (Math.abs(v.speed) < 0.5) continue;
@@ -1074,6 +1096,7 @@ class Game {
 
     if (this.photo) this.selfiePose(t);
     this.pet.update(dt, t, pl, this.photo ? this.camera.position : null);
+    if (this.pet.shook) { this.pet.shook = false; const m = this.pet.mesh; if (m?.visible) { this.puff(m.position.x, m.position.y + 0.35, m.position.z, 0.45); this.puff(m.position.x, m.position.y + 0.25, m.position.z, 0.35); } }
     // snowmen near the camera keep looking at it while "카메라 보기" is on
     if (this.photo?.look) for (const s of W.snowmen) if (Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z) < 16) s.face = Math.atan2(this.camera.position.x - s.x, this.camera.position.z - s.z);
 
@@ -1175,6 +1198,7 @@ class Game {
     this.skyCam = clamp((this.skyCam || 0) + (this.skyCamT > 0 ? dt * 0.8 : -dt * 0.7), 0, 1);
     const sc = this.skyCam * this.skyCam * (3 - 2 * this.skyCam) * (1 - wc);
     // fishing: come in close beside the player so the bobber in the hole is easy to see
+    { const fb = this._fishCamBtn, at = !!(pl.bench?.fish && !this.photo); if (fb && fb.hidden === at) fb.hidden = !at; }
     const fishing = this.fishCamOn && pl.bench?.fish && !this.photo;
     this.fishCam = clamp((this.fishCam || 0) + (fishing ? dt * 1.5 : -dt * 1.5), 0, 1);
     const fcm = this.fishCam * this.fishCam * (3 - 2 * this.fishCam);
@@ -1363,9 +1387,10 @@ class Game {
     // every marker is drawn the same size (a touch bigger as the big map zooms in);
     // gifts are gone once opened, vehicles while someone rides them
     const MR = big ? 11 * Math.pow(this.mapZoom, 0.35) : 9.5, rim = NV / 2 - MR;
-    const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; mapMark(g, kind, qx, qy, MR); };
-    for (const m of this.items.mats) if (m.on) mark('mat', m.x, m.z);
-    for (const m of this.items.coins) if (m.on) mark('coin', m.x, m.z);
+    const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; stampMark(g, kind, qx, qy, MR, S2); };
+    const inR = (x, z) => big || Math.abs(x - cx) < span * 0.55 && Math.abs(z - cz) < span * 0.55; // (the small map shows a circle span wide)
+    for (const m of this.items.mats) if (m.on && inR(m.x, m.z)) mark('mat', m.x, m.z);
+    for (const m of this.items.coins) if (m.on && inR(m.x, m.z)) mark('coin', m.x, m.z);
     for (const v of this.vehicles) if (!v.driver) mark('car', v.center.x, v.center.z);
     for (const b of this.gifts.list) if (!b.found) mark('gift', b.x, b.z);
     // landmarks last, on top, so nothing to pick up ever hides them
@@ -1393,7 +1418,11 @@ class Game {
     F.n++; F.t += raw; if (F.t < 2) return;
     const fps = F.n / F.t, r = this.renderer, pr = r.getPixelRatio(), max = Math.min(devicePixelRatio || 1, this.q.low && !this.q.hq ? 1.5 : 2);
     let next = pr;
-    if (fps < 40 && pr > 1) { next = Math.max(1, pr - 0.25); F.good = 0; F.downs++; this._fr0 = F.downs; }
+    // still slow at 1x: shadows are redrawn less often first, then (only on sharp, dense screens) a little below 1x
+    const floor = (devicePixelRatio || 1) >= 2 ? 0.85 : 1;
+    if (fps < 40) { this.shEvery = Math.min(3, (this.shEvery || 2) + (pr <= 1.25 ? 1 : 0)); }
+    else if (fps > 56 && F.good >= 6) this.shEvery = 2;
+    if (fps < 40 && pr > floor) { next = Math.max(floor, pr - (pr > 1 ? 0.25 : 0.15)); F.good = 0; F.downs++; this._fr0 = F.downs; }
     else if (fps > 56) { F.good += F.t; if (F.good >= 8 && pr < max && F.downs < 3) { next = Math.min(max, pr + 0.25); F.good = 0; } }
     else F.good = 0;
     F.n = 0; F.t = 0;
@@ -1403,7 +1432,7 @@ class Game {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
-    if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
+    if ((this._shF = (this._shF + 1) % (this.shEvery || 2)) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(() => this.loop());
   }

@@ -377,5 +377,6 @@ export const FISH = [
   { id: 'trout', name: '송어', coins: 4, color: 0x8aa06a, size: 1, w: 28, cm: [25, 45], note: '차가운 물을 좋아하는 점박이 물고기' },
   { id: 'salmon', name: '연어', coins: 7, color: 0xe8866a, size: 1.2, w: 15, cm: [50, 80], note: '힘이 세서 당길 때 손맛이 좋아요' },
   { id: 'rainbow', name: '무지개송어', coins: 10, color: 0xd98aa8, size: 1.25, w: 6, cm: [35, 60], note: '옆구리에 분홍 무지개 띠가 있어요' },
+  { id: 'moon', name: '달빛 송어', coins: 15, color: 0xaebfff, size: 1.15, w: 7, cm: [30, 55], night: true, note: '밤에만 올라와요. 비늘이 달빛처럼 은은하게 빛나요' },
   { id: 'gold', name: '황금 빙어', coins: 25, color: 0xf2c14e, size: 0.9, w: 1.6, cm: [10, 16], note: '마을에 전해 오는 반짝이는 행운의 빙어' },
 ];

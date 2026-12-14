@@ -107,22 +107,24 @@ export const sfx = {
     }
   },
   // a firework: a thin rising whistle, then a soft round boom with a crackly tail
-  launch() {
+  launch(v = 1) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.9);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035 * v, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 1);
   },
-  boom(v = 1) {
+  // v: loudness; far 0..1: from far away the crackle dulls and fades, and the boom rolls lower and longer
+  boom(v = 1, far = 0) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime, o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
-    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.32 * v, t + 0.01); og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.65);
+    o.type = 'sine'; o.frequency.setValueAtTime(90 - far * 25, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.32 * v, t + 0.01); og.gain.exponentialRampToValueAtTime(0.001, t + 0.6 + far * 0.5);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 1.2);
+    if (far > 0.85) return;
     for (const [dt, r] of [[0.15, 1.6], [0.3, 1.9], [0.45, 1.7]]) {
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.12 * v;
+      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = far > 0.3 ? 'bandpass' : 'highpass'; f.frequency.value = 1800 - far * 900; g.gain.value = 0.12 * v * (1 - far);
       s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.3);
     }
   },

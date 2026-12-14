@@ -143,6 +143,7 @@ body.mapOpen #prompt,body.mapOpen #prompt2{display:none!important} /* the big ma
 #pad #bSmash{right:10px;bottom:110px;font-size:26px}
 #pad #bSmash:disabled{opacity:.38;filter:grayscale(1)}
 #pad #bCam{right:110px;bottom:10px;font-size:26px}
+#pad #bFishCam{right:81px;bottom:81px;font-size:22px;flex-direction:column;gap:0;line-height:1}#pad #bFishCam small{font-size:11px;color:#4a5560;margin-top:2px}#pad #bFishCam[hidden]{display:none}#pad #bFishCam.on{background:#cfe8ff;box-shadow:0 4px 0 #7fb2e0,0 6px 14px rgba(0,0,0,.25)}
 /* what you can do here floats over the thing itself, as a speech bubble you tap */
 #prompt.float,#prompt2.float{bottom:auto!important;left:0;top:0;transform:translate(-50%,-100%);font-size:16px;padding:7px 13px}
 #prompt.float::before,#prompt2.float::before{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-top-color:var(--pine);border-bottom:0}
@@ -216,7 +217,7 @@ body.touch #coach{bottom:calc(176px + var(--safeB))}
 #joyGhost i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.25);animation:ghostDrag 2.2s ease-in-out infinite}
 @keyframes ghostDrag{0%,15%{transform:none}45%,60%{transform:translate(0,-30px)}85%,100%{transform:translate(26px,-12px)}}
 #bSnow.hint{animation:freshGlow 1s ease-in-out 4}
-@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#gfx,#music,#mute{width:40px;height:40px;font-size:20px}#gfx{font-size:13px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(72px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump{width:58px;height:58px}.padCol{gap:10px}}
+@media (max-width:640px){#tl{width:172px}#status{padding:8px 10px}#bBuild{font-size:15px;min-height:44px;padding:8px 10px}.ib,#dn,#gfx,#music,#mute{width:40px;height:40px;font-size:20px}#pad #bFishCam{width:58px;height:58px}#gfx{font-size:13px}#musicMenu{top:48px}#menuPanel{top:48px}#coins{height:40px}.req{grid-template-columns:34px 1fr 44px;font-size:13px;gap:5px}#coins{font-size:19px;padding:0 12px 0 8px}#map{width:108px;height:108px}#toasts{top:calc(72px + var(--safeT))}#bWave,#bSnow,#bCam,#btnJump,#bFishCam{width:58px;height:58px}.padCol{gap:10px}}
 @media (max-height:500px){#map:not(.big){width:118px;height:118px}#bWave,#bSnow,#bCam,#btnJump{width:50px;height:50px}#bWave,#bSnow,#bCam{font-size:23px}.padCol{gap:8px}#pad{bottom:calc(12px + var(--safeB))}#pShot{width:66px;height:66px}#pShot i{width:48px;height:48px}}
 /* modals */
 .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(8,16,34,.55);padding:calc(12px + var(--safeT)) 12px calc(12px + var(--safeB))}
@@ -292,6 +293,18 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
 .fishCard b{font-weight:400;font-size:19px}.fishCard small{display:block;color:var(--mute);font-family:Pretendard,system-ui,sans-serif;font-size:13px;line-height:1.4}
 .fishCard .st{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:14px}.fishCard .st span{background:#eef4f8;border-radius:10px;padding:2px 8px}
 .fishCard.no{background:#f2f5f8}.fishCard.no b{color:var(--mute)}
+.fishCard{cursor:pointer;transition:transform .12s}.fishCard:active{transform:scale(.97)}
+#mFish .sheet{position:relative}
+#fishDetail{position:absolute;inset:0;z-index:2;border-radius:inherit;background:linear-gradient(#eaf3fa,#fff 60%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;animation:fdIn .18s ease-out}
+#fishDetail[hidden]{display:none}
+@keyframes fdIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+#fishDetail svg{width:min(78%,300px);height:auto;filter:drop-shadow(0 8px 10px rgba(30,60,90,.18));animation:fdSwim 2.4s ease-in-out infinite}
+@keyframes fdSwim{50%{transform:translateY(-6px) rotate(-3deg)}}
+#fishDetail h3{margin:6px 0 0;font-weight:400;font-size:28px}
+#fishDetail p{margin:0;max-width:30ch;color:var(--mute);font-family:Pretendard,system-ui,sans-serif;font-size:15px;line-height:1.5}
+#fishDetail .st{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:15px}#fishDetail .st span{background:#fff;border:2px solid var(--line);border-radius:12px;padding:4px 10px}
+#fishDetail .tag{font-size:14px;color:#3a5a8a;background:#e2ecfb;border-radius:10px;padding:2px 10px}
+#fishDetail button{margin-top:8px}
 .wardBody{display:flex;flex-direction:column;overflow:hidden;flex:1;min-height:0;padding-bottom:0}
 .wardTop{display:flex;gap:16px;align-items:flex-start;flex:none;padding-bottom:12px;border-bottom:2px dashed var(--line)}
 .wardPrev{display:flex;flex-direction:column;gap:4px;width:170px;flex:none}
@@ -491,6 +504,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
   <button class="round" id="bSnow" aria-label="눈덩이 굴리기" title="눈덩이 굴리기" hidden>⛄</button>
   <button class="round" id="bSmash" aria-label="눈사람·눈덩이 부수기" title="부수기" disabled>💥</button>
   <button class="round" id="bCam" aria-label="사진 찍기 (셀카 모드)">📷</button>
+  <button class="round" id="bFishCam" aria-label="낚시 시점 가까이/멀리" aria-pressed="true" hidden><span>🎥</span><small>가까이</small></button>
   <button class="round" id="btnJump">점프</button>
 </div>
 
@@ -603,6 +617,7 @@ h3{font-weight:400;font-size:18px;margin:0 0 8px}
   <div class="sheet" style="width:min(560px,100%)">
     <header><h2 id="tFish">물고기 도감</h2><button class="x" data-close aria-label="닫기">✕</button></header>
     <div class="body"><p class="note" id="fishSum" style="margin:0 0 12px"></p><div id="fishList"></div></div>
+    <div id="fishDetail" hidden></div>
   </div>
 </div>
 <div class="modal" id="mSave" role="dialog" aria-modal="true" aria-labelledby="tSave">

@@ -141,7 +141,7 @@ export function buildAnimal(kind, wear = 'none') {
     body.add(g); legs.push(g);
   }
   root.scale.setScalar(S.s);
-  root.userData = { body, tail, legs, phase: 0, kind, happy };
+  root.userData = { body, tail, legs, phase: 0, kind, happy, legLen: leg };
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return root;
 }
@@ -247,7 +247,18 @@ export class PlayerPet {
     // the player fishing on a stool: come and sit just beside them, facing the hole
     const FH = pl.bench?.fish;
     if (FH) { const a = pl.heading - Math.PI / 2; tx = px + Math.sin(a) * 0.85 + Math.sin(pl.heading) * 0.35; tz = pz + Math.cos(a) * 0.85 + Math.cos(pl.heading) * 0.35; }
-    const idle = !C && !FH && pl.speed < 0.3;
+    // by the campfire (the player standing or sitting close to it): curl up on the warm side of the stones
+    const F = W.fire; let byFire = !C && !FH && F && pl.speed < 0.3 && !look && Math.hypot(px - F.x, pz - F.z) < 7;
+    if (byFire) {
+      if (!this.fireSpot || Math.hypot(this.fireSpot.px - px, this.fireSpot.pz - pz) > 1.5) {
+        const a0 = Math.atan2(px - F.x, pz - F.z); this.fireSpot = { px, pz, x: null, z: null };
+        // a free spot by the stones that the player could walk straight to (so the pet can get there through them)
+        found: for (const rr of [2.6, 3.1]) for (const o of [0.55, -0.55, 0.9, -0.9, 0.25, -0.25, 1.3, -1.3]) { const a = a0 + o, x = F.x + Math.sin(a) * rr, z = F.z + Math.cos(a) * rr;
+          if (!W.blocked(x, z, 0.3) && this.clear(px, pz, x, z)) { this.fireSpot.x = x; this.fireSpot.z = z; break found; } }
+      }
+      if (this.fireSpot.x == null) byFire = false; else { tx = this.fireSpot.x; tz = this.fireSpot.z; }
+    }
+    const idle = !C && !FH && !byFire && pl.speed < 0.3;
     if (idle && !look) { this.sniff -= dt; if (this.sniff <= 0) { const a = Math.random() * Math.PI * 2, r = 0.9 + Math.random() * 1.1; this.sx = px + Math.sin(a) * r; this.sz = pz + Math.cos(a) * r; this.sniff = 1.6 + Math.random() * 2.4; } tx = this.sx; tz = this.sz; }
     if (look) { tx = this.x; tz = this.z; }
     const far = Math.hypot(px - this.x, pz - this.z);
@@ -303,7 +314,8 @@ export class PlayerPet {
     // facing: the camera for photos, the player when the player stops or waves
     if (this.cheer > 0) this.cheer -= dt;
     const excited = (pl.waveT || 0) > 0 || !!look || this.cheer > 0; // (cheer: a fish just came up)
-    const sitting = FH && d < 0.35 && !(this.cheer > 0);
+    const sitting = FH && d < 0.35 && !(this.cheer > 0), lying = byFire && d < 0.35 && !excited;
+    if (byFire && d < 0.35) this.heading += angDiff(Math.atan2(F.x - this.x, F.z - this.z), this.heading) * Math.min(1, dt * 4);
     if (FH && d < 0.35) this.heading += angDiff(Math.atan2(FH.x - this.x, FH.z - this.z), this.heading) * Math.min(1, dt * 5);
     if (look) this.heading += angDiff(Math.atan2(look.x - this.x, look.z - this.z), this.heading) * Math.min(1, dt * 6);
     else if (idle && this.speed < 0.3 && (pl.waveT || 0) > 0) this.heading += angDiff(Math.atan2(px - this.x, pz - this.z), this.heading) * Math.min(1, dt * 4);
@@ -312,11 +324,21 @@ export class PlayerPet {
     if (ice !== this.onIce) { this.onIce = ice; for (const l of m.userData.legs) if (l.userData.skate) l.userData.skate.visible = ice; }
     const gy = Math.max(W.walkHeight(this.x, this.z), -0.6) + (ice ? 0.07 * m.scale.y : 0);
     m.position.set(this.x, gy, this.z); m.rotation.y = this.heading;
-    animateAnimal(m, dt, t, sitting ? 0 : this.speed, excited);
+    animateAnimal(m, dt, t, sitting || lying ? 0 : this.speed, excited);
     // sitting: haunches down, front up, tail swishing slowly on the ice
     const u = m.userData, k = this.sitK = (this.sitK || 0) + ((sitting ? 1 : 0) - (this.sitK || 0)) * Math.min(1, dt * 6);
     u.body.rotation.x = -0.38 * k; u.body.position.y -= 0.06 * k;
     u.legs[2].rotation.x = u.legs[3].rotation.x = u.legs[2].rotation.x * (1 - k) - 1.1 * k;
+    // lying by the fire: legs tucked under, belly on the snow, the tail curled slow
+    const lk = this.lieK = (this.lieK || 0) + ((lying ? 1 : 0) - (this.lieK || 0)) * Math.min(1, dt * 4);
+    if (lk > 0.001) { const drop = (u.legLen ?? 0.2) * 0.8 * lk; u.body.position.y -= drop;
+      for (const l of u.legs) l.rotation.x = l.rotation.x * (1 - lk) - 1.45 * lk;
+      u.tail.rotation.y *= 1 - lk * 0.7; }
+    // now and then, out in the falling snow, a good shake to throw it off the coat
+    const still = idle && !look && this.speed < 0.2 && !excited && !lying;
+    if (this.shakeT > 0) this.shakeT -= dt;
+    else if (still) { this.shakeIn = (this.shakeIn ?? 8 + Math.random() * 10) - dt; if (this.shakeIn <= 0) { this.shakeIn = 16 + Math.random() * 22; this.shakeT = 0.9; this.shook = true; } }
+    if (this.shakeT > 0) { const e = Math.sin(Math.min(1, this.shakeT / 0.9) * Math.PI); u.body.rotation.z = Math.sin(t * 42) * 0.32 * e; u.tail.rotation.y = Math.sin(t * 30) * 0.9 * e; }
   }
 }
 
