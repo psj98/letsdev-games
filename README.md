@@ -21,6 +21,7 @@
 | --- | --- | --- |
 | <a href="https://letsdev-games.vercel.app/g/snow-tree-town/"><img src="games/snow-tree-town/cover.jpg" width="280" alt="스노우 트리 타운"></a> | **[스노우 트리 타운](https://letsdev-games.vercel.app/g/snow-tree-town/)**<br>3D · 오픈월드 · 크리스마스<br>모바일 · PC | 눈 내리는 크리스마스 마을을 돌아다니며 재료를 모아 나만의 트리를 꾸미고, 눈덩이를 굴려 눈사람을 만드는 3D 오픈월드 게임이에요.<br>탈것, 스케이트장, 주민·동물과 인사하기, 사진 모드, 낮과 밤까지 담겨 있어요.<br>📂 소스와 자세한 설명: [`projects/snow-tree-town`](projects/snow-tree-town) |
 | <a href="https://letsdev-games.vercel.app/g/jamojamo/"><img src="games/jamojamo/cover.jpg" width="280" alt="자모자모"></a> | **[자모자모](https://letsdev-games.vercel.app/g/jamojamo/)**<br>단어 · 퍼즐 · 매일<br>모바일 · PC | 하루에 한 단어, 자음·모음 6칸을 6번 안에 맞히는 단어 게임이에요. 한국 시간 자정마다 문제가 바뀌고, 맞힌 날은 깃허브 잔디처럼 쌓여요.<br>단어는 표준국어대사전에 있는 것만 넣을 수 있어요.<br>📂 단어 목록과 설명: [`projects/jamojamo`](projects/jamojamo) |
+| <a href="https://letsdev-games.vercel.app/g/ice-age-train/"><img src="games/ice-age-train/cover.jpg" width="280" alt="빙하기 열차"></a> | **[빙하기 열차](https://letsdev-games.vercel.app/g/ice-age-train/)**<br>도트 · 생존 · 턴제<br>모바일(가로) · PC | 얼어붙은 세상을 멈추지 않고 달리는 열차에서 연료·식량·온기를 지키며 하루라도 더 버티는 도트 생존 게임이에요.<br>승객을 칸에 배치하고, 칸을 이어 붙이고, 역에서 탐색하며 끝없이 버텨요.<br>📂 기획과 설명: [`games/ice-age-train`](games/ice-age-train) |
 | 🎲 | **다음 게임** | 새 게임을 만들고 있어요. 곧 여기에서 만나요! |
 
 ## 📁 저장소 구조
@@ -39,6 +40,7 @@
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
 ├── games/            # 사이트에 올라가는 게임 (빌드 결과)
 │   ├── jamojamo/        # 자모자모: index.html(게임) + words.js(단어, 자동 생성)
+│   ├── ice-age-train/   # 빙하기 열차: index.html 한 파일(빌드 없음) + 기획 README
 │   └── snow-tree-town/
 │       ├── index.html   # 게임 빌드 결과 (한 파일, 자동 생성)
 │       ├── cover.jpg    # 표지 원본 (16:10, 960×600 정도). 링크 공유 미리보기에 써요

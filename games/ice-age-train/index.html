@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>빙하기 열차</title>
+<meta name="description" content="멈추면 얼어 죽는다. 얼어붙은 세상을 달리는 열차에서 칸을 늘리고 승객을 지키며 하루라도 더 버티는 도트 생존 게임이에요.">
+<meta name="theme-color" content="#0b111c">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+/* 빙하기 열차: 480×270 도트 화면을 2배로 키운 960×540 무대 하나에 게임을 그리고, 화면 크기에 맞게 통째로 늘려요.
+   열차·배경은 canvas 에, 숫자·버튼·창은 그 위 HTML 로 올려요. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05080f;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{font-family:Jua,Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;color:#e8edf5}
+#stage{position:absolute;left:50%;top:50%;width:960px;height:540px;transform-origin:0 0;overflow:hidden;background:#0b111c}
+canvas#cv{position:absolute;inset:0;width:960px;height:540px;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+button{font-family:inherit;cursor:pointer;color:inherit}
+button:disabled{opacity:.45;cursor:default}
+.num{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-weight:700;letter-spacing:-.02em}
+/* 위·아래 바 */
+.bar{position:absolute;left:0;right:0;display:flex;align-items:center;background:rgba(11,17,28,.9)}
+#top{top:0;height:40px;padding:0 10px 0 16px;gap:18px;border-bottom:2px solid #1d2a40}
+html.in-portal #top{padding-left:64px}
+#bottom{bottom:0;height:68px;padding:0 12px 0 16px;gap:16px;border-top:2px solid #1d2a40}
+.res{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.res .k{font-size:13px;color:#9fb0c6}
+.res .v{font-size:17px}
+.res .d{font-size:12px}
+.ico{width:16px;height:16px;image-rendering:pixelated;flex:none}
+.low{color:#ff8a7a}
+.pill{height:36px;padding:0 12px;border:2px solid #2a3a55;background:rgba(11,17,28,.85);font-size:14px}
+.big{height:48px;border:0;background:#ff9a3c;color:#1a1208;font-size:20px;box-shadow:inset 0 -4px 0 #c4621a;padding:0 22px}
+.big:active{box-shadow:none;transform:translateY(2px)}
+.ghost{height:44px;border:2px solid #2a3a55;background:#16223a;color:#e8edf5;font-size:15px;padding:0 14px}
+.seg{display:flex;border:2px solid #2a3a55}
+.seg button{width:78px;height:34px;border:0;background:transparent;color:#cdd6e4;font-size:14px}
+.seg button.on{background:#ff9a3c;color:#1a1208}
+/* 칸 이름표 */
+.tag{position:absolute;top:254px;width:96px;height:30px;padding:0 4px;border:2px solid #1d2a40;background:rgba(11,17,28,.84);font-size:13px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.tag .t{font-size:11px}
+.tag.drop{border-color:#ffd58a;background:rgba(60,48,20,.9)}
+.tag.broken{border-color:#ff8a7a}
+.addcar{position:absolute;top:296px;width:88px;height:60px;border:2px dashed #ffd58a;background:rgba(11,17,28,.55);color:#ffd58a;font-size:13px;line-height:1.3}
+/* 창 */
+.modal{position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;padding-top:50px;background:rgba(8,12,22,.35);z-index:40}
+.modal.open{display:flex}
+.modal.dim{background:rgba(8,12,22,.65)}
+.modal.center{align-items:center;padding-top:0}
+.card{width:560px;max-height:470px;overflow:auto;padding:14px 16px;background:#101827;border:2px solid #2a3a55;box-shadow:4px 4px 0 rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:22px;font-weight:400;color:#fff;display:flex;align-items:center;gap:8px}
+.card p{margin:0;font-size:14px;line-height:1.5;color:#cdd6e4}
+.badge{font-size:11px;color:#101827;background:#ffd58a;padding:2px 6px;font-family:ui-monospace,Menlo,monospace;font-weight:700}
+.row{display:flex;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 10px;border:2px solid #2a3a55;background:#16223a;color:#e8edf5;text-align:left}
+.choice:hover:not(:disabled){border-color:#ffd58a}
+.choice .a{font-size:16px}
+.choice .b{font-size:12px;color:#9fb0c6}
+.choice.sel{border-color:#ffd58a;background:#2a2a1e}
+.muted{color:#9fb0c6;font-size:13px}
+.good{color:#8fe08a}.bad{color:#ff8a7a}.warm{color:#ffb35c}.cold{color:#8fc4ff}
+.meter{height:8px;background:#1d2a40}.meter i{display:block;height:8px;background:#8fe08a}
+.line{border-top:2px dashed #2a3a55}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#16223a;font-size:14px}
+.item .r{margin-left:auto}
+/* 진행 막대 (달릴 때) */
+#prog{flex:1;position:relative;height:12px;background:#1d2a40}
+#prog i{position:absolute;left:0;top:0;bottom:0;background:#ff9a3c}
+/* 떠오르는 숫자 */
+.float{position:absolute;font-size:14px;text-shadow:2px 2px 0 #0b111c;pointer-events:none;animation:up 1.6s ease-out forwards;font-family:ui-monospace,Menlo,monospace;font-weight:700}
+@keyframes up{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-30px)}}
+/* 알림 */
+#toast{position:absolute;left:16px;top:52px;max-width:420px;padding:8px 12px;background:rgba(16,24,39,.94);border:2px solid #6fb3ff;font-size:14px;display:none;z-index:5}
+#toast.show{display:block}
+/* 승객 정보 */
+#pinfo{position:absolute;left:16px;top:52px;width:300px;padding:10px 12px;background:rgba(16,24,39,.96);border:2px solid #ffd58a;display:none;flex-direction:column;gap:6px;z-index:6}
+#pinfo.show{display:flex}
+/* 시작 화면 */
+#start{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(rgba(6,10,20,.25),rgba(6,10,20,.55) 45%,rgba(6,10,20,.88))}
+html.cover #start{background:linear-gradient(rgba(6,10,20,.1),rgba(6,10,20,.35))}
+#start h1{margin:0;font-size:64px;font-weight:400;color:#fff;text-shadow:4px 4px 0 #0b111c;letter-spacing:.02em}
+#start .sub{font-size:20px;color:#ffd58a;text-shadow:2px 2px 0 #0b111c}
+#start .best{font-size:14px;color:#cdd6e4;text-shadow:2px 2px 0 #0b111c}
+#start .btns{display:flex;gap:10px;margin-top:8px}
+#rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0b111c;color:#e8edf5;font-size:18px;text-align:center;padding:24px}
+@media (orientation:portrait) and (max-width:700px){#rotate.need{display:flex}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="480" height="270" aria-label="열차 화면"></canvas>
+  <div id="tags"></div>
+  <div id="floats"></div>
+  <div id="top" class="bar"></div>
+  <div id="bottom" class="bar"></div>
+  <div id="toast" role="status"></div>
+  <div id="pinfo" role="dialog" aria-label="승객 정보"></div>
+  <div id="modal" class="modal" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
+  <div id="start">
+    <h1>빙하기 열차</h1>
+    <div class="sub">멈추면 얼어 죽는다</div>
+    <div class="best" id="bestline"></div>
+    <div class="btns">
+      <button class="big" id="btnContinue">이어 하기</button>
+      <button class="big" id="btnNew">새로 시작</button>
+      <button class="ghost" id="btnHelp" style="height:48px">하는 법</button>
+    </div>
+  </div>
+</div>
+<div id="rotate"><svg width="64" height="64" viewBox="0 0 16 16" aria-hidden="true" style="image-rendering:pixelated"><rect x="3" y="1" width="7" height="12" fill="#cdd6e4"/><rect x="4" y="2" width="5" height="9" fill="#0b111c"/><rect x="11" y="9" width="4" height="5" fill="#ff9a3c"/></svg>휴대폰을 가로로 돌려 주세요<br><span style="font-size:14px;color:#9fb0c6">열차가 옆으로 길어서 가로 화면에서 잘 보여요</span></div>
+
+<script>
+'use strict';
+// ───────────────────────── 기본 ─────────────────────────
+const W = 480, H = 270;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const SKEY = 'ice-age-train:v1', BKEY = 'ice-age-train:best';
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let scale = 1;
+const COVER = /[?&]cover\b/.test(location.search);
+if (COVER) document.documentElement.classList.add('cover');
+function fit() {
+  const vw = innerWidth, vh = innerHeight;
+  scale = COVER ? Math.max(vw / 960, vh / 540) : Math.min(vw / 960, vh / 540);
+  if (scale >= 1 && !COVER) scale = Math.floor(scale * 4) / 4 || 1; // 크면 깔끔한 배율로
+  stage.style.transform = `translate(${-480 * scale}px, ${-270 * scale}px) scale(${scale})`;
+  $('rotate').classList.toggle('need', vh > vw);
+}
+addEventListener('resize', fit);
+fit();
+
+// ───────────────────────── 자원 아이콘 (8×8 도트) ─────────────────────────
+const ICON = {
+  fuel: [[1,3,6,4,'#1a1a1f'],[2,2,4,1,'#1a1a1f'],[3,4,2,2,'#ff8a2a'],[1,3,6,1,'#3a3a44']],
+  food: [[1,3,6,4,'#c98a4a'],[2,2,4,1,'#e0a865'],[2,4,1,1,'#8a5a2a'],[5,5,1,1,'#8a5a2a']],
+  heat: [[3,1,2,2,'#ffd15a'],[2,3,4,3,'#ff8a2a'],[3,4,2,2,'#ffd15a'],[2,6,4,1,'#c4501a']],
+  scrap: [[2,1,4,6,'#9aa3b0'],[1,2,6,4,'#9aa3b0'],[3,3,2,2,'#2a2f3a']],
+  hope: [[1,2,2,2,'#e86a7a'],[5,2,2,2,'#e86a7a'],[1,3,6,2,'#e86a7a'],[2,5,4,1,'#e86a7a'],[3,6,2,1,'#e86a7a']],
+  temp: [[3,1,2,5,'#cfe3f2'],[2,5,4,2,'#6fb3ff'],[4,2,1,3,'#6fb3ff']],
+  snow: [[3,0,2,8,'#cfe3f2'],[0,3,8,2,'#cfe3f2'],[1,1,2,2,'#cfe3f2'],[5,5,2,2,'#cfe3f2'],[5,1,2,2,'#cfe3f2'],[1,5,2,2,'#cfe3f2']],
+  heart: [[1,2,2,2,'#8fe08a'],[5,2,2,2,'#8fe08a'],[1,3,6,2,'#8fe08a'],[2,5,4,1,'#8fe08a'],[3,6,2,1,'#8fe08a']],
+};
+function icon(k, size = 16) {
+  return `<svg class="ico" viewBox="0 0 8 8" width="${size}" height="${size}" aria-hidden="true" style="width:${size}px;height:${size}px;shape-rendering:crispEdges">${ICON[k].map(([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`).join('')}</svg>`;
+}
+
+// ───────────────────────── 데이터 ─────────────────────────
+const CAR = {
+  loco:  { name: '기관차', slots: 1, desc: '연료를 넣는 곳. 기관사가 없으면 속도가 절반이에요.' },
+  cabin: { name: '객실', slots: 4, cost: 6, desc: '승객 숙소. 여기서 쉬면 체력이 회복돼요. 정원 4명.' },
+  stove: { name: '난로 칸', slots: 2, cost: 8, desc: '연료를 태워 열차를 데워요. 바로 옆 칸도 따뜻해져요. 불 때는 사람이 있으면 더 따뜻해요.' },
+  green: { name: '온실', slots: 2, cost: 8, desc: '천천히 식량을 키워요. 따뜻해야(12° 이상) 잘 자라요. 난로 칸 옆이면 좋아요.' },
+  store: { name: '창고 칸', slots: 1, cost: 6, desc: '자원을 더 많이 쌓아 둘 수 있어요 (상한 +40). 지키는 사람이 있으면 도둑이 줄어요.' },
+  shop:  { name: '작업장', slots: 2, cost: 10, desc: '일하는 사람마다 매일 고철 +1, 다른 칸 수리도 해요.' },
+  med:   { name: '의무실', slots: 2, cost: 10, desc: '아픈 승객을 치료해요. 의사가 있으면 훨씬 빨라요.' },
+  tower: { name: '망루 칸', slots: 1, cost: 8, desc: '사람이 있으면 다음 구간 이벤트를 미리 보고, 위험을 줄여요.' },
+};
+const BUILD = ['cabin', 'stove', 'green', 'store', 'shop', 'med', 'tower'];
+const JOB = {
+  driver: { name: '기관사', tip: '기관차에서 연료 효율 +20%' },
+  cook:   { name: '요리사', tip: '온실 수확 +50%, 식량 소모 조금 줄임' },
+  doctor: { name: '의사',   tip: '의무실에서 치료 2배' },
+  mech:   { name: '정비공', tip: '작업장·수리 2배, 엔진 고장 해결' },
+  hunter: { name: '사냥꾼', tip: '탐색·늑대 이벤트에서 고기 획득' },
+  kid:    { name: '아이',   tip: '적게 먹어요. 10일이 지나면 어른이 돼요' },
+};
+const TRAIT = {
+  tough: { name: '추위에 강함', tip: '추위 피해 절반' },
+  glutton: { name: '많이 먹음', tip: '식량 2배' },
+  coward: { name: '겁쟁이', tip: '탐색에서 다칠 확률이 높아요' },
+  leader: { name: '리더십', tip: '희망이 덜 떨어져요' },
+  quick: { name: '손이 빠름', tip: '맡은 일 효율 +30%' },
+  none: { name: '평범함', tip: '특별한 점은 없어요' },
+};
+const NAMES = ['도윤', '하린', '미나', '준호', '소라', '세아', '태오', '유진', '민재', '서아', '건우', '지안', '라온', '해솔', '노을', '다온', '시우', '예나', '한결', '보라'];
+const COATS = ['#3d5a7a', '#3f7a5c', '#a0522d', '#4d6b8a', '#6a4c8a', '#8a6d3b', '#7a3b4a', '#2f6b6b', '#5a5f2a', '#7a5a8a'];
+const HAIR = ['#3b2a20', '#1e1a18', '#6b4a2a', '#a07040', '#c9c2b8'];
+const REGIONS = [
+  { from: 1, name: '설원 지대' },
+  { from: 10, name: '얼어붙은 도시' },
+  { from: 20, name: '빙하 협곡' },
+  { from: 30, name: '극야 지대' },
+];
+const regionOf = (day) => REGIONS.reduce((r, g, i) => (day >= g.from ? i : r), 0);
+
+// ───────────────────────── 상태 ─────────────────────────
+let S = null; // 게임 상태 (저장되는 것)
+let pid = 1;
+function newPassenger(job, opt = {}) {
+  const used = S ? S.people.map((p) => p.name) : [];
+  const free = NAMES.filter((n) => !used.includes(n));
+  return {
+    id: pid++, name: opt.name || pick(free.length ? free : NAMES), job,
+    trait: opt.trait || pick(['tough', 'glutton', 'coward', 'leader', 'quick', 'none', 'none']),
+    hp: opt.hp ?? 100, sick: 0, car: opt.car ?? 0,
+    coat: pick(COATS), hair: pick(HAIR), age: job === 'kid' ? 0 : -1,
+  };
+}
+function newGame() {
+  pid = 1;
+  S = {
+    v: 1, day: 1, km: 0, fuel: 50, food: 30, heat: 60, scrap: 8, hope: 70,
+    speed: 1, phase: 'prep', nextStation: 2, stationGap: 2, stopped: 0,
+    cars: [{ t: 'loco', hp: 100 }, { t: 'cabin', hp: 100 }, { t: 'stove', hp: 100 }],
+    people: [], log: [], lost: [], peekEvent: null, seed: Date.now() % 100000,
+  };
+  S.people.push(newPassenger('driver', { car: 0, trait: 'none' }));
+  S.people.push(newPassenger('mech', { car: 2 }));
+  S.people.push(newPassenger('cook', { car: 1 }));
+  S.people.push(newPassenger('kid', { car: 1, trait: 'none' }));
+  S.peekEvent = null;
+}
+function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch {} }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SKEY));
+    if (s && s.v === 1 && s.people) { S = s; pid = Math.max(0, ...S.people.map((p) => p.id), ...(S.lost || []).map((p) => p.id || 0)) + 1; return true; }
+  } catch {}
+  return false;
+}
+function best() { try { return JSON.parse(localStorage.getItem(BKEY)) || { day: 0, km: 0 }; } catch { return { day: 0, km: 0 }; } }
+
+// ───────────────────────── 계산 ─────────────────────────
+const cap = () => 60 + S.cars.filter((c) => c.t === 'store' && c.hp > 0).length * 40;
+const outside = (day = S.day) => {
+  const snap = day >= 10 && day % 10 >= 0 && day % 10 <= 2; // 10·20·30일째부터 3일 동안 대혹한
+  return Math.round(-22 - day * 0.9 - (snap ? 14 : 0));
+};
+const coldSnap = (day = S.day) => day >= 10 && day % 10 <= 2;
+const daysToSnap = () => { for (let d = S.day; d < S.day + 12; d++) if (coldSnap(d)) return d - S.day; return 99; };
+const workers = (i) => S.people.filter((p) => p.car === i);
+const eff = (p) => (p.hp <= 0 ? 0 : (p.sick ? 0.5 : 1) * (p.trait === 'quick' ? 1.3 : 1) * (p.job === 'kid' ? 0.5 : 1) * (S.hope < 20 ? 0.5 : 1));
+function carTemp(i) {
+  const c = S.cars[i];
+  let t = S.heat * 0.32 - 8 + outside() * 0.12;
+  if (c.t === 'stove' && c.hp > 0) t += 10;
+  if ((S.cars[i - 1] && S.cars[i - 1].t === 'stove' && S.cars[i - 1].hp > 0) || (S.cars[i + 1] && S.cars[i + 1].t === 'stove' && S.cars[i + 1].hp > 0)) t += 6;
+  if (c.t === 'loco') t += 8;
+  t -= Math.max(0, i - 3) * 1.5; // 기관차에서 멀수록 추워요
+  if (c.hp <= 0) t -= 8;
+  return Math.round(t);
+}
+const greenEff = (i) => clamp((carTemp(i) - 2) / 10, 0, 1);
+const fuelCost = (sp = S.speed) => [2, 4, 6][sp] + Math.ceil(S.cars.length * 0.4);
+
+// 한 구간을 미리 계산해요 (연출은 이 결과를 보여 줄 뿐이에요).
+function simulate() {
+  const r = { d: { fuel: 0, food: 0, heat: 0, scrap: 0, hope: 0 }, km: 0, notes: [], hurt: [], died: [], stopped: false };
+  const alive = S.people;
+  // 연료와 거리
+  let need = fuelCost();
+  const driver = workers(0).find((p) => p.hp > 0);
+  if (driver && driver.job === 'driver') need = Math.max(2, Math.round(need * 0.8));
+  const burnt = Math.min(S.fuel, need);
+  r.d.fuel -= burnt;
+  const full = burnt / need;
+  r.km = Math.round([26, 40, 58][S.speed] * full * (driver ? 1 : 0.5) * (S.engineBroken ? 0.5 : 1));
+  if (!driver) r.notes.push('기관차가 비어 있어 속도가 절반이었어요.');
+  if (full < 1) { r.notes.push('연료가 모자라 열차가 느려졌어요.'); }
+  if (burnt === 0) { r.stopped = true; r.notes.push('연료가 없어 열차가 멈췄어요!'); }
+  // 온기
+  let gen = 4 * full;
+  S.cars.forEach((c, i) => {
+    if (c.t !== 'stove' || c.hp <= 0) return;
+    const stokers = workers(i).reduce((a, p) => a + eff(p), 0);
+    const f = clamp(S.fuel + r.d.fuel, 0, 1);
+    r.d.fuel -= f;
+    gen += f > 0 ? 7 + stokers * 3.5 : 0;
+  });
+  const loss = S.cars.length * (1.2 + -outside() / 22);
+  r.d.heat = Math.round(gen - loss);
+  // 식량
+  let eat = 0;
+  alive.forEach((p) => { eat += p.job === 'kid' ? 0.5 : p.trait === 'glutton' ? 2 : 1; });
+  if (alive.some((p) => p.job === 'cook')) eat *= 0.9;
+  let grow = 0;
+  S.cars.forEach((c, i) => {
+    if (c.t !== 'green' || c.hp <= 0) return;
+    const ws = workers(i);
+    const base = 0.8 + ws.reduce((a, p) => a + eff(p) * (p.job === 'cook' ? 1.5 : 1), 0) * 1.4;
+    grow += base * greenEff(i);
+  });
+  r.d.food = Math.round(grow - eat);
+  // 고철 (작업장)
+  S.cars.forEach((c, i) => {
+    if (c.t !== 'shop' || c.hp <= 0) return;
+    r.d.scrap += Math.round(workers(i).reduce((a, p) => a + eff(p) * (p.job === 'mech' ? 2 : 1), 0));
+  });
+  // 희망
+  let hope = -1;
+  if (S.heat + r.d.heat > 60) hope += 2;
+  if (S.heat + r.d.heat < 20) hope -= 3;
+  if (S.food + r.d.food < 0) hope -= 8;
+  if (alive.some((p) => p.trait === 'leader' && p.hp > 0)) hope = hope < 0 ? Math.ceil(hope / 2) : hope + 1;
+  r.d.hope = hope;
+  return r;
+}
+
+// 승객 상태를 하루만큼 바꿔요 (구간이 끝날 때).
+function tickPeople(r) {
+  const hungry = S.food < 0;
+  if (hungry) S.food = 0;
+  const frozen = S.heat <= 0;
+  S.people.forEach((p) => {
+    const t = carTemp(p.car);
+    const c = S.cars[p.car];
+    let dh = 0;
+    if (t < 0) dh -= (p.trait === 'tough' ? 4 : 8) + (t < -8 ? 6 : 0);
+    if (frozen) dh -= 12;
+    if (hungry) dh -= 12;
+    if (c.t === 'cabin' && c.hp > 0) dh += 10;
+    if (c.t === 'med' && c.hp > 0) {
+      const doc = workers(p.car).some((q) => q.job === 'doctor' && q.hp > 0);
+      dh += doc ? 25 : 12;
+      if (p.sick && Math.random() < (doc ? 0.9 : 0.5)) { p.sick = 0; r.notes.push(`${p.name}의 병이 나았어요.`); }
+    }
+    if (p.sick) dh -= 6;
+    if (t < 2 && !p.sick && Math.random() < 0.12) { p.sick = 1; r.hurt.push(`${p.name} — 감기에 걸렸어요`); }
+    p.hp = clamp(p.hp + dh, 0, 100);
+    if (p.hp < 40 && dh < 0) r.hurt.push(`${p.name} — 체력 ${p.hp}`);
+    if (p.job === 'kid' && p.age >= 0) p.age++;
+  });
+  const dead = S.people.filter((p) => p.hp <= 0);
+  dead.forEach((p) => { r.died.push(p.name); S.lost.push({ id: p.id, name: p.name, job: p.job, day: S.day }); S.hope = clamp(S.hope - 15, 0, 100); });
+  S.people = S.people.filter((p) => p.hp > 0);
+}
+
+function applyDelta(d) {
+  for (const k of ['fuel', 'food', 'scrap']) S[k] = clamp(S[k] + (d[k] || 0), 0, cap());
+  S.heat = clamp(S.heat + (d.heat || 0), 0, 100);
+  S.hope = clamp(S.hope + (d.hope || 0), 0, 100);
+}
+
+// ───────────────────────── 이벤트 ─────────────────────────
+// 각 이벤트: 제목, 설명, 선택지. 선택지의 do() 는 결과 문장을 돌려줘요.
+const has = (job) => S.people.some((p) => p.job === job && p.hp > 0);
+const someone = () => pick(S.people);
+function hurtRandom(n, why) { const p = someone(); if (!p) return ''; p.hp = clamp(p.hp - n, 0, 100); return ` ${p.name}이(가) ${why} (체력 −${n}).`; }
+function damageCar(n) { const i = rnd(1, S.cars.length - 1); const c = S.cars[i]; c.hp = clamp(c.hp - n, 0, 100); return ` ${CAR[c.t].name} 내구도 −${n}${c.hp <= 0 ? ' (고장!)' : ''}.`; }
+const EVENTS = [
+  { id: 'avalanche', title: '눈사태!', text: '앞쪽 선로가 눈더미에 묻혔다. 열차가 속도를 줄인다.', min: 1,
+    opts: () => [
+      { a: '멈춰서 치운다', b: '온기 −8 · 시간 지연(거리 −10)', do: () => { applyDelta({ heat: -8 }); S._km -= 10; return '모두 삽을 들고 눈을 치웠어요.' + hurtRandom(8, '손이 얼었어요'); } },
+      { a: '속도를 올려 돌파', b: '연료 −4 · 칸 손상 위험', do: () => { applyDelta({ fuel: -4 }); return Math.random() < 0.55 ? '눈더미를 뚫고 지나갔어요!' : '뚫긴 했지만 칸이 부서졌어요.' + damageCar(rnd(25, 45)); } },
+    ] },
+  { id: 'engine', title: '엔진 고장', text: '기관차에서 쇠 긁히는 소리가 난다. 이대로면 속도가 절반이 된다.', min: 2,
+    opts: () => [
+      has('mech')
+        ? { a: '정비공이 고친다', b: '고철 −2', do: () => { applyDelta({ scrap: -2 }); return '정비공이 금방 고쳤어요.'; } }
+        : { a: '어설프게라도 고친다', b: '고철 −4 · 성공 50%', do: () => { applyDelta({ scrap: -4 }); if (Math.random() < 0.5) return '겨우 고쳤어요.'; S.engineBroken = 2; return '고치지 못했어요. 이틀 동안 속도가 절반이에요.'; } },
+      { a: '그냥 달린다', b: '이틀 동안 속도 절반', do: () => { S.engineBroken = 2; return '덜컹거리는 엔진으로 버티기로 했어요.'; } },
+    ] },
+  { id: 'strangers', title: '길 잃은 사람들', text: '선로 옆에서 사람이 손을 흔든다. 얼어 죽기 직전이다.', min: 2,
+    opts: () => [
+      { a: '태운다', b: '승객 +1 · 식량 −3', do: () => { applyDelta({ food: -3, hope: 4 }); const job = pick(['doctor', 'hunter', 'mech', 'cook', 'driver', 'kid']); const p = newPassenger(job, { car: firstCabin(), hp: 55 }); S.people.push(p); return `${p.name}(${JOB[job].name})이(가) 열차에 탔어요.`; } },
+      { a: '지나친다', b: '희망 −6', do: () => { applyDelta({ hope: -6 }); return '창밖으로 멀어지는 사람을 모두 말없이 봤어요.'; } },
+    ] },
+  { id: 'thief', title: '식량 도둑', text: '밤사이 식량 상자가 비었다. 누군가 몰래 먹은 것 같다.', min: 3,
+    opts: () => [
+      { a: '범인을 찾는다', b: '식량 −2 · 희망 −3, 범인은 체력 −15', do: () => { applyDelta({ food: -2, hope: -3 }); const p = someone(); if (p) p.hp = clamp(p.hp - 15, 0, 100); return p ? `${p.name}이(가) 고개를 숙였어요. 벌로 하루 굶었어요.` : '아무도 찾지 못했어요.'; } },
+      { a: '넘어간다', b: '식량 −5', do: () => { const guard = S.cars.some((c, i) => c.t === 'store' && workers(i).length); applyDelta({ food: guard ? -2 : -5 }); return guard ? '창고지기 덕분에 조금만 잃었어요.' : '모른 척 넘어가기로 했어요.'; } },
+    ] },
+  { id: 'wreck', title: '버려진 화물칸', text: '옆 선로에 화물칸 하나가 버려져 있다. 지나가면서 뜯어낼 수 있을지도.', min: 1,
+    opts: () => [
+      { a: '천천히 지나며 뜯는다', b: '고철 +3~6 · 연료 −2', do: () => { const g = rnd(3, 6); applyDelta({ scrap: g, fuel: -2 }); return `고철 ${g}개를 챙겼어요.`; } },
+      { a: '무시한다', b: '아무 일 없음', do: () => '그냥 지나쳤어요.' },
+    ] },
+  { id: 'fork', title: '갈림길', text: '선로가 둘로 갈라진다. 하나는 짧지만 얼음 다리를 건너고, 하나는 돌아간다.', min: 3,
+    opts: () => [
+      { a: '짧은 길 (얼음 다리)', b: '거리 +20 · 위험 40%', do: () => { S._km += 20; return Math.random() < 0.6 ? '다리가 버텨 줬어요!' : '다리가 흔들려 칸이 부서졌어요.' + damageCar(rnd(30, 50)); } },
+      { a: '돌아가는 길', b: '연료 −3', do: () => { applyDelta({ fuel: -3 }); return '안전하게 돌아갔어요.'; } },
+    ] },
+  { id: 'blizzard', title: '눈보라', text: '앞이 하얗게 지워진다. 바람이 틈마다 파고든다.', min: 4,
+    opts: () => [
+      { a: '난로를 세게 땐다', b: '연료 −5', do: () => { applyDelta({ fuel: -5 }); return '열차 안은 따뜻하게 지켰어요.'; } },
+      { a: '참는다', b: '온기 −12', do: () => { applyDelta({ heat: -12 }); return '모두 담요를 뒤집어쓰고 버텼어요.'; } },
+    ] },
+  { id: 'coal', title: '석탄 더미', text: '무너진 탄광 입구에 석탄이 흘러나와 있다.', min: 2,
+    opts: () => [
+      { a: '멈춰서 퍼 담는다', b: '연료 +6~10 · 온기 −5', do: () => { const g = rnd(6, 10); applyDelta({ fuel: g, heat: -5 }); return `연료 ${g}을(를) 실었어요.` + (Math.random() < 0.3 ? hurtRandom(10, '미끄러져 다쳤어요') : ''); } },
+      { a: '지나친다', b: '아무 일 없음', do: () => '아깝지만 지나쳤어요.' },
+    ] },
+  { id: 'song', title: '조용한 밤', text: '누군가 낡은 하모니카를 꺼냈다.', min: 3,
+    opts: () => [
+      { a: '다 같이 노래한다', b: '희망 +8', do: () => { applyDelta({ hope: 8 }); return '오랜만에 웃음소리가 났어요.'; } },
+      { a: '일찍 잔다', b: '모두 체력 +5', do: () => { S.people.forEach((p) => (p.hp = clamp(p.hp + 5, 0, 100))); return '푹 잤어요.'; } },
+    ] },
+];
+function firstCabin() { const i = S.cars.findIndex((c) => c.t === 'cabin'); return i < 0 ? 0 : i; }
+function rollEvent() {
+  const pool = EVENTS.filter((e) => S.day >= e.min);
+  const towered = S.cars.some((c, i) => c.t === 'tower' && c.hp > 0 && workers(i).length);
+  let chance = 0.55 + Math.min(0.3, S.day * 0.01);
+  if (Math.random() > chance) return null;
+  return pick(pool).id;
+}
+
+// ───────────────────────── 화면: 위·아래 바 ─────────────────────────
+let shown = null; // 화면에 보이는 자원 숫자 (달리는 동안 조금씩 바뀜)
+function res(k, label, v, warn) {
+  return `<div class="res">${icon(k)}<span class="k">${label}</span><span class="v num ${warn ? 'low' : ''}">${v}</span></div>`;
+}
+function drawTop() {
+  const v = shown || S;
+  const f = Math.round(v.fuel), fo = Math.round(v.food), h = Math.round(v.heat), sc = Math.round(v.scrap), hp = Math.round(v.hope);
+  $('top').innerHTML =
+    res('fuel', '연료', f, f < fuelCost() * 2) + res('food', '식량', fo, fo < S.people.length * 2) +
+    res('heat', '온기', h, h < 25) + res('scrap', '고철', sc) + res('hope', '희망', hp + '%', hp < 25) +
+    `<div class="res" style="margin-left:auto">${icon('temp')}<span class="k">바깥</span><span class="v num cold">${outside()}°</span></div>` +
+    `<button class="pill" id="btnMenu" aria-label="메뉴" style="width:44px;padding:0">≡</button>`;
+  $('btnMenu').onclick = openMenu;
+}
+function drawBottomPrep() {
+  const snap = daysToSnap();
+  const snapTxt = coldSnap() ? '<span class="bad">대혹한 중!</span>' : snap < 99 ? `대혹한까지 ${snap}일` : '';
+  const st = S.nextStation - S.day;
+  $('bottom').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:2px;min-width:200px">
+      <div class="row" style="gap:8px;align-items:baseline"><span class="num" style="font-size:22px;color:#fff">DAY ${S.day}</span><span class="num muted" style="font-size:12px">${S.km.toLocaleString()}KM</span></div>
+      <div class="row muted" style="gap:6px;font-size:12px;color:#8fc4ff">${icon('snow', 10)}${REGIONS[regionOf(S.day)].name}${snapTxt ? ' · ' + snapTxt : ''}${st <= 0 ? ' · 다음 역 곧' : ` · 다음 역 ${st}일`}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <span class="muted" style="font-size:12px">연료 투입 · 예상 연료 <span class="num warm">−${fuelCost()}</span>${S.fuel < fuelCost() ? ' <span class="bad">모자람!</span>' : ''}</span>
+      <div class="seg" role="group" aria-label="연료 투입량">
+        ${['저속', '보통', '고속'].map((n, i) => `<button data-sp="${i}" class="${S.speed === i ? 'on' : ''}" aria-pressed="${S.speed === i}">${n}</button>`).join('')}
+      </div>
+    </div>
+    <div class="row" style="margin-left:auto;gap:10px">
+      <button class="ghost" id="btnPeople" style="height:48px">승객 ${S.people.length}</button>
+      <button class="big" id="btnGo" style="width:148px">▶ 출발</button>
+    </div>`;
+  $('bottom').querySelectorAll('[data-sp]').forEach((b) => (b.onclick = () => { S.speed = +b.dataset.sp; drawBottomPrep(); drawTop(); }));
+  $('btnGo').onclick = depart;
+  $('btnPeople').onclick = openPeople;
+}
+function drawBottomRun(p) {
+  $('bottom').innerHTML = `<span class="num" style="font-size:16px;color:#fff">DAY ${S.day}</span>
+    <div id="prog"><i style="width:${Math.round(p * 100)}%"></i></div>
+    <span class="num muted" style="font-size:16px">DAY ${S.day + 1}</span>
+    <button class="pill" id="btnFast">${run && run.fast ? '▶▶ 2배' : '▶ 1배'}</button>
+    <button class="pill" id="btnSkip">건너뛰기</button>`;
+  $('btnFast').onclick = () => { run.fast = !run.fast; $('btnFast').textContent = run.fast ? '▶▶ 2배' : '▶ 1배'; };
+  $('btnSkip').onclick = () => { run.skip = true; };
+}
+function setProg(p) { const i = document.querySelector('#prog i'); if (i) i.style.width = Math.round(p * 100) + '%'; }
+
+// 칸 이름표
+const carX = (i) => (i === 0 ? 8 : 66 + (i - 1) * 52);
+const carW = (i) => (i === 0 ? 54 : 48);
+function drawTags() {
+  const box = $('tags');
+  let h = '';
+  S.cars.forEach((c, i) => {
+    const t = carTemp(i);
+    const tc = t >= 12 ? 'warm' : t >= 4 ? '' : 'cold';
+    const label = i === 0 ? '' : `<span class="t num ${tc}">${t}°</span>`;
+    const fuelTag = i === 0 ? `<span class="t num warm">${workers(0).length ? '●' : '○'}</span>` : '';
+    h += `<button class="tag ${c.hp <= 0 ? 'broken' : ''}" data-car="${i}" style="left:${carX(i) * 2 + (carW(i) * 2 - 96) / 2}px">${CAR[c.t].name}${label}${fuelTag}${c.hp <= 0 ? '<span class="t bad">고장</span>' : ''}</button>`;
+  });
+  if (S.cars.length < 9 && S.phase === 'prep') {
+    const x = carX(S.cars.length) * 2;
+    h += `<button class="addcar" id="btnAdd" style="left:${x}px">+ 칸 추가<br>고철 ${minCost()}~</button>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('.tag').forEach((b) => (b.onclick = () => tapCar(+b.dataset.car)));
+  const add = $('btnAdd'); if (add) add.onclick = openBuild;
+}
+const minCost = () => Math.min(...BUILD.map(buildCost));
+const buildCost = (t) => CAR[t].cost + (S.cars.length - 3) * 2;
+
+// ───────────────────────── 창 (모달) ─────────────────────────
+let modalLock = false;
+function openModal(html, opts = {}) {
+  const m = $('modal');
+  m.className = 'modal open' + (opts.dim ? ' dim' : '') + (opts.center ? ' center' : '');
+  $('card').style.width = (opts.w || 560) + 'px';
+  $('card').style.borderColor = opts.border || '#2a3a55';
+  $('card').innerHTML = html;
+  modalLock = !!opts.lock;
+  hidePinfo();
+}
+function closeModal() { $('modal').className = 'modal'; modalLock = false; }
+$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !modalLock) closeModal(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modalLock && $('modal').classList.contains('open')) closeModal(); });
+const closeBtn = '<button class="pill" data-close aria-label="닫기" style="margin-left:auto;width:40px;padding:0">✕</button>';
+function bindClose() { $('card').querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeModal)); }
+
+function toast(msg, color = '#6fb3ff', ms = 2600) {
+  const t = $('toast');
+  t.innerHTML = msg; t.style.borderColor = color; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function floatText(x, y, txt, color) {
+  const d = document.createElement('div');
+  d.className = 'float'; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.color = color; d.textContent = txt;
+  $('floats').append(d); setTimeout(() => d.remove(), 1700);
+}
+
+// 칸 정보
+function tapCar(i) {
+  if (S.phase !== 'prep') return;
+  if (sel) { movePerson(sel, i); return; }
+  const c = S.cars[i], d = CAR[c.t], t = carTemp(i);
+  const ws = workers(i);
+  let prod = '';
+  if (c.t === 'green') prod = `식량 약 +${(0.8 + ws.reduce((a, p) => a + eff(p) * (p.job === 'cook' ? 1.5 : 1), 0) * 1.4) * greenEff(i) >= 0 ? ((0.8 + ws.reduce((a, p) => a + eff(p) * (p.job === 'cook' ? 1.5 : 1), 0) * 1.4) * greenEff(i)).toFixed(1) : 0} / 구간 · 효율 ${Math.round(greenEff(i) * 100)}%`;
+  if (c.t === 'stove') prod = `연료 −1 / 구간 · 온기 +${Math.round(7 + ws.reduce((a, p) => a + eff(p), 0) * 3.5)}`;
+  if (c.t === 'shop') prod = `고철 +${Math.round(ws.reduce((a, p) => a + eff(p) * (p.job === 'mech' ? 2 : 1), 0))} / 구간`;
+  if (c.t === 'loco') prod = ws.length ? (ws[0].job === 'driver' ? '기관사가 있어 연료 효율 +20%' : '사람이 있어 정상 속도') : '<span class="bad">비어 있음 — 속도 절반</span>';
+  const repairCost = Math.ceil((100 - c.hp) / 25);
+  const canUp = i > 0;
+  openModal(`
+    <div class="row"><h2>${d.name}</h2><span class="muted">${esc(d.desc)}</span>${closeBtn}</div>
+    <div class="grid2" style="gap:18px">
+      <div class="list">
+        <div class="row" style="justify-content:space-between"><span class="muted">내구도</span><span class="num" style="font-size:12px">${c.hp}/100</span></div>
+        <div class="meter"><i style="width:${c.hp}%;background:${c.hp > 50 ? '#8fe08a' : c.hp > 0 ? '#ffb35c' : '#ff8a7a'}"></i></div>
+        ${i > 0 ? `<div class="row" style="justify-content:space-between"><span class="muted">온도</span><span class="${t >= 12 ? 'warm' : 'cold'}">${t}°</span></div>` : ''}
+        ${prod ? `<div class="row" style="justify-content:space-between;gap:12px"><span class="muted">하는 일</span><span class="warm" style="text-align:right;font-size:13px">${prod}</span></div>` : ''}
+      </div>
+      <div class="list">
+        <span class="muted">배치된 승객 ${ws.length}/${d.slots}</span>
+        ${ws.map((p) => `<div class="item">${portrait(p)}<span>${esc(p.name)} · ${JOB[p.job].name}</span><span class="r muted" style="font-size:12px">체력 ${p.hp}</span></div>`).join('') || '<div class="item muted">비어 있어요</div>'}
+        <span class="muted" style="font-size:12px">승객을 누른 뒤 칸을 누르면 옮겨요 (끌어다 놓아도 돼요)</span>
+      </div>
+    </div>
+    <div class="row">
+      <button class="ghost" id="cRepair" style="flex:1" ${c.hp >= 100 || S.scrap < repairCost ? 'disabled' : ''}>수리 · 고철 ${repairCost}</button>
+      ${canUp ? `<button class="ghost" id="cLeft" style="flex:1" ${i <= 1 ? 'disabled' : ''}>◀ 앞으로</button><button class="ghost" id="cRight" style="flex:1" ${i >= S.cars.length - 1 ? 'disabled' : ''}>뒤로 ▶</button>` : ''}
+      ${canUp && S.cars.length > 2 ? `<button class="ghost" id="cScrap" style="flex:1">해체 · 고철 +${Math.floor((d.cost || 6) / 2)}</button>` : ''}
+    </div>`, { border: '#ffd58a' });
+  bindClose();
+  $('cRepair').onclick = () => { S.scrap -= repairCost; c.hp = 100; refresh(); tapCar(i); };
+  if ($('cLeft')) $('cLeft').onclick = () => { swapCars(i, i - 1); tapCar(i - 1); };
+  if ($('cRight')) $('cRight').onclick = () => { swapCars(i, i + 1); tapCar(i + 1); };
+  if ($('cScrap')) $('cScrap').onclick = () => {
+    openModal(`<h2>${d.name}을(를) 해체할까요?</h2><p>칸을 떼어 내고 고철 ${Math.floor((d.cost || 6) / 2)}을(를) 얻어요. 안에 있던 승객은 객실로 옮겨요.</p>
+      <div class="row"><button class="big" id="yes" style="flex:1;font-size:17px">해체</button><button class="ghost" data-close style="flex:1;height:48px">그만두기</button></div>`, { w: 420 });
+    bindClose();
+    $('yes').onclick = () => {
+      S.scrap += Math.floor((d.cost || 6) / 2);
+      S.people.forEach((p) => { if (p.car === i) p.car = -1; else if (p.car > i) p.car--; });
+      S.cars.splice(i, 1);
+      S.people.forEach((p) => { if (p.car === -1) p.car = firstCabin(); });
+      closeModal(); refresh();
+    };
+  };
+}
+function swapCars(a, b) {
+  [S.cars[a], S.cars[b]] = [S.cars[b], S.cars[a]];
+  S.people.forEach((p) => { if (p.car === a) p.car = b; else if (p.car === b) p.car = a; });
+  refresh();
+}
+function openBuild() {
+  if (S.phase !== 'prep') return;
+  openModal(`
+    <div class="row"><h2>칸 추가</h2><span class="muted">열차 맨 뒤에 붙어요 · 최대 9칸</span>${closeBtn}</div>
+    <div class="grid2">${BUILD.map((t) => `<button class="choice" data-t="${t}" ${S.scrap < buildCost(t) ? 'disabled' : ''}><span class="a">${CAR[t].name} <span class="num warm" style="font-size:12px">고철 ${buildCost(t)}</span></span><span class="b">${CAR[t].desc}</span></button>`).join('')}</div>
+    <p class="muted">칸이 늘면 데워야 할 공간도 늘어요 (온기 소모 ↑, 연료 소모 ↑).</p>`, { w: 640, border: '#ffd58a' });
+  bindClose();
+  $('card').querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.t; S.scrap -= buildCost(t); S.cars.push({ t, hp: 100 });
+    closeModal(); refresh(); toast(`${CAR[t].name}을(를) 붙였어요!`, '#ffd58a');
+  }));
+}
+function portrait(p, size = 16) {
+  const h = size * 1.5;
+  return `<svg viewBox="0 0 8 12" width="${size}" height="${h}" aria-hidden="true" style="shape-rendering:crispEdges;flex:none">${personRects(p).map(([x, y, w, hh, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${c}"/>`).join('')}</svg>`;
+}
+function openPeople() {
+  if (S.phase !== 'prep') return;
+  openModal(`
+    <div class="row"><h2>승객 ${S.people.length}명</h2><span class="muted">누르면 골라서 칸에 옮길 수 있어요</span>${closeBtn}</div>
+    <div class="list">${S.people.map((p) => `<button class="item" data-p="${p.id}" style="border:0;color:inherit;text-align:left">${portrait(p, 20)}<span>${esc(p.name)} · ${JOB[p.job].name}${p.job === 'kid' ? ` (${Math.max(0, 10 - p.age)}일 뒤 어른)` : ''}</span><span class="muted" style="font-size:12px">${TRAIT[p.trait].name}${p.sick ? ' · <span class="bad">아픔</span>' : ''}</span><span class="r muted" style="font-size:12px">${CAR[S.cars[p.car].t].name} · 체력 ${p.hp}</span></button>`).join('')}</div>
+    ${S.lost.length ? `<div class="muted">떠난 사람: ${S.lost.map((l) => esc(l.name)).join(', ')}</div>` : ''}`, { w: 600 });
+  bindClose();
+  $('card').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { closeModal(); select(S.people.find((p) => p.id === +b.dataset.p)); }));
+}
+function openMenu() {
+  const b = best();
+  openModal(`
+    <div class="row"><h2>메뉴</h2>${closeBtn}</div>
+    <p>최고 기록: <span class="num">${b.day}</span>일 · <span class="num">${(b.km || 0).toLocaleString()}</span>km</p>
+    <div class="grid3">
+      <button class="ghost" id="mHelp">하는 법</button>
+      <button class="ghost" id="mSound">${sound.on ? '소리 끄기' : '소리 켜기'}</button>
+      <button class="ghost" id="mRestart">처음부터</button>
+    </div>
+    <p class="muted">매 구간이 끝나면 자동으로 저장돼요.</p>`, { w: 460 });
+  bindClose();
+  $('mHelp').onclick = openHelp;
+  $('mSound').onclick = () => { sound.on = !sound.on; try { localStorage.setItem('ice-age-train:sound', sound.on ? '1' : '0'); } catch {} openMenu(); };
+  $('mRestart').onclick = () => {
+    openModal(`<h2>처음부터 할까요?</h2><p>지금 열차는 사라져요. 최고 기록은 남아요.</p><div class="row"><button class="big" id="yes" style="flex:1;font-size:17px">처음부터</button><button class="ghost" data-close style="flex:1;height:48px">그만두기</button></div>`, { w: 420 });
+    bindClose(); $('yes').onclick = () => { closeModal(); startNew(); };
+  };
+}
+function openHelp() {
+  openModal(`
+    <div class="row"><h2>하는 법</h2>${closeBtn}</div>
+    <p><b class="warm">멈추면 얼어 죽어요.</b> 연료·식량·온기를 지키며 하루라도 더 버티세요.</p>
+    <div class="list" style="font-size:14px;line-height:1.5;color:#cdd6e4">
+      <div>1. <b>준비</b> — 승객을 누르고(또는 끌어서) 칸을 누르면 그 칸에서 일해요. 기관차엔 꼭 한 명!</div>
+      <div>2. <b>연료 투입</b> — 고속은 멀리 가지만 연료를 많이 먹어요.</div>
+      <div>3. <b>출발</b> — 하루가 흘러요. 도중에 일이 생기면 골라야 해요. 화면을 누르면 2배속.</div>
+      <div>4. <b>역</b> — 며칠마다 역이 나와요. 승객을 내보내 고철·식량·연료를 찾아요. 오래 뒤질수록 엔진이 식어요.</div>
+      <div>5. <b>칸</b> — 고철로 칸을 붙여요. 난로 칸 옆 칸은 따뜻하고, 온실은 따뜻해야 잘 자라요.</div>
+      <div>6. 날이 갈수록 추워지고, 10일마다 <span class="cold">대혹한</span>이 3일 동안 와요.</div>
+    </div>`, { w: 620 });
+  bindClose();
+}
+
+// ───────────────────────── 승객 고르기·옮기기 ─────────────────────────
+let sel = null; // 고른 승객 id
+function select(p) {
+  if (!p) { sel = null; hidePinfo(); drawTags(); return; }
+  sel = p.id;
+  const pi = $('pinfo');
+  pi.innerHTML = `<div class="row">${portrait(p, 24)}<div style="display:flex;flex-direction:column"><span style="font-size:17px;color:#fff">${esc(p.name)} · ${JOB[p.job].name}</span><span class="muted" style="font-size:12px">${TRAIT[p.trait].name} — ${TRAIT[p.trait].tip}</span></div><button class="pill" id="pClose" aria-label="닫기" style="margin-left:auto;width:36px;padding:0">✕</button></div>
+    <div class="row" style="font-size:13px"><span class="muted">체력</span><div class="meter" style="flex:1"><i style="width:${p.hp}%;background:${p.hp > 50 ? '#8fe08a' : '#ffb35c'}"></i></div><span class="num" style="font-size:12px">${p.hp}</span></div>
+    <div class="muted" style="font-size:12px">${JOB[p.job].tip}${p.sick ? ' · <span class="bad">아파요 (의무실로!)</span>' : ''}</div>
+    <div style="font-size:13px;color:#ffd58a">옮길 칸을 누르세요</div>`;
+  pi.classList.add('show');
+  $('pClose').onclick = () => select(null);
+  document.querySelectorAll('.tag').forEach((t) => t.classList.toggle('drop', canMove(p, +t.dataset.car)));
+}
+function hidePinfo() { $('pinfo').classList.remove('show'); }
+const canMove = (p, i) => i !== p.car && S.cars[i] && workers(i).length < CAR[S.cars[i].t].slots;
+function movePerson(id, i) {
+  const p = S.people.find((q) => q.id === id);
+  if (!p) return select(null);
+  if (i === p.car) return select(null);
+  if (!canMove(p, i)) { toast(`${CAR[S.cars[i].t].name}은(는) 자리가 꽉 찼어요 (${CAR[S.cars[i].t].slots}명).`, '#ff8a7a'); return; }
+  p.car = i; sel = null; hidePinfo(); refresh(); blip(660);
+}
+
+// 캔버스 위 누르기·끌기
+let drag = null;
+function toLogical(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+}
+function personAt(x, y) {
+  for (const p of S.people) { const pos = personPos(p); if (pos && x >= pos.x - 2 && x <= pos.x + 10 && y >= pos.y - 2 && y <= pos.y + 14) return p; }
+  return null;
+}
+function carAt(x, y) {
+  if (y < 140 || y > 186) return -1;
+  for (let i = 0; i < S.cars.length; i++) if (x >= carX(i) && x <= carX(i) + carW(i)) return i;
+  return -1;
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (S && S.phase === 'running' && run) { run.fast = !run.fast; const b = $('btnFast'); if (b) b.textContent = run.fast ? '▶▶ 2배' : '▶ 1배'; return; }
+  if (!S || S.phase !== 'prep') return;
+  const { x, y } = toLogical(e);
+  const p = personAt(x, y);
+  if (p) { drag = { id: p.id, x, y, moved: false }; cv.setPointerCapture(e.pointerId); return; }
+  const c = carAt(x, y);
+  if (c >= 0) { if (sel) movePerson(sel, c); else tapCar(c); }
+  else if (sel) select(null);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const { x, y } = toLogical(e);
+  if (Math.abs(x - drag.x) + Math.abs(y - drag.y) > 3) drag.moved = true;
+  drag.cx = x; drag.cy = y;
+  if (drag.moved) { const c = carAt(x, y); document.querySelectorAll('.tag').forEach((t) => t.classList.toggle('drop', +t.dataset.car === c)); }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  const p = S.people.find((q) => q.id === d.id);
+  if (!d.moved) { select(sel === d.id ? null : p); return; }
+  const { x, y } = toLogical(e);
+  const c = carAt(x, y);
+  if (c >= 0) movePerson(d.id, c); else { drawTags(); }
+});
+cv.addEventListener('pointercancel', () => { drag = null; drawTags(); });
+
+// ───────────────────────── 그리기 (도트) ─────────────────────────
+const R = (x, y, w, h, c, a) => { if (a !== undefined) ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); if (a !== undefined) ctx.globalAlpha = 1; };
+function personRects(p) {
+  const sick = p.sick || p.hp < 35;
+  return [
+    [2, 0, 4, 2, p.hair || '#3b2a20'], [2, 2, 4, 3, sick ? '#d9c7c4' : '#f1c9a5'], [4, 3, 1, 1, '#2a1f1a'],
+    [1, 5, 6, 5, p.coat || '#3d5a7a'], [2, 5, 4, 1, '#b8432f'], [2, 10, 1, 2, '#262630'], [5, 10, 1, 2, '#262630'],
+  ];
+}
+function drawPerson(p, x, y, hl) {
+  const small = p.job === 'kid';
+  if (hl) R(x - 1, y - 1, 10, 14, '#ffd58a', 0.55);
+  for (const [rx, ry, w, h, c] of personRects(p)) {
+    if (small) R(x + 1 + rx * 0.75, y + 3 + ry * 0.75, Math.max(1, Math.round(w * 0.75)), Math.max(1, Math.round(h * 0.75)), c);
+    else R(x + rx, y + ry, w, h, c);
+  }
+}
+// 칸 안 자리
+function personPos(p) {
+  const i = p.car; if (i < 0 || !S.cars[i]) return null;
+  const ws = workers(i); const k = ws.indexOf(p);
+  const x0 = carX(i);
+  let xs;
+  if (i === 0) xs = [42];
+  else if (S.cars[i].t === 'cabin') xs = [22, 30, 38, 14];
+  else if (S.cars[i].t === 'stove') xs = [7, 31];
+  else if (S.cars[i].t === 'green') xs = [12, 28];
+  else xs = [10, 30];
+  return { x: x0 + (xs[k] ?? 4 + k * 8), y: 160 };
+}
+
+// 배경 산 모양 (지역마다 다르게, 매 판 같은 모양)
+function srand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+const bgCache = {};
+function ridge(seed, base, amp, step) {
+  const rr = srand(seed); const pts = [];
+  let x = 0;
+  while (x <= W) { pts.push([x, base - (amp / 3 + rr() * amp * 0.67)]); x += step / 2 + rr() * step / 2; }
+  pts.push([W, pts[0][1]]);
+  return pts;
+}
+function fillRidge(c, pts, base, color) {
+  c.fillStyle = color;
+  for (let x = 0; x < W; x++) {
+    let k = 0; while (k < pts.length - 2 && pts[k + 1][0] < x) k++;
+    const [x1, y1] = pts[k], [x2, y2] = pts[k + 1];
+    const y = Math.round(y1 + (y2 - y1) * ((x - x1) / Math.max(1, x2 - x1)));
+    c.fillRect(x, y, 1, base - y);
+  }
+}
+const PAL = [
+  { sky: ['#2b3f63', '#34507a', '#41638f', '#5378a3', '#6a8fb6', '#86a7c8', '#a6c0da'], far: ['#8da7c2', '#a9bfd5'], mid: ['#c9d8e7', '#dbe6f1'], ground: '#e9f0f7', ground2: '#cbd9e7', pole: '#3a3f4a' },
+  { sky: ['#232a3a', '#2c3548', '#384358', '#465268', '#56637a', '#6a778c', '#8390a3'], far: ['#4a5468', '#5c6679'], mid: ['#9aa6b8', '#b8c3d2'], ground: '#d9e0ea', ground2: '#b7c2d0', pole: '#2a2e36' },
+  { sky: ['#1f3a55', '#26486a', '#2f5880', '#3c6a94', '#4f80a8', '#6a98bc', '#8cb3d0'], far: ['#6f9fc4', '#8cb8d8'], mid: ['#b6d6ec', '#cfe6f5'], ground: '#e6f2fb', ground2: '#c2dcef', pole: '#2c3a4a' },
+  { sky: ['#03050b', '#060a14', '#0a1020', '#0e172c', '#131f38', '#192845', '#1f3152'], far: ['#1a2640', '#22304d'], mid: ['#2c3c5a', '#34466a'], ground: '#3f5276', ground2: '#33456a', pole: '#0c1018' },
+];
+function buildBg(region) {
+  if (bgCache[region]) return bgCache[region];
+  const P = PAL[region];
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const far = mk(), mid = mk(), gnd = mk();
+  const f = far.getContext('2d'), m = mid.getContext('2d'), g = gnd.getContext('2d');
+  if (region === 1) {
+    // 얼어붙은 도시: 빌딩 실루엣
+    const rr = srand(41); let x = 0;
+    while (x < W) { const w = 14 + Math.floor(rr() * 22), h = 30 + Math.floor(rr() * 60); f.fillStyle = P.far[x % 2 ? 0 : 1]; f.fillRect(x, 150 - h, w, h); f.fillStyle = '#eef3f9'; f.fillRect(x, 150 - h, w, 2); for (let wy = 150 - h + 6; wy < 146; wy += 7) for (let wx = x + 3; wx < x + w - 3; wx += 5) if (rr() < 0.12) { f.fillStyle = '#ffd58a'; f.fillRect(wx, wy, 2, 2); } x += w + 2 + Math.floor(rr() * 6); }
+  } else if (region === 2) {
+    fillRidge(f, ridge(77, 150, 100, 26), 150, P.far[0]);
+    fillRidge(f, ridge(78, 150, 50, 18), 150, P.far[1]);
+  } else {
+    fillRidge(f, ridge(3 + region, 150, 58, 40), 150, P.far[0]);
+    fillRidge(f, ridge(9 + region, 150, 30, 30), 150, P.far[1]);
+  }
+  m.fillStyle = P.mid[0]; m.fillRect(0, 150, W, 14);
+  fillRidge(m, ridge(5 + region * 3, 165, 16, 26), 165, P.mid[1]);
+  for (let px = 30; px < W; px += 120) { m.fillStyle = P.pole; m.fillRect(px, 128, 2, 40); m.fillRect(px - 5, 132, 12, 1); }
+  for (let px = 70; px < W; px += 95) { m.fillStyle = P.pole; m.fillRect(px, 150, 1, 14); m.fillRect(px - 2, 154, 2, 1); m.fillRect(px + 1, 152, 3, 1); }
+  const rr = srand(99);
+  for (let px = 0; px < W; px += 8) { g.fillStyle = '#4a3a30'; g.fillRect(px, 186, 4, 2); }
+  for (let i = 0; i < 26; i++) { g.fillStyle = P.ground2; g.fillRect(Math.floor(rr() * 478), 194 + Math.floor(rr() * 68), 3 + Math.floor(rr() * 6), 1); }
+  return (bgCache[region] = { far, mid, gnd, P });
+}
+const flakes = Array.from({ length: 80 }, () => ({ x: Math.random() * 540 - 60, y: Math.random() * H, s: 0.6 + Math.random() * 0.8 }));
+const stars = Array.from({ length: 60 }, () => ({ x: rnd(0, 479), y: rnd(0, 120), a: pick([0.4, 0.7, 1]) }));
+
+let scroll = { far: 0, mid: 0, gnd: 0 }, last = 0, time = 0;
+function tileLayer(img, off) {
+  const o = ((off % W) + W) % W;
+  ctx.drawImage(img, o, 0); ctx.drawImage(img, o - W, 0);
+}
+function drawShell(x, wall, hp) {
+  R(x - 1, 146, 50, 3, '#1f1c24'); R(x, 148, 48, 30, '#2d2a32'); R(x + 2, 151, 44, 23, wall); R(x + 2, 172, 44, 2, '#3a261b');
+  R(x + 1, 178, 46, 3, '#1f1c24'); R(x + 1, 165, 1, 2, '#7a3b2a');
+  for (const wx of [x + 5, x + 37]) { R(wx, 181, 6, 4, '#15131a'); R(wx + 2, 182, 2, 2, '#6b6f7a'); }
+  R(x - 4, 174, 4, 2, '#15131a');
+  if (hp < 50) { R(x + 8, 148, 3, 2, '#15131a'); R(x + 30, 176, 4, 2, '#15131a'); }
+  if (hp <= 0) { R(x + 2, 151, 44, 23, '#0b0d12', 0.45); R(x + 20, 148, 2, 26, '#15131a'); }
+}
+function drawFrost(x, t) {
+  if (t >= 4) return;
+  const a = t < -4 ? 1 : 0.7;
+  R(x + 2, 151, 44, 23, '#9cc3e6', t < 0 ? 0.2 : 0.12);
+  R(x + 2, 151, 7, 2, '#dcecf7', a); R(x + 2, 153, 3, 3, '#dcecf7', a); R(x + 39, 151, 7, 2, '#dcecf7', a); R(x + 43, 153, 3, 3, '#dcecf7', a);
+  if (t < 0) { R(x + 2, 170, 2, 2, '#dcecf7', a); R(x + 44, 168, 2, 4, '#dcecf7', a); }
+}
+function drawCar(i, flick) {
+  const c = S.cars[i], x = carX(i), t = carTemp(i), warm = t >= 8;
+  if (c.t === 'loco') return drawLoco(x, flick);
+  const wall = warm ? '#5a3726' : t >= 2 ? '#4a4a4c' : '#3c5670';
+  drawShell(x, c.t === 'stove' ? '#64391f' : wall, c.hp);
+  if (warm && c.hp > 0) { R(x + 14, 152, 20, 10, '#ffb35c', 0.16); R(x + 22, 151, 4, 1, '#ffd58a'); }
+  if (c.t === 'cabin') {
+    R(x + 28, 155, 12, 8, '#8a5a3c'); R(x + 29, 156, 10, 6, '#22355a'); R(x + 31, 157, 1, 1, '#e9f0f7');
+    R(x + 3, 161, 10, 2, '#8a5a3c'); R(x + 3, 167, 10, 2, '#8a5a3c'); R(x + 3, 155, 1, 17, '#6e462f'); R(x + 12, 155, 1, 17, '#6e462f');
+    R(x + 4, 159, 8, 2, '#9e3b32'); R(x + 4, 165, 8, 2, '#3f6e8a');
+  } else if (c.t === 'stove') {
+    R(x + 4, 152, 40, 20, '#ff9a3c', 0.18);
+    R(x + 21, 151, 3, 12, '#232026'); R(x + 18, 163, 10, 9, '#232026');
+    const lit = c.hp > 0 && S.fuel > 0;
+    R(x + 20, 165, 6, 5, lit ? '#ff7a1f' : '#3a2a26');
+    if (lit && flick) R(x + 21, 166, 4, 3, '#ffd15a');
+    R(x + 40, 166, 4, 6, '#4a3426'); R(x + 40, 164, 4, 2, '#2b2b2b');
+  } else if (c.t === 'green') {
+    R(x + 4, 168, 40, 4, '#5a3b2a');
+    const ok = greenEff(i);
+    [6, 18, 30, 40].forEach((px, k) => { R(x + px, 164, 1, 4, ok > 0.3 ? '#4f7a45' : '#6b6b55'); R(x + px - 1, 163, 3, 2, ok > 0.6 ? '#6f9e5a' : ok > 0.3 ? '#7d8f6a' : '#8a8a7a'); if (ok > 0.8 && k % 2) R(x + px, 162, 1, 1, '#d0453a'); });
+  } else if (c.t === 'store') {
+    for (const [bx, by] of [[4, 164], [12, 164], [8, 158], [36, 164], [40, 158]]) { R(x + bx, by, 7, 6, '#8a6d52'); R(x + bx, by, 7, 1, '#a88a6a'); R(x + bx + 3, by + 2, 1, 2, '#5a4532'); }
+    R(x + 22, 168, 6, 4, '#1a1a1f'); R(x + 23, 167, 4, 1, '#1a1a1f');
+  } else if (c.t === 'shop') {
+    R(x + 4, 165, 18, 2, '#6b5a4e'); R(x + 5, 167, 2, 5, '#4a3e36'); R(x + 19, 167, 2, 5, '#4a3e36');
+    R(x + 8, 162, 4, 3, '#9aa3b0'); R(x + 14, 163, 5, 2, '#6b6f7a');
+    R(x + 34, 156, 10, 8, '#3a3f4a'); for (let k = 0; k < 4; k++) R(x + 35 + k * 2, 157, 1, 5, '#9aa3b0');
+    if (flick && workers(i).length) R(x + 12, 160, 1, 1, '#ffd15a');
+  } else if (c.t === 'med') {
+    R(x + 4, 166, 16, 2, '#e8e4dc'); R(x + 4, 168, 1, 4, '#9aa3b0'); R(x + 19, 168, 1, 4, '#9aa3b0'); R(x + 5, 164, 6, 2, '#cfd8e2');
+    R(x + 33, 154, 7, 7, '#e8e4dc'); R(x + 36, 155, 1, 5, '#d0453a'); R(x + 34, 157, 5, 1, '#d0453a');
+  } else if (c.t === 'tower') {
+    R(x + 18, 140, 12, 8, '#2d2a32'); R(x + 16, 139, 16, 2, '#1f1c24'); R(x + 20, 142, 8, 4, '#22355a');
+    R(x + 23, 148, 2, 24, '#6e462f'); for (let k = 0; k < 4; k++) R(x + 22, 152 + k * 5, 4, 1, '#6e462f');
+  }
+  drawFrost(x, t);
+}
+function drawLoco(x, flick) {
+  ctx.fillStyle = '#7a3b2a'; ctx.beginPath(); ctx.moveTo(x + 4, 172); ctx.lineTo(x - 2, 172); ctx.lineTo(x - 6, 181); ctx.lineTo(x + 4, 181); ctx.fill();
+  R(x + 2, 155, 34, 19, '#2d2a32'); R(x + 2, 155, 34, 2, '#3a3640'); R(x + 12, 155, 1, 19, '#7a3b2a'); R(x + 26, 155, 1, 19, '#7a3b2a');
+  R(x + 7, 143, 6, 12, '#1f1c24'); R(x + 5, 141, 10, 3, '#1f1c24'); R(x + 20, 151, 6, 4, '#3a3640');
+  R(x, 159, 3, 4, '#ffe9a8');
+  ctx.globalAlpha = S.phase === 'running' || regionOf(S.day) === 3 ? 0.2 : 0.1; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.moveTo(x, 159); ctx.lineTo(x - 60, 148); ctx.lineTo(x - 60, 178); ctx.lineTo(x, 163); ctx.fill(); ctx.globalAlpha = 1;
+  R(x + 33, 144, 24, 3, '#1f1c24'); R(x + 34, 146, 21, 32, '#2d2a32'); R(x + 36, 150, 17, 22, '#5a3726'); R(x + 36, 172, 17, 2, '#3a261b');
+  R(x + 36, 151, 17, 12, '#ff9a3c', 0.18);
+  R(x + 36, 163, 5, 7, '#232026'); R(x + 37, 165, 3, 4, S.fuel > 0 ? '#ff8a2a' : '#3a2a26'); if (flick && S.fuel > 0) R(x + 37, 166, 3, 2, '#ffd15a');
+  const coal = Math.min(6, Math.ceil(S.fuel / 10)); for (let k = 0; k < coal; k++) R(x + 47 + (k % 3) * 2, 170 - Math.floor(k / 3) * 2, 2, 2, '#141218');
+  R(x + 2, 174, 52, 4, '#1f1c24');
+  for (const wx of [x + 5, x + 17, x + 40]) { R(wx, 177, 8, 8, '#15131a'); R(wx + 3, 180, 2, 2, '#9e3b32'); }
+  R(x + 5, 180, 44, 1, '#6b6f7a');
+  if (S.engineBroken) { R(x + 22, 147, 3, 3, '#9aa3b0', 0.8); }
+}
+let smoke = [];
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; time += dt;
+  if (S) {
+    const moving = S.phase === 'running' && !(run && run.paused) && !S._stoppedRun;
+    const sp = moving ? ([0.7, 1, 1.4][S.speed]) * (run && run.fast ? 2 : 1) : (S.phase === 'station' ? 0 : 0);
+    scroll.far += dt * 6 * sp; scroll.mid += dt * 20 * sp; scroll.gnd += dt * 150 * sp;
+    if (moving || S.phase === 'prep' || S.phase === 'station') { if (Math.random() < dt * (moving ? 3 : 1.2) && S.fuel > 0) smoke.push({ x: 15, y: 135, a: 0.85, vx: moving ? 30 : 6, vy: -12 }); }
+    smoke.forEach((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.a -= dt * 0.45; });
+    smoke = smoke.filter((s) => s.a > 0);
+    render(moving);
+  }
+  requestAnimationFrame(frame);
+}
+function render(moving) {
+  const region = regionOf(S.day);
+  const bg = buildBg(region), P = bg.P;
+  P.sky.forEach((c, i) => R(0, i * 22, W, i < 6 ? 22 : 40, c));
+  if (region === 3) {
+    stars.forEach((s) => R(s.x, s.y, 1, 1, '#e8f0ff', s.a));
+    const t = time * 0.4; for (let x = 0; x < W; x += 2) { const y = 40 + Math.sin(x / 40 + t) * 10; R(x, y, 2, 14, '#6fe0a8', 0.12 + 0.06 * Math.sin(x / 25 + t * 2)); }
+  } else { R(372, 52, 14, 14, '#eef3f9', 0.5); R(370, 54, 18, 10, '#eef3f9', 0.3); }
+  tileLayer(bg.far, scroll.far);
+  tileLayer(bg.mid, scroll.mid);
+  R(0, 164, W, 106, P.ground); R(0, 184, W, 1, '#3d4350'); R(0, 185, W, 1, '#8a93a3'); R(0, 188, W, 4, P.ground2);
+  tileLayer(bg.gnd, scroll.gnd);
+  if (S.phase === 'station' || S.phase === 'explore') drawStation();
+  // 열차
+  const shake = moving && Math.floor(time * 4) % 2 ? 1 : 0;
+  const flick = Math.floor(time * 5) % 2 === 0;
+  ctx.save(); ctx.translate(0, shake);
+  for (let i = 0; i < S.cars.length; i++) drawCar(i, flick);
+  if (region === 3) {
+    S.cars.forEach((c, i) => { const x = carX(i); R(x, 146, carW(i), 35, '#02040a', 0.4); if (carTemp(i) >= 8) R(x + 8, 152, 32, 18, '#ff9a3c', 0.3); });
+  }
+  // 승객
+  const bob = Math.floor(time * 1.7) % 2;
+  S.people.forEach((p, k) => {
+    if (drag && drag.moved && drag.id === p.id) return;
+    if (S.phase === 'explore' && expl && expl.team.includes(p.id)) return;
+    const pos = personPos(p); if (!pos) return;
+    const shiver = carTemp(p.car) < 0 && Math.floor(time * 8 + k) % 2;
+    drawPerson(p, pos.x + (shiver ? 1 : 0), pos.y - ((bob + k) % 2 && !shiver ? 1 : 0), sel === p.id);
+  });
+  ctx.restore();
+  if (S.phase === 'explore' && expl) drawWalkers();
+  smoke.forEach((s) => R(s.x, s.y, 7, 5, '#d7dee8', Math.max(0, s.a)));
+  if (drag && drag.moved) { const p = S.people.find((q) => q.id === drag.id); if (p) drawPerson(p, drag.cx - 4, drag.cy - 8, true); }
+  // 눈
+  const sn = moving ? 3 : 1;
+  flakes.forEach((f) => { f.y += f.s * 0.6 * (moving ? 1.4 : 1); f.x += f.s * 0.3 * sn; if (f.y > H) { f.y = -2; f.x = Math.random() * 540 - 60; } if (f.x > W) f.x -= 540; R(f.x, f.y, 1, 1, '#ffffff', 0.8); });
+  if (coldSnap()) R(0, 0, W, H, '#bfe0ff', 0.08);
+}
+function drawStation() {
+  const x = 268, y = 198;
+  R(x - 6, y + 36, 110, 4, '#cbd9e7');
+  R(x, y + 8, 80, 30, '#6b5a4e'); R(x, y + 8, 80, 2, '#4f4239');
+  ctx.fillStyle = '#3a2f2a'; ctx.beginPath(); ctx.moveTo(x - 6, y + 9); ctx.lineTo(x + 86, y + 9); ctx.lineTo(x + 76, y); ctx.lineTo(x + 4, y); ctx.fill();
+  R(x + 2, y - 2, 76, 3, '#eef3f9'); R(x - 6, y + 7, 92, 2, '#eef3f9');
+  for (const wx of [x + 8, x + 56]) { R(wx, y + 16, 14, 12, '#1a1f2a'); R(wx, y + 21, 14, 2, '#8a6d52'); R(wx + 5, y + 16, 2, 12, '#8a6d52'); }
+  R(x + 33, y + 18, 14, 20, '#2a1f1a'); R(x + 34, y + 19, 12, 19, '#120e0c');
+  R(x + 26, y + 11, 28, 5, '#c9b48a'); R(x + 6, y + 36, 20, 3, '#eef3f9'); R(x + 60, y + 35, 24, 4, '#eef3f9');
+  [[118, 192], [132, 196], [146, 200], [162, 204], [178, 208], [194, 212], [212, 216], [230, 222], [248, 228], [262, 232]].forEach(([px, py]) => { R(px, py, 2, 1, '#9fb2c8'); R(px + 3, py + 1, 2, 1, '#9fb2c8'); });
+}
+function drawWalkers() {
+  const k = expl.walk; // 0 → 1 (역까지 걸어감) → 다시 0
+  expl.team.forEach((id, n) => {
+    const p = S.people.find((q) => q.id === id); if (!p) return;
+    const t = clamp(k - n * 0.08, 0, 1);
+    const x = 118 + t * 150 + n * 6, y = 180 + t * 46;
+    drawPerson(p, x, y - (Math.floor(time * 6 + n) % 2), false);
+  });
+}
+
+// ───────────────────────── 구간 진행 ─────────────────────────
+let run = null;
+function depart() {
+  if (S.phase !== 'prep') return;
+  select(null);
+  if (!workers(0).length) {
+    openModal(`<h2>기관차가 비어 있어요</h2><p>아무도 없으면 속도가 절반이에요. 그래도 출발할까요?</p><div class="row"><button class="big" id="yes" style="flex:1;font-size:17px">그래도 출발</button><button class="ghost" data-close style="flex:1;height:48px">돌아가기</button></div>`, { w: 440 });
+    bindClose(); $('yes').onclick = () => { closeModal(); go(); };
+    return;
+  }
+  go();
+}
+function go() {
+  const before = { fuel: S.fuel, food: S.food, heat: S.heat, scrap: S.scrap, hope: S.hope };
+  const r = simulate();
+  S._km = r.km;
+  S._stoppedRun = r.stopped;
+  if (S.engineBroken) S.engineBroken--;
+  applyDelta(r.d);
+  const after = { fuel: S.fuel, food: S.food, heat: S.heat, scrap: S.scrap, hope: S.hope };
+  // 식량이 모자라면 tickPeople 에서 처리하도록 음수를 기억해요
+  S._hungry = before.food + r.d.food < 0;
+  S.phase = 'running';
+  run = { t: 0, dur: 11, before, after, r, ev: rollEvent(), evAt: 0.45 + Math.random() * 0.2, fast: false, skip: false, paused: false, done: false };
+  shown = { ...before };
+  drawTags(); drawTop(); drawBottomRun(0);
+  if (r.stopped) toast('연료가 없어 열차가 멈춰 있어요! 열차가 식어 가요…', '#ff8a7a', 4000);
+  chug();
+  tickRun();
+}
+function tickRun() {
+  let prev = performance.now();
+  const step = (now) => {
+    if (!run || run.done) return;
+    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+    if (!run.paused) {
+      run.t += dt * (run.fast ? 2 : 1) * (run.skip ? 40 : 1);
+      const p = clamp(run.t / run.dur, 0, 1);
+      for (const k in run.before) shown[k] = run.before[k] + (run.after[k] - run.before[k]) * p;
+      if (Math.floor(run.t * 2) !== Math.floor((run.t - dt) * 2)) drawTop();
+      setProg(p);
+      // 일하는 모습: 가끔 숫자가 떠올라요
+      if (!run.skip && Math.random() < dt * 0.8) workFloat();
+      if (run.ev && p >= run.evAt) { const id = run.ev; run.ev = null; run.paused = true; showEvent(id); }
+      if (p >= 1) { run.done = true; arrive(); return; }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function workFloat() {
+  const opts = [];
+  S.cars.forEach((c, i) => {
+    const x = carX(i) * 2 + carW(i) - 30;
+    if (c.t === 'loco') opts.push([x, 226, '−연료', '#ff8a7a']);
+    if (c.t === 'stove' && c.hp > 0) opts.push([x, 226, '+온기', '#ffb35c']);
+    if (c.t === 'green' && greenEff(i) > 0.2 && workers(i).length) opts.push([x, 226, '+식량', '#8fe08a']);
+    if (c.t === 'shop' && workers(i).length) opts.push([x, 226, '+고철', '#cdd6e4']);
+  });
+  if (opts.length) floatText(...pick(opts));
+}
+function showEvent(id) {
+  const ev = EVENTS.find((e) => e.id === id);
+  const opts = ev.opts();
+  blip(330);
+  openModal(`
+    <div class="row"><span class="badge">EVENT</span><h2>${ev.title}</h2>${S.cars.some((c, i) => c.t === 'tower' && workers(i).length) ? '<span class="muted" style="margin-left:auto">망루 보고</span>' : ''}</div>
+    <p>${ev.text}</p>
+    <div class="grid2">${opts.map((o, i) => `<button class="choice" data-o="${i}"><span class="a">${o.a}</span><span class="b">${o.b}</span></button>`).join('')}</div>`, { border: '#ffd58a', w: 520, lock: true });
+  $('card').querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => {
+    const before = { fuel: S.fuel, food: S.food, heat: S.heat, scrap: S.scrap, hope: S.hope };
+    const msg = opts[+b.dataset.o].do();
+    // 이벤트로 바뀐 만큼 결과에 더해요
+    for (const k in before) { const d = S[k] - before[k]; run.after[k] = S[k]; run.r.d[k] = (run.r.d[k] || 0) + d; shown[k] += d; }
+    run.r.notes.push(`${ev.title} — ${msg.trim()}`);
+    closeModal(); drawTop();
+    toast(msg.trim(), '#ffd58a', 3200);
+    run.paused = false;
+  }));
+}
+function arrive() {
+  shown = null;
+  S._stoppedRun = false;
+  const r = run.r;
+  const km = Math.max(0, S._km || 0);
+  S.km += km; r.km = km;
+  delete S._km;
+  if (S._hungry) { S.food = -1; r.notes.push('식량이 모자라 모두 배를 곯았어요.'); }
+  delete S._hungry;
+  tickPeople(r);
+  if (r.stopped) S.stopped++; else S.stopped = 0;
+  // 아이가 어른이 돼요
+  const grown = S.people.find((p) => p.job === 'kid' && p.age >= 10);
+  S.day++;
+  run = null;
+  S.phase = 'result';
+  $('bottom').innerHTML = `<span class="num" style="font-size:18px;color:#fff">DAY ${S.day - 1} 도착</span><span class="num muted">${S.km.toLocaleString()}KM</span>`;
+  const over = !S.people.length || (S.fuel <= 0 && S.heat <= 0) || S.stopped >= 3;
+  drawTop();
+  if (over) return gameOver(r);
+  const station = S.day >= S.nextStation;
+  showResult(r, station, grown);
+}
+function deltaRow(k, label, v) {
+  if (!v) return '';
+  return `<div class="item">${icon(k)}<span>${label}</span><span class="r num ${v > 0 ? 'good' : 'bad'}">${v > 0 ? '+' : ''}${Math.round(v)}</span></div>`;
+}
+function showResult(r, station, grown) {
+  if (station) S.phase = 'station';
+  const d = r.d;
+  const keys = [['fuel', '연료'], ['food', '식량'], ['heat', '온기'], ['scrap', '고철'], ['hope', '희망']];
+  const gain = keys.filter(([k]) => d[k] > 0).map(([k, l]) => deltaRow(k, l, d[k])).join('');
+  const loss = keys.filter(([k]) => d[k] < 0).map(([k, l]) => deltaRow(k, l, d[k])).join('');
+  const notes = [...new Set(r.notes)].concat(r.hurt.slice(0, 3)).map((n) => `<div class="item" style="font-size:13px;color:#cdd6e4">${esc(n)}</div>`).join('');
+  const died = r.died.length ? `<div class="item" style="background:#3a1a1e;color:#ffb3aa">${r.died.map(esc).join(', ')} — 떠났어요. 다시 돌아오지 않아요.</div>` : '';
+  openModal(`
+    <div class="row" style="align-items:baseline;gap:10px"><span class="num" style="font-size:24px;color:#fff">DAY ${S.day - 1}</span><span style="font-size:20px">도착</span><span class="num muted" style="margin-left:auto">${S.km.toLocaleString()}KM (+${r.km})</span></div>
+    <div class="grid2" style="gap:16px">
+      <div class="list"><span class="good" style="font-size:13px">얻은 것</span>${gain || '<div class="item muted">없어요</div>'}</div>
+      <div class="list"><span class="bad" style="font-size:13px">잃은 것</span>${loss || '<div class="item muted">없어요</div>'}</div>
+    </div>
+    ${died}${notes}
+    <div class="line"></div>
+    ${station ? `<div class="list"><span style="font-size:18px;color:#fff">${stationName()}이(가) 보인다</span><span class="muted">승객 2~3명을 내보내 1~3번 뒤질 수 있어요. 오래 뒤질수록 엔진이 식어요.</span></div>
+      <div class="row"><button class="big" id="rExplore" style="flex:1;font-size:18px">탐색하기</button><button class="ghost" id="rNext" style="flex:1;height:48px;font-size:17px">지나치고 다음 날로</button></div>`
+      : `<button class="big" id="rNext" style="font-size:18px">다음 날 준비</button>`}`, { dim: true, w: 560, lock: true });
+  const next = () => { closeModal(); if (station) passStation(); if (grown) growUp(grown); else toPrep(); };
+  $('rNext').onclick = next;
+  if (station) $('rExplore').onclick = () => { closeModal(); openExplore(grown); };
+}
+const STATION_NAMES = ['북방 7역', '버려진 간이역', '얼음 화물 기지', '무너진 정비창', '눈 덮인 마을역', '옛 탄광역', '유령 시장역', '등대 아래 역'];
+function stationName() { return STATION_NAMES[(S.nextStation * 7 + S.seed) % STATION_NAMES.length]; }
+function passStation() {
+  S.stationGap = Math.min(6, 2 + Math.floor(S.day / 8));
+  S.nextStation = S.day + S.stationGap;
+}
+function toPrep() {
+  S.phase = 'prep';
+  save();
+  refresh();
+  if (coldSnap() && !coldSnap(S.day - 1)) toast('대혹한이 왔어요! 3일 동안 기온이 크게 떨어져요.', '#6fb3ff', 4200);
+  else if (daysToSnap() === 1) toast('내일부터 대혹한이에요. 연료와 온기를 넉넉히!', '#6fb3ff', 3600);
+  const prevRegion = regionOf(S.day - 1), reg = regionOf(S.day);
+  if (reg !== prevRegion) toast(`새 지역: ${REGIONS[reg].name}`, '#ffd58a', 3600);
+  hintCheck();
+}
+function hintCheck() {
+  const cold = S.cars.findIndex((c, i) => i > 0 && carTemp(i) < 0 && workers(i).length);
+  if (!workers(0).length) toast('기관차가 비어 있어요. 승객 한 명을 기관차로 옮겨 주세요.', '#ffd58a', 3600);
+  else if (cold > 0) toast(`${CAR[S.cars[cold].t].name}이(가) 영하예요. 승객이 얼고 있어요!`, '#6fb3ff', 3600);
+  else if (S.fuel < fuelCost()) toast('연료가 모자라요. 역에서 연료를 찾아야 해요.', '#ff8a7a', 3600);
+}
+function growUp(p) {
+  const jobs = ['mech', 'hunter', 'cook', 'driver', 'doctor'];
+  openModal(`
+    <div class="row">${portrait(p, 28)}<div style="display:flex;flex-direction:column"><h2>${esc(p.name)}이(가) 어른이 되었다</h2><span class="muted">열차에서 10일을 버틴 아이. 이제 일을 맡을 수 있어요.</span></div></div>
+    <div class="grid3">${jobs.map((j) => `<button class="choice" data-j="${j}"><span class="a">${JOB[j].name}</span><span class="b">${JOB[j].tip}</span></button>`).join('')}</div>`, { w: 600, border: '#8fe08a', lock: true });
+  $('card').querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => { p.job = b.dataset.j; p.age = -1; S.hope = clamp(S.hope + 6, 0, 100); closeModal(); toPrep(); toast(`${p.name}이(가) ${JOB[p.job].name}이(가) 되었어요. 희망 +6`, '#8fe08a'); }));
+}
+
+// ───────────────────────── 정차·탐색 ─────────────────────────
+let expl = null;
+function openExplore(grown) {
+  S.phase = 'station';
+  drawTags();
+  const picked = new Set();
+  let rounds = 1;
+  const render = () => {
+    const loot = [['고철 1~3', '식량 1~3', '연료 2~4'], ['고철 2~5', '식량 2~5', '연료 4~7'], ['고철 4~7', '식량 4~8', '연료 6~10']][rounds - 1].join(' · ');
+    const risk = [12, 25, 42][rounds - 1] - (Array.from(picked).some((id) => S.people.find((p) => p.id === id).job === 'hunter') ? 6 : 0);
+    openModal(`
+      <div class="row"><h2>탐색 보내기</h2><span class="muted">${stationName()} · 승객 2~3명 · 선택 ${picked.size}/3</span></div>
+      <div class="grid3">${S.people.map((p) => `<button class="choice ${picked.has(p.id) ? 'sel' : ''}" data-p="${p.id}" aria-pressed="${picked.has(p.id)}" style="flex-direction:row;align-items:center;gap:8px">${portrait(p, 16)}<span style="display:flex;flex-direction:column"><span style="font-size:14px">${esc(p.name)} · ${JOB[p.job].name}</span><span class="b">체력 ${p.hp}${p.trait === 'coward' ? ' · 겁쟁이' : ''}</span></span></button>`).join('')}</div>
+      <div class="row" style="gap:10px"><span class="muted">탐색 횟수</span>
+        <div class="seg" role="group" aria-label="탐색 횟수">${[1, 2, 3].map((k) => `<button data-r="${k}" class="${k === rounds ? 'on' : ''}" style="width:52px">${k}회</button>`).join('')}</div>
+        <span style="font-size:12px;line-height:1.4">예상 ${loot}<br><span class="bad">다칠 위험 ${risk}% · 엔진 냉각 온기 −${rounds * 6}</span></span></div>
+      <div class="row"><button class="big" id="eGo" style="flex:1;font-size:18px" ${picked.size < 2 ? 'disabled' : ''}>내보내기</button><button class="ghost" id="eNo" style="flex:1;height:48px;font-size:16px">그냥 출발</button></div>`, { w: 640, lock: true });
+    $('card').querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => { const id = +b.dataset.p; if (picked.has(id)) picked.delete(id); else if (picked.size < 3) picked.add(id); render(); }));
+    $('card').querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => { rounds = +b.dataset.r; render(); }));
+    $('eNo').onclick = () => { closeModal(); passStation(); if (grown) growUp(grown); else toPrep(); };
+    $('eGo').onclick = () => { closeModal(); doExplore([...picked], rounds, risk, grown); };
+  };
+  render();
+}
+function doExplore(team, rounds, risk, grown) {
+  S.phase = 'explore';
+  expl = { team, walk: 0 };
+  const t0 = performance.now();
+  const dur = 2600 + rounds * 900;
+  const anim = (now) => {
+    const k = (now - t0) / dur;
+    expl.walk = k < 0.45 ? k / 0.45 : k < 0.55 ? 1 : Math.max(0, 1 - (k - 0.55) / 0.45);
+    if (k < 1) requestAnimationFrame(anim); else finishExplore(team, rounds, risk, grown);
+  };
+  requestAnimationFrame(anim);
+  toast(`${team.length}명이 ${stationName()}으로 걸어가요…`, '#c9b48a', dur);
+}
+function finishExplore(team, rounds, risk, grown) {
+  expl = null;
+  const g = { scrap: 0, food: 0, fuel: 0 };
+  const R3 = [[1, 3, 1, 3, 2, 4], [2, 5, 2, 5, 4, 7], [4, 7, 4, 8, 6, 10]][rounds - 1];
+  const bonus = (team.length === 3 ? 1.25 : 1) * (1 + Math.min(0.6, S.day * 0.03));
+  g.scrap = Math.round(rnd(R3[0], R3[1]) * bonus); g.food = Math.round(rnd(R3[2], R3[3]) * bonus); g.fuel = Math.round(rnd(R3[4], R3[5]) * bonus);
+  const notes = [];
+  const people = team.map((id) => S.people.find((p) => p.id === id)).filter(Boolean);
+  if (people.some((p) => p.job === 'hunter') && Math.random() < 0.5) { g.food += 3; notes.push('사냥꾼이 얼음 토끼를 잡았어요 (식량 +3).'); }
+  // 위험
+  let wolves = false;
+  people.forEach((p) => {
+    const rr = risk + (p.trait === 'coward' ? 10 : 0);
+    if (Math.random() * 100 < rr) { const n = rnd(15, 35); p.hp = clamp(p.hp - n, 0, 100); notes.push(`${p.name}이(가) 다쳤어요 (체력 −${n}).`); }
+  });
+  if (rounds >= 2 && Math.random() < 0.18 + rounds * 0.05) wolves = true;
+  applyDelta({ scrap: g.scrap, food: g.food, fuel: g.fuel, heat: -rounds * 6 });
+  const finish = (extra) => {
+    S.people = S.people.filter((p) => { if (p.hp > 0) return true; S.lost.push({ id: p.id, name: p.name, job: p.job, day: S.day }); notes.push(`${p.name}이(가) 돌아오지 못했어요.`); S.hope = clamp(S.hope - 15, 0, 100); return false; });
+    passStation();
+    drawTop();
+    openModal(`
+      <div class="row"><h2>탐색 결과</h2><span class="muted">${stationName()}</span></div>
+      <div class="list">${deltaRow('scrap', '고철', g.scrap)}${deltaRow('food', '식량', g.food)}${deltaRow('fuel', '연료', g.fuel)}${deltaRow('heat', '엔진이 식음 (온기)', -rounds * 6)}</div>
+      ${[...notes, ...(extra ? [extra] : [])].map((n) => `<div class="item" style="font-size:13px;color:#cdd6e4">${esc(n)}</div>`).join('')}
+      <button class="big" id="xOk" style="font-size:18px">다음 날 준비</button>`, { dim: true, w: 520, lock: true });
+    $('xOk').onclick = () => { closeModal(); if (!S.people.length) return gameOver({ notes: [] }); if (grown && S.people.includes(grown)) growUp(grown); else toPrep(); };
+  };
+  if (wolves) {
+    const hunter = people.some((p) => p.job === 'hunter');
+    openModal(`<div class="row"><span class="badge">EVENT</span><h2>얼음 늑대 무리!</h2></div><p>돌아오는 길에 늑대들이 따라붙었다.</p>
+      <div class="grid2"><button class="choice" data-w="0"><span class="a">${hunter ? '사냥꾼이 맞선다' : '맞서 싸운다'}</span><span class="b">${hunter ? '고기를 얻을 수도 · 다칠 위험 낮음' : '다칠 위험 높음'}</span></button>
+      <button class="choice" data-w="1"><span class="a">짐을 버리고 뛴다</span><span class="b">찾은 식량 절반을 잃음</span></button></div>`, { border: '#ff8a7a', w: 520, lock: true });
+    $('card').querySelectorAll('[data-w]').forEach((b) => (b.onclick = () => {
+      let extra;
+      if (b.dataset.w === '0') {
+        if (Math.random() < (hunter ? 0.75 : 0.4)) { applyDelta({ food: 5 }); extra = '늑대를 쫓아냈어요! 고기도 얻었어요 (식량 +5).'; }
+        else { const p = pick(people); p.hp = clamp(p.hp - 30, 0, 100); extra = `${p.name}이(가) 물렸어요 (체력 −30).`; }
+      } else { const lostFood = Math.ceil(g.food / 2); applyDelta({ food: -lostFood }); g.food -= lostFood; extra = `도망쳤지만 식량 ${lostFood}을(를) 잃었어요.`; }
+      finish(extra);
+    }));
+  } else finish();
+}
+
+// ───────────────────────── 게임 오버 ─────────────────────────
+function gameOver(r) {
+  S.phase = 'over';
+  const b = best();
+  const days = S.day - 1;
+  const newBest = days > b.day || S.km > b.km;
+  try { localStorage.setItem(BKEY, JSON.stringify({ day: Math.max(b.day, days), km: Math.max(b.km || 0, S.km) })); } catch {}
+  try { localStorage.removeItem(SKEY); } catch {}
+  const longest = S.people[0] || S.lost.slice().sort((a, c) => c.day - a.day)[0];
+  const cause = !S.people.length ? '마지막 승객까지 떠났다.' : S.fuel <= 0 ? '연료가 바닥나 열차가 멈췄다. 엔진이 식고, 창마다 성에가 덮였다.' : '열차가 너무 오래 멈춰 있었다.';
+  thud();
+  openModal(`
+    <div class="row" style="align-items:baseline;gap:10px"><span class="num cold" style="font-size:26px">DAY ${days}</span><h2>열차가 멈췄다</h2></div>
+    <p>${cause}</p>
+    <div class="grid3">
+      <div class="item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="muted" style="font-size:12px">버틴 날</span><span class="num" style="font-size:22px;color:#fff">${days}일</span><span class="cold" style="font-size:12px">${newBest && days > b.day ? '신기록!' : `최고 ${b.day}일`}</span></div>
+      <div class="item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="muted" style="font-size:12px">달린 거리</span><span class="num" style="font-size:22px;color:#fff">${S.km.toLocaleString()}</span><span class="cold" style="font-size:12px">KM${S.km > (b.km || 0) ? ' · 신기록!' : ''}</span></div>
+      <div class="item" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="muted" style="font-size:12px">함께한 승객</span><span class="num" style="font-size:22px;color:#fff">${S.people.length + S.lost.length}명</span><span class="cold" style="font-size:12px">${longest ? esc(longest.name) + '이(가) 가장 오래' : ''}</span></div>
+    </div>
+    ${S.lost.length ? `<p class="muted">떠난 사람들: ${S.lost.map((l) => `${esc(l.name)}(${l.day}일)`).join(', ')}</p>` : ''}
+    <button class="big" id="oAgain" style="font-size:18px">다시 출발</button>`, { dim: true, center: true, w: 600, border: '#8fc4ff', lock: true });
+  $('oAgain').onclick = () => { closeModal(); startNew(); };
+}
+
+// ───────────────────────── 소리 (짧은 효과음, 웹 오디오) ─────────────────────────
+const sound = { on: (() => { try { return localStorage.getItem('ice-age-train:sound') !== '0'; } catch { return true; } })(), ac: null };
+function ac() { if (!sound.on) return null; try { sound.ac = sound.ac || new (window.AudioContext || window.webkitAudioContext)(); if (sound.ac.state === 'suspended') sound.ac.resume(); return sound.ac; } catch { return null; } }
+function blip(f = 440, d = 0.08, type = 'square', vol = 0.04) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + d);
+  o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + d);
+}
+function chug() {
+  const a = ac(); if (!a) return;
+  let n = 0;
+  const once = () => {
+    if (!run || run.done || !sound.on) return;
+    if (!run.paused && !S._stoppedRun) {
+      const len = 0.06, buf = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = n % 2 ? 500 : 900; g.gain.value = 0.05;
+      s.buffer = buf; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+      n++;
+    }
+    setTimeout(once, (n % 2 ? 180 : 320) / (run && run.fast ? 2 : 1));
+  };
+  once();
+}
+function thud() { blip(110, 0.6, 'sine', 0.08); setTimeout(() => blip(82, 0.8, 'sine', 0.07), 250); }
+
+// ───────────────────────── 시작 ─────────────────────────
+function refresh() { drawTop(); drawTags(); if (S.phase === 'prep') drawBottomPrep(); }
+function startNew() {
+  newGame(); save();
+  $('start')?.remove();
+  toPrep();
+  setTimeout(() => toast('승객을 누르고 칸을 누르면 옮겨요. 준비되면 ▶ 출발!', '#ffd58a', 4200), 400);
+}
+function startContinue() {
+  $('start')?.remove();
+  if (S.phase !== 'prep') S.phase = 'prep';
+  toPrep();
+}
+(function init() {
+  const ok = load();
+  if (!ok) { newGame(); }
+  const b = best();
+  $('bestline').textContent = b.day ? `최고 기록 ${b.day}일 · ${(b.km || 0).toLocaleString()}km` : '얼어붙은 세상을 멈추지 않고 달리는 열차에서, 하루라도 더 버티세요.';
+  $('btnContinue').classList.toggle('hide', !ok);
+  if (ok) $('btnContinue').textContent = `이어 하기 · DAY ${S.day}`;
+  $('btnContinue').onclick = startContinue;
+  $('btnNew').onclick = () => {
+    if (ok) {
+      openModal(`<h2>새로 시작할까요?</h2><p>저장된 열차(DAY ${S.day})는 사라져요.</p><div class="row"><button class="big" id="yes" style="flex:1;font-size:17px">새로 시작</button><button class="ghost" data-close style="flex:1;height:48px">그만두기</button></div>`, { w: 420, center: true });
+      bindClose(); $('yes').onclick = () => { closeModal(); startNew(); };
+    } else startNew();
+  };
+  $('btnHelp').onclick = openHelp;
+  if (S.phase !== 'prep') S.phase = 'prep';
+  drawTop(); drawTags();
+  $('bottom').innerHTML = '';
+  if (COVER) { $('top').classList.add('hide'); $('bottom').classList.add('hide'); document.querySelector('#start .btns').classList.add('hide'); $('bestline').classList.add('hide'); $('tags').classList.add('hide'); S.cars.push({ t: 'green', hp: 100 }, { t: 'shop', hp: 100 }); S.people.push(newPassenger('hunter', { car: 3 }), newPassenger('doctor', { car: 1 }), newPassenger('mech', { car: 4 })); S.phase = 'running'; run = { fast: false, paused: false }; }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
