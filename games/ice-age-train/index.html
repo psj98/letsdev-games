@@ -253,7 +253,7 @@ function best() { try { return JSON.parse(localStorage.getItem(BKEY)) || { day: 
 const cap = () => 60 + S.cars.filter((c) => c.t === 'store' && c.hp > 0).length * 40;
 const outside = (day = S.day) => {
   const snap = day >= 10 && day % 10 >= 0 && day % 10 <= 2; // 10·20·30일째부터 3일 동안 대혹한
-  return Math.round(-22 - day * 0.9 - (snap ? 14 : 0));
+  return Math.round(-22 - day * 0.9 - (snap ? 14 : 0)) + (S && S.route && day <= S.route.until && ROUTES[S.route.t] ? ROUTES[S.route.t].warm : 0);
 };
 const coldSnap = (day = S.day) => day >= 10 && day % 10 <= 2;
 const daysToSnap = () => { for (let d = S.day; d < S.day + 12; d++) if (coldSnap(d)) return d - S.day; return 99; };
@@ -275,7 +275,14 @@ const level = (day = S.day) => 1 + Math.floor((day - 1) / 5);
 const hard = () => (1 + (level() - 1) * 0.15) * routeMod().hurt;
 const fuelCost = (sp = S.speed) => [2, 4, 6][sp] + Math.ceil(S.cars.length * 0.4) + Math.floor((level() - 1) / 2) + routeMod().fuel;
 // 갈림길에서 고른 길: 며칠 동안 이벤트·피해·연료가 달라져요
-function routeMod() { const r = S && S.route; if (!r || S.day > r.until) return { ev: 0, hurt: 1, fuel: 0 }; return r.t === 'short' ? { ev: 0.25, hurt: 1.3, fuel: 0 } : { ev: -0.2, hurt: 0.8, fuel: 1 }; }
+// 갈림길에서 나오는 길 4종 (갈림길마다 2~3개가 나와요)
+const ROUTES = {
+  short:  { name: '지름길 (빙하 협곡)', km: -0.3, ev: 0.25, hurt: 1.3, fuel: 0, warm: 0, station: 'none', color: '#ff8a7a', good: '목표까지 −{km}km', bad: '이벤트 잦음 · 사고 피해 +30% · 역 없음', msg: '지름길로 들어섰어요. 조심하세요!' },
+  long:   { name: '우회 길 (설원)', km: 0.15, ev: -0.2, hurt: 0.8, fuel: 1, warm: 0, station: 'next', color: '#c9b48a', good: '이벤트 적음 · 피해 −20% · 내일 역', bad: '목표까지 +{km}km · 연료 +1/일', msg: '안전한 우회 길로 가요.' },
+  tunnel: { name: '옛 산악 터널', km: -0.12, ev: 0, hurt: 1, fuel: 0, warm: 12, station: 'none', color: '#9aa3b0', good: '목표까지 −{km}km · 바깥 기온 +12°', bad: '터널 안이라 역 없음', msg: '어두운 터널로 들어가요. 바람이 잦아들었어요.' },
+  ruins:  { name: '폐허 마을 길', km: 0.06, ev: 0.1, hurt: 1, fuel: 0, warm: 0, station: 'daily', color: '#8fe08a', good: '3일 동안 매일 역 (탐색 기회)', bad: '목표까지 +{km}km · 이벤트 조금 잦음', msg: '무너진 마을들을 지나가요. 매일 멈춰 뒤질 수 있어요.' },
+};
+function routeMod() { const r = S && S.route; if (!r || S.day > r.until || !ROUTES[r.t]) return { ev: 0, hurt: 1, fuel: 0, warm: 0 }; const R0 = ROUTES[r.t]; return { ev: R0.ev, hurt: R0.hurt, fuel: R0.fuel, warm: R0.warm }; }
 
 // 한 구간을 미리 계산해요 (연출은 이 결과를 보여 줄 뿐이에요).
 function simulate() {
@@ -1069,7 +1076,8 @@ function arrive() {
   const over = !S.people.length || (S.fuel <= 0 && S.heat <= 0) || S.stopped >= 3;
   drawTop();
   if (over) return gameOver(r);
-  const station = S.day >= S.nextStation && !(S.route && S.route.t === 'short' && S.day <= S.route.until);
+  const rs = S.route && S.day <= S.route.until && ROUTES[S.route.t] ? ROUTES[S.route.t].station : '';
+  const station = rs === 'daily' || (S.day >= S.nextStation && rs !== 'none');
   if (S.goal && S.km >= S.goal.km) S._reached = true;
   showResult(r, station, grown);
 }
@@ -1185,22 +1193,29 @@ function afterDay(grown) {
   if (S.day % 4 === 0 && S.forkDay !== S.day) return openMap(true);
   toPrep();
 }
+function forkOptions() {
+  const fr = dayRng(7), keys = Object.keys(ROUTES), n = fr() < 0.5 ? 2 : 3, out = [];
+  while (out.length < n) out.push(keys.splice(Math.floor(fr() * keys.length), 1)[0]);
+  return out;
+}
 function openMap(fork) {
   const g = S.goal, left = Math.max(0, g.km - S.km), done = clamp((S.km - g.from) / Math.max(1, g.km - g.from), 0, 1);
-  const shortCut = Math.round(left * 0.3), longAdd = Math.round(left * 0.15);
-  const rt = S.route && S.day <= S.route.until ? S.route : null;
-  const hl = (t) => (fork ? '#3a4a66' : rt && rt.t === t ? '#ff9a3c' : '#3a4a66');
-  // 지도 (도트 SVG): 지금 위치 → 갈림길 → 두 길 → 목표
+  const rt = S.route && S.day <= S.route.until && ROUTES[S.route.t] ? S.route : null;
+  const opts = fork ? forkOptions() : rt ? [rt.t] : [];
+  const lanes = opts.length === 3 ? [36, 75, 114] : opts.length === 2 ? [40, 110] : [75];
+  const kmOf = (t) => Math.abs(Math.round(left * ROUTES[t].km));
+  // 지도 (도트 SVG): 지금 위치 → 갈림길 → 길 2~3개 → 목표
   const L = (x1, y1, x2, y2, c) => `<rect x="${Math.min(x1, x2) - 1}" y="${Math.min(y1, y2) - 1}" width="${Math.abs(x2 - x1) + 3}" height="${Math.abs(y2 - y1) + 3}" fill="${c}"/>`;
+  const paths = (opts.length ? opts : ['']).map((t, i) => {
+    const y = lanes[i], c = t ? (fork ? ROUTES[t].color : '#ff9a3c') : '#3a4a66';
+    return L(70, 75, 70, y, c) + L(70, y, 250, y, c) + L(250, y, 250, 75, c) +
+      (t ? `<rect x="120" y="${y - 4}" width="9" height="9" fill="${ROUTES[t].color}"/><rect x="190" y="${y - 4}" width="9" height="9" fill="${ROUTES[t].color}"/>` +
+        (fork ? `<text x="160" y="${y - 7}" fill="#eef3f9" font-size="9" text-anchor="middle" font-family="sans-serif">${String.fromCharCode(65 + i)}</text>` : '') : '');
+  }).join('');
   const map = `<svg viewBox="0 0 320 150" width="100%" style="display:block;shape-rendering:crispEdges;background:#0d1524" aria-hidden="true">
     ${Array.from({ length: 20 }, (_, i) => `<rect x="${i * 16}" y="0" width="1" height="150" fill="#131d30"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<rect x="0" y="${i * 16}" width="320" height="1" fill="#131d30"/>`).join('')}
-    <polygon points="100,22 118,10 136,24 152,8 176,24 196,12 220,26 226,34 100,34" fill="#1e2b44"/>
-    ${L(20, 75, 70, 75, '#ffd58a')}
-    ${L(70, 40, 250, 40, hl('short'))}${L(70, 40, 70, 75, hl('short'))}${L(250, 40, 250, 75, hl('short'))}
-    ${L(70, 75, 70, 115, hl('long'))}${L(70, 115, 250, 115, hl('long'))}${L(250, 75, 250, 115, hl('long'))}
-    ${L(250, 75, 288, 75, '#cdd6e4')}
-    <rect x="116" y="36" width="9" height="9" fill="#ff8a7a"/><rect x="186" y="36" width="9" height="9" fill="#ff8a7a"/>
-    <rect x="126" y="111" width="9" height="9" fill="#c9b48a"/><rect x="196" y="111" width="9" height="9" fill="#c9b48a"/>
+    <polygon points="100,22 118,10 136,24 152,8 176,24 196,12 220,26 226,30 100,30" fill="#1e2b44"/>
+    ${L(20, 75, 70, 75, '#ffd58a')}${paths}${L(250, 75, 288, 75, '#cdd6e4')}
     <rect x="282" y="69" width="13" height="13" fill="#8fe08a"/><rect x="286" y="72" width="5" height="7" fill="#0d1524"/>
     <rect x="${14 + Math.round(done * 40)}" y="70" width="12" height="9" fill="#ff9a3c"/>
     <rect x="66" y="71" width="9" height="9" fill="#ffd58a"/>
@@ -1209,28 +1224,29 @@ function openMap(fork) {
   if (!fork) {
     openModal(`${head}${map}
       <div class="grid2">
-        <div class="item">${icon('snow', 12)}다음 역 ${Math.max(0, S.nextStation - S.day)}일 뒤</div>
-        <div class="item">${rt ? (rt.t === 'short' ? '<span class="bad">지름길</span>' : '<span class="warm">우회 길</span>') + ` · ${rt.until - S.day + 1}일 남음` : '큰길을 달리는 중'}</div>
+        <div class="item">${icon('snow', 12)}${rt && ROUTES[rt.t].station === 'daily' ? '매일 역에 멈춰요' : rt && ROUTES[rt.t].station === 'none' ? '이 길엔 역이 없어요' : `다음 역 ${Math.max(0, S.nextStation - S.day)}일 뒤`}</div>
+        <div class="item">${rt ? `<span class="warm">${ROUTES[rt.t].name}</span> · ${rt.until - S.day + 1}일 남음` : '큰길을 달리는 중'}</div>
       </div>
-      <p class="muted">4일마다 갈림길이 나와요. 다음 갈림길: DAY ${Math.ceil((S.day + (S.day % 4 === 0 && S.forkDay === S.day ? 1 : 0)) / 4) * 4 || 4}</p>`, { w: 640 });
+      <p class="muted">4일마다 갈림길이 나와요 (길 2~3개). 다음 갈림길: DAY ${Math.ceil((S.day + (S.day % 4 === 0 && S.forkDay === S.day ? 1 : 0)) / 4) * 4 || 4}</p>`, { w: 640 });
     bindClose();
     return;
   }
   S.forkDay = S.day;
   blip(520, 0.1);
+  const txt = (t, k) => ROUTES[t][k].replace('{km}', kmOf(t));
   openModal(`${head}${map}
-    <p>선로가 둘로 갈라진다. 3일 동안 어느 길로 갈까?</p>
-    <div class="grid2">
-      <button class="choice" data-r="short"><span class="a">지름길 (빙하 협곡)</span><span class="b"><span class="good">목표까지 −${shortCut}km</span> · <span class="bad">이벤트 잦음 · 사고 피해 +30% · 역 없음</span></span></button>
-      <button class="choice" data-r="long"><span class="a">우회 길 (설원)</span><span class="b"><span class="bad">목표까지 +${longAdd}km · 연료 +1/일</span> · <span class="good">이벤트 적음 · 피해 −20% · 내일 역</span></span></button>
-    </div>`, { w: 640, border: '#ffd58a', lock: true });
+    <p>선로가 ${opts.length === 3 ? '셋으로' : '둘로'} 갈라진다. 3일 동안 어느 길로 갈까?</p>
+    <div class="${opts.length === 3 ? 'grid3' : 'grid2'}">
+      ${opts.map((t, i) => `<button class="choice" data-r="${t}" style="border-left:6px solid ${ROUTES[t].color}"><span class="a">${String.fromCharCode(65 + i)}. ${ROUTES[t].name}</span><span class="b"><span class="good">${txt(t, 'good')}</span> · <span class="bad">${txt(t, 'bad')}</span></span></button>`).join('')}
+    </div>`, { w: opts.length === 3 ? 760 : 640, border: '#ffd58a', lock: true });
   $('card').querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => {
-    const t = b.dataset.r;
+    const t = b.dataset.r, R0 = ROUTES[t];
     S.route = { t, until: S.day + 2 };
-    if (t === 'short') { g.km -= shortCut; S.nextStation = Math.max(S.nextStation, S.day + 3); }
-    else { g.km += longAdd; S.nextStation = Math.min(S.nextStation, S.day + 1); }
+    g.km += Math.round(left * R0.km);
+    if (R0.station === 'none') S.nextStation = Math.max(S.nextStation, S.day + 3);
+    if (R0.station === 'next') S.nextStation = Math.min(S.nextStation, S.day + 1);
     closeModal(); toPrep();
-    toast(t === 'short' ? '지름길로 들어섰어요. 조심하세요!' : '안전한 우회 길로 가요.', '#ffd58a');
+    toast(R0.msg, '#ffd58a');
   }));
 }
 
