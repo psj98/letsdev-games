@@ -429,7 +429,7 @@ class Game {
 
   // ---------- first-visit guide ----------
   // three short steps for someone new: how to walk, touching a bubble (an arrow points at the
-  // nearest one), and what the bubbles are for. Shown once; 건너뛰기 ends it at any point.
+  // nearest one), and what the bubbles are for. Shown once; 다음 › moves on without doing it, ✕ ends it at any point.
   startCoach() {
     let done = false; try { done = localStorage.getItem('snowtown:coach') === '1'; } catch {}
     const inv = Object.values(this.state.inv).reduce((a, b) => a + b, 0);
@@ -437,10 +437,12 @@ class Game {
     const touch = document.body.classList.contains('touch');
     this.coach = { step: 'move', from: this.player.pos.clone(), touch };
     $('#coachSkip').onclick = () => this.endCoach();
+    $('#coachNext').onclick = () => { if (this.coach?.step === 'goal') this.endCoach(); else this.coachNext(); };
     this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'WASD 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
     $('#joyGhost').hidden = !touch;
   }
-  coachShow(text) { const c = $('#coach'); $('#coachT').textContent = text; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  coachShow(text) { const c = $('#coach'), n = ['move', 'bubble', 'goal'].indexOf(this.coach?.step) + 1; $('#coachT').textContent = text;
+    $('#coachN').textContent = `${n} / 3`; $('#coachNext').textContent = n === 3 ? '시작하기 ›' : '다음 ›'; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
   coachNext() {
     const C = this.coach; if (!C) return;
     if (C.step === 'move') {
