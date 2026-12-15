@@ -1107,6 +1107,17 @@ class Game {
           b2.classList.add(right ? 'side' : 'sideL');
           b2.style.left = (right ? ax + 14 + w / 2 : ax - 14 - w / 2).toFixed(1) + 'px'; b2.style.top = (ay + h / 2).toFixed(1) + 'px';
         }
+        // still landing on the villager's bubble (the animal right at their feet): the two sit side by side above them instead
+        const b1 = $('#prompt');
+        if (b1._h && b1.classList.contains('float')) {
+          const r1 = b1.getBoundingClientRect(), r2 = b2.getBoundingClientRect();
+          if (r1.left < r2.right + 16 && r2.left < r1.right + 16 && r1.top < r2.bottom + 16 && r2.top < r1.bottom + 16) {
+            const cx = parseFloat(b1.style.left), w1 = b1.offsetWidth, w2 = b2.offsetWidth, gap = 10;
+            b2.classList.remove('side', 'sideL');
+            b1.style.left = (cx - (w2 + gap) / 2).toFixed(1) + 'px';
+            b2.style.left = (cx + (w1 + gap) / 2).toFixed(1) + 'px'; b2.style.top = b1.style.top;
+          }
+        }
       } }
 
     // parked vehicles: once settled (standing still a moment) there is nothing to move, so they are skipped
