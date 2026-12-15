@@ -18,6 +18,8 @@ import { seeThroughScene, updateSeeThrough, drawHidden, drawFaded, SEE } from '.
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
+// chance to land each fish once hooked: [the smallest, the biggest] (in between by size)
+const LAND = { smelt: [0.95, 0.85], trout: [0.85, 0.7], salmon: [0.75, 0.55], rainbow: [0.7, 0.5], moon: [0.65, 0.45], gold: [0.5, 0.35] };
 // fishing camera views: yaw relative to behind the player, distance, height angle
 const FISH_VIEWS = [{ name: '옆에서', yaw: -0.75, d: 6.5, pitch: 0.62 }, { name: '뒤에서', yaw: 0, d: 5.5, pitch: 0.5 }, { name: '위에서', yaw: -0.3, d: 7.5, pitch: 1.25 }];
 import { store } from './platform.js';
@@ -652,39 +654,46 @@ class Game {
       if (F.t > F.nib + 0.25) F.nib += 1 + Math.random() * 1.6;
       label = '입질을 기다리는 중…'; icon = '⏳'; tapIt = true;
       if (ev.action) { F.phase = 'idle'; F.t = 0; this.ui.toast('아직 입질이 없었어요. 다시 던져 봐요'); }
-      else if (F.t > F.biteAt) { F.phase = 'bite'; F.t = 0; F.win = 0.85 + Math.random() * 0.35; sfx.bite(); }
+      else if (F.t > F.biteAt) { F.phase = 'bite'; F.t = 0; F.win = 0.85 + Math.random() * 0.35; sfx.bite();
+        F.catch = this.rollCatch(); if (F.catch.u > 0.72) this.ui.toast('🎣 묵직해요… 큰 놈이다!', null, 1600); }
     } else if (F.phase === 'bite') { // pulled under: tap now!
       by = water - 0.08 + Math.sin(t * 30) * 0.03; bx += Math.sin(t * 17) * 0.05;
       label = '지금! 당기기'; icon = '❗'; tapIt = true;
-      if (ev.action) { F.phase = 'reel'; F.t = 0; F.catch = this.rollCatch(); sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(F.catch); if (F.catch.kind !== 'boot' && this.pet) this.pet.cheer = 2.2; }
-      else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; sfx.no(); this.ui.toast('앗, 물고기가 도망갔어요 💨'); }
+      if (ev.action) { F.phase = 'reel'; F.t = 0; const c = F.catch || this.rollCatch(); F.catch = c;
+        // whether it comes up depends on the kind and its size: a big one is harder to land.
+        // a miss is either a snapped line (more likely the bigger it is) or the fish slipping off the hook
+        const [p0, p1] = LAND[c.id] || [0.9, 0.8];
+        F.fail = Math.random() < p0 + (p1 - p0) * c.u ? null : Math.random() < 0.3 + 0.5 * c.u ? 'snap' : 'slip';
+        sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(c); if (!F.fail && this.pet) this.pet.cheer = 2.2; }
+      else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; F.catch = null; sfx.no(); this.ui.toast('앗, 너무 늦었어요! 물고기가 도망갔어요 💨'); }
+    } else if (F.phase === 'reel' && F.fail) { // it fights at the hole, then gets away: the line snaps, or it slips off the hook
+      const k = Math.min(1, F.t / 0.45), up = F.fail === 'slip' ? 0.55 : 0.18, fall = Math.max(0, (F.t - 0.55) / 0.35);
+      by = water + up * Math.sin(Math.min(1, k) * Math.PI / 2) * (1 - Math.min(1, fall)) - Math.min(1, fall) * 0.3; bx += Math.sin(t * 22) * 0.06 * (1 - Math.min(1, fall));
+      label = F.fail === 'snap' ? '줄이 팽팽해요…' : '앗, 미끄러진다!';
+      if (fall >= 1 && !F.splashed) { F.splashed = true; sfx.plop(); this.puff(h.x, water, h.z, 0.5); }
+      if (F.t > 1.2) { const c = F.catch, big = c.u > 0.72 ? '큰 ' : '';
+        sfx.no(); this.ui.toast(F.fail === 'snap' ? `💥 줄이 끊어졌어요! ${big}${c.name}가 도망갔어요` : `💦 ${big}${c.name}를 놓쳤어요… 바늘에서 빠졌어요`);
+        F.phase = 'idle'; F.t = 0; F.catch = null; F.fail = null; F.splashed = false; }
     } else if (F.phase === 'reel') { // the catch comes up out of the hole and swings under the tip
       const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
       bx = lerp(h.x, tip.x, e); bz = lerp(h.z, tip.z, e); by = lerp(water, tip.y - 0.55, e) + Math.sin(k * Math.PI) * 0.3;
       label = '낚았다!';
-      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); }
+      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); F.catch = null; }
     }
     G.bob.position.set(bx, by, bz);
-    G.fish.visible = F.phase === 'reel';
+    G.fish.visible = F.phase === 'reel' && (!F.fail || by > water - 0.1);
     if (G.fish.visible) { G.fish.position.set(bx, by - 0.2, bz); G.fish.rotation.set(0, t * 2, Math.sin(t * 14) * 0.35 * Math.max(0, 1 - (F.t - 0.6) / 1.6)); }
     const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z); lp.setXYZ(1, bx, by + 0.05, bz); lp.needsUpdate = true;
     return { prompt: label, ico: icon, act: tapIt, at: [h.x, water, h.z, 1.3] };
   }
   // what bites: mostly little fish, now and then a big or golden one, a decoration snagged on the line, or an old boot
   rollCatch() {
-    const r = Math.random();
-    if (r < 0.06) return { kind: 'boot', name: '낡은 장화', coins: 0 };
-    if (r < 0.15) {
-      const ids = Object.entries(MATERIALS).filter(([id, m]) => (m.cat === 'deco' || m.cat === 'branch') && m.weight > 0 && !HIDDEN_DECOS.includes(id) && id !== 'star');
-      let w = 0; for (const [, m] of ids) w += m.weight; let x = Math.random() * w;
-      for (const [id, m] of ids) { x -= m.weight; if (x <= 0) return { kind: 'mat', id, name: m.name, coins: 0 }; }
-    }
     // at night the moonlight trout comes up too, and under the northern lights the golden smelt bites three times as often
     const night = this.sky.night > 0.5, pool = FISH.filter(f => !f.night || night), wt = (f) => f.w * (night && f.id === 'gold' ? 3 : 1);
     let w = 0; for (const f of pool) w += wt(f); let x = Math.random() * w, f = pool[0];
     for (const o of pool) { x -= wt(o); if (x <= 0) { f = o; break; } }
     const u = Math.random(), cm = Math.round((f.cm[0] + (f.cm[1] - f.cm[0]) * u * u) * 10) / 10; // big ones are rarer
-    return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm };
+    return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm, u: (cm - f.cm[0]) / (f.cm[1] - f.cm[0]) };
   }
   showCatch(c) {
     // each kind of fish has its own model (made the first time it bites); a snagged decoration is a bauble
