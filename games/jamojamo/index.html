@@ -139,7 +139,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .btn.main{background:var(--g);color:#fff}
 .answer{text-align:center;margin:6px 0 12px}
 .answer b{font-size:34px;display:block;letter-spacing:2px}
-.answer span{color:var(--sub);font-size:14px;letter-spacing:3px}
 .mean{background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.55;text-align:left}
 .mean ol{margin:0;padding-left:20px}
 .mean ol.one{list-style:none;padding-left:0}
@@ -247,7 +246,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
   <div class="sheet">
     <button class="ibtn close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <h2 class="jua" id="rTitle"></h2>
-    <div class="answer"><b class="jua" id="rWord"></b><span id="rJamo"></span></div>
+    <div class="answer"><b class="jua" id="rWord"></b></div>
     <div class="mean" id="rMean"></div>
     <div class="stats" id="rStats"></div>
     <div class="dist" id="rDist"></div>
@@ -677,7 +676,6 @@ function openResult() {
   if (!rec.done) return;
   $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
   $('rWord').textContent = answer;
-  $('rJamo').textContent = ansKeys.join(' ');
   $('rMean').innerHTML = meanHtml(answer);
   $('rMean').hidden = !MEANING[answer]?.length;
   const st = stats();
