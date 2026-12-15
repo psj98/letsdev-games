@@ -6,7 +6,7 @@
 기초사전에 없거나 잘못 골라지는 단어는 아래 FIX 에 직접 적어요.
 
 정답(answers.txt)을 늘렸으면: python3 scripts/make-jamojamo-meanings.py [사전 폴더]
-그다음 python3 scripts/make-jamojamo-words.py 로 words.js 에 넣어요.
+그다음 python3 scripts/make-jamojamo-words.py 로 words/*.js 에 넣어요.
 """
 import glob, io, re, sys, urllib.request
 import xml.etree.ElementTree as ET

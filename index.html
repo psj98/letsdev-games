@@ -292,7 +292,7 @@ footer p{margin:0}
     for (const b of grid.querySelectorAll('.fav')) b.setAttribute('aria-pressed', favs.includes(b.dataset.fav));
   };
   // 게임 진행 표시: 이 기기에 저장된 게임 기록으로 카드·추천 자리·'최근에 한 게임'·'즐겨찾기' 칸에 한 줄을 붙여요
-  // text = 카드·추천 자리용, short = 작은 칸용, done = 오늘 할 일을 끝냈으면 초록 딱지
+  // text = 카드·추천 자리용, short = 작은 칸용, done = 오늘 할 일을 끝냈으면 초록 딱지, go = 플레이 버튼 대신 쓸 글자
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const kstNum = t => Math.floor((t + 9 * 36e5) / 864e5); // 한국 시간 날짜
   const kstKey = n => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -306,7 +306,7 @@ footer p{margin:0}
       let streak = 0;
       while (days[kstKey(n)]?.win) { streak++; n--; }
       const fire = streak >= 2 ? ` · 🔥${streak}일` : '';
-      return done ? { text: '오늘 풀었어요 ✓' + fire, short: '✓ 풀었어요' + (streak >= 2 ? ` 🔥${streak}` : ''), done: true }
+      return done ? { text: '오늘 풀었어요 ✓' + fire, short: '✓ 풀었어요' + (streak >= 2 ? ` 🔥${streak}` : ''), done: true, go: '결과 보기' }
         : { text: '오늘 아직 안 풀었어요' + fire, short: '오늘 아직' + (streak >= 2 ? ` 🔥${streak}` : ''), done: false };
     },
     'ice-age-train'() {
@@ -332,6 +332,13 @@ footer p{margin:0}
       if (feat?.id === id) big.push(...featEl.querySelectorAll('.cart .shot'));
       for (const shot of big) put(shot, 'stamp', p?.text, p?.done);
       for (const a of document.querySelectorAll(`.rrow a[data-id="${id}"]`)) put(a, 'tstamp', p?.short, p?.done);
+      // 플레이 버튼 글자: 원래 글자를 기억해 뒀다가 할 일이 없어지면 되돌려요 (추천 자리 버튼은 아이콘 뒤 글자만)
+      const go = [...document.querySelectorAll(`.card[data-id="${id}"] .go`)].map(el => [el, ' ▶']);
+      if (feat?.id === id) { const b = featEl.querySelector('.acts .btn'); if (b?.lastChild?.nodeType === 3) go.push([b.lastChild, '']); }
+      for (const [el, tail] of go) {
+        el._orig ??= el.textContent;
+        el.textContent = p?.go ? p.go + tail : el._orig;
+      }
     }
   };
   const watch = new MutationObserver(stamps);

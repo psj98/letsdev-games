@@ -39,7 +39,7 @@
 ├── icons/            # 사이트 아이콘(탭, 홈 화면), 링크 공유 미리보기 이미지(og.jpg)
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
 ├── games/            # 사이트에 올라가는 게임 (빌드 결과)
-│   ├── jamojamo/        # 자모자모: index.html(게임) + words.js·valid.js(정답·단어, 자동 생성)
+│   ├── jamojamo/        # 자모자모: index.html(게임) + words/·valid.js(정답·단어, 자동 생성)
 │   ├── ice-age-train/   # 빙하기 열차: index.html 한 파일(빌드 없음) + 기획 README
 │   └── snow-tree-town/
 │       ├── index.html   # 게임 빌드 결과 (한 파일, 자동 생성)

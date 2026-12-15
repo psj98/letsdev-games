@@ -3,12 +3,13 @@
 // - 화면(HTML)과 단어 파일: 먼저 인터넷에서 받고, 안 되거나 3초 안에 안 오면 저장해 둔 것을 써요
 //   (느린 인터넷에서도 바로 열리고, 늦게 온 새 파일은 저장해 뒀다가 다음에 써요)
 // - 글꼴·아이콘·스타일: 저장해 둔 것을 바로 쓰고, 뒤에서 새로 받아 둬요
+// - 정답 묶음(words/N.js)은 날마다 다른 파일이라 목록에 없어요. 게임이 오늘·다음 묶음을 저장해 달라고 알려 줘요
 // 파일 목록을 바꿀 때만 VERSION 을 올려요.
-const VERSION = 'jamojamo-v5';
+const VERSION = 'jamojamo-v6';
 const PRECACHE = [
   '/g/jamojamo/',
+  '/games/jamojamo/',
   '/games/jamojamo/index.html',
-  '/games/jamojamo/words.js',
   '/games/jamojamo/valid.js',
   '/games/jamojamo/fonts/body.woff2',
   '/games/jamojamo/fonts/title.woff2',
@@ -70,6 +71,14 @@ async function staleWhileRevalidate(e) {
   if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
   return net;
 }
+
+// 게임이 보낸 정답 묶음 주소를 저장해 둬요 (자모자모 words/N.js 만)
+self.addEventListener('message', e => {
+  const list = e.data?.keep;
+  if (!Array.isArray(list)) return;
+  const ok = list.filter(u => { try { const x = new URL(u); return x.origin === location.origin && /^\/games\/jamojamo\/words\/\d+\.js$/.test(x.pathname); } catch { return false; } });
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(ok.map(u => c.match(u).then(h => h || c.add(u)).catch(() => {})))));
+});
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
