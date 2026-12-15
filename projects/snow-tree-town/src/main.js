@@ -14,7 +14,7 @@ import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
 import { buildFish, buildBauble } from './fishart.js';
-import { seeThroughScene, updateSeeThrough } from './seethrough.js';
+import { seeThroughScene, updateSeeThrough, drawHidden, drawFaded, SEE } from './seethrough.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
@@ -73,7 +73,7 @@ class Game {
     // 화질 "높음" (chosen in the menu): smooth edges, finer shadows and a sharper picture, even on phones
     this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4), hq: store('snowtown:hq') === true };
     const crisp = !this.q.low || this.q.hq;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: crisp, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: crisp, stencil: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, crisp ? 2 : 1.5));
     r.shadowMap.enabled = true; r.shadowMap.type = crisp ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false; this._shF = 0; // shadows are redrawn every other frame (see loop)
@@ -1246,8 +1246,8 @@ class Game {
       if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
       this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
-    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.4, !this.photo && this.seeOn !== false);
-    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 1.3, !this.photo && this.seeOn !== false);
+    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.4, !this.photo && this.seeOn !== false && this.seeCut());
+    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 1.3, !this.photo && this.seeOn !== false && this.seeCut());
     updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
 
     // minimap turns with the way you are heading
@@ -1431,12 +1431,17 @@ class Game {
     F.n = 0; F.t = 0;
     if (next !== pr) { r.setPixelRatio(next); this.resize(); }
   }
+  // see-through style: 'dither' (a soft speckled window), 'hole' (a clean round window), 'ghost', 'xray'
+  seeCut() { const m = this.seeMode || 'fade'; SEE.uSeeMode.value = m === 'hole' ? 1 : m === 'fade' ? 2 : 0; return m === 'dither' || m === 'hole' || m === 'fade'; }
   loop() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
     if ((this._shF = (this._shF + 1) % (this.shEvery || 2)) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+    if ((this.seeMode || 'fade') === 'fade' && !this.photo && this.seeOn !== false) drawFaded(this.renderer, this.scene, this.camera);
+    // see-through modes that draw the hidden character over the obstacle instead of cutting a window
+    if (!this.photo && this.seeOn !== false && (this.seeMode === 'ghost' || this.seeMode === 'xray' || this.seeMode === 'color')) drawHidden(this.renderer, this.scene, this.camera, [this.player.vehicle ? this.player.vehicle.g : this.player.mesh, this.pet?.mesh], this.seeMode);
     requestAnimationFrame(() => this.loop());
   }
 }
