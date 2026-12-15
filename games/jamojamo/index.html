@@ -482,7 +482,7 @@ function buildKb() {
       b.className = 'k' + (k === 'enter' || k === 'back' ? ' wide' : '');
       b.dataset.k = k;
       if (k === 'enter') { b.textContent = '입력'; b.classList.add('jua'); }
-      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 5.5H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L3.5 12z"/><path d="m13.25 10 4 4m0-4-4 4"/></svg>'; }
+      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 5.5H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L3.5 12z"/><path d="m12 10 4 4m0-4-4 4"/></svg>'; }
       else { b.textContent = k; keyEls[k] = b; }
       row.append(b);
     }
