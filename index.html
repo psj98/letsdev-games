@@ -106,13 +106,13 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .fav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
 .fav[aria-pressed=true]{color:var(--coral)}.fav[aria-pressed=true] svg{fill:currentColor}
 .fav:active{transform:translateY(2px);box-shadow:0 1px 0 #1c1a17}
-.info{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.info{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
 .info li{display:flex;align-items:center;gap:5px}.info svg{width:15px;height:15px;flex:none}
 .feat .info{font-size:14px;margin:-10px 0 22px}.feat .info svg{width:17px;height:17px}
 .sr:not([hidden]){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.news{padding-top:clamp(28px,4vw,52px)}
+.news{padding-top:clamp(28px,4vw,52px);padding-bottom:clamp(28px,4vw,52px)}
 .news h2{font-size:34px;line-height:1.05;margin:0 0 16px}
-.news ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-width:760px}
+.news ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .news li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-bottom:2px dashed color-mix(in srgb,var(--line) 25%,transparent)}
 .news time{font-family:HomeTitle,HomeBody,Jua,sans-serif;font-size:17px;color:var(--coral)}
 .news p{margin:0}.news a{color:var(--blue);font-weight:700;text-decoration:none}.news a:hover{text-decoration:underline}
@@ -138,14 +138,8 @@ footer a{color:var(--blue);font-weight:700}
 .card.soon .body{padding:0;gap:2px}
 .card.soon h3{font-size:20px}
 .card.soon p{-webkit-line-clamp:3}
-.about{padding-top:clamp(28px,4vw,52px);padding-bottom:clamp(28px,4vw,52px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px 40px;align-items:start}
-.about h2{font-size:34px;line-height:1.05;margin:0}
-.about ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
-.about li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
-.about li svg{width:28px;height:28px}
-.about a{color:var(--blue);font-weight:700}
-@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}}
-footer{border-top:3px solid var(--line);padding-top:26px;padding-bottom:max(30px,env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px}
+footer{padding-bottom:max(30px,env(safe-area-inset-bottom,0px))}
+footer .fin{border-top:3px solid var(--line);padding-top:22px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px}
 footer p{margin:0}
 @media(max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}nav a{padding:8px 12px}.search{margin-left:0;width:100%}.search input{width:100%}}
 @media(prefers-reduced-motion:reduce){.cart,.card,.btn{transition:none}}
@@ -158,7 +152,7 @@ footer p{margin:0}
     <span id="siteName">letsdev.games</span>
   </a>
   <button type="button" id="themeBtn" class="themeBtn" aria-label="다크 모드로 바꾸기" title="화면 밝기 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
-  <nav aria-label="바로가기"><a href="#games">모든 게임</a><a href="#about">소개</a></nav>
+  <nav aria-label="바로가기"><a href="#games">모든 게임</a><a href="#news">새 소식</a></nav>
 </header>
 
 <main>
@@ -219,20 +213,10 @@ footer p{margin:0}
   <ol id="newsList"><!-- build:news --><li><time datetime="2026-12-15">12.15</time><p><a href="g/jamojamo/">자모자모</a> 글씨체가 하나로 깔끔해지고 결과 창 버튼이 정리됐어요. 홈 카드에서 오늘 풀었는지와 연속 기록을 볼 수 있어요.</p></li><li><time datetime="2026-12-14">12.14</time><p><a href="g/ice-age-train/">빙하기 열차</a> 빙하기 열차에 노선도·무전 목표, 상인 열차, 기록 해금, 하루 한 판 &quot;오늘의 선로&quot;, 배경 음악이 생겼어요.</p></li><li><time datetime="2026-12-14">12.14</time><p><a href="g/ice-age-train/">빙하기 열차</a> 새 게임 빙하기 열차가 올라왔어요. 멈추면 얼어 죽는 열차에서 하루라도 더 버텨 보세요.</p></li><li><time datetime="2026-12-14">12.14</time><p><a href="g/jamojamo/">자모자모</a> 인터넷이 없어도 할 수 있고, 결과를 이미지로 공유할 수 있어요.</p></li><!-- /build:news --></ol>
 </section>
 
-<section class="wrap about" id="about" aria-labelledby="aboutT">
-  <h2 id="aboutT">letsdev.games는</h2>
-  <ul>
-    <li><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="5" width="22" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 25h8M14 21v4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 10v6l5-3z" fill="#ff4f3b"/></svg><span>직접 만든 작은 게임들을 모아 두는 곳이에요. 설치나 가입 없이 휴대폰과 PC 브라우저에서 바로 플레이해요.</span></li>
-    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 4h13l4 4v16H6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M10 4v6h8V4M10 24v-7h9v7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span>게임 진행 상황과 기록은 지금 쓰는 브라우저에 저장돼요. 게임 안에 저장 옮기기가 있으면 그걸로 다른 기기에서도 이어 할 수 있어요.</span></li>
-    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3l3 7 7 .6-5.3 4.7 1.6 7.2L14 18.8 7.7 22.5l1.6-7.2L4 10.6l7-.6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>새 게임은 다 만들어지는 대로 하나씩 올라와요.</span></li>
-    <li><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M10 9l-5 5 5 5M18 9l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>사이트와 게임 코드는 <a href="https://github.com/psj98/letsdev-games">GitHub</a>에서 볼 수 있어요.</span></li>
-  </ul>
-</section>
-
-<footer class="wrap">
+<footer class="wrap"><div class="fin">
   <p><b id="footName">letsdev.games</b> · <span id="footTag">브라우저에서 바로 하는 작은 게임들</span></p>
   <p>게임은 모두 무료예요. · <a href="https://github.com/psj98/letsdev-games/issues/new?template=feedback.yml" target="_blank" rel="noopener">의견·버그 보내기</a></p>
-</footer>
+</div></footer>
 
 <script>
 (function () {
