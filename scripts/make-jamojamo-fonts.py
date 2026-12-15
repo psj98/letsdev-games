@@ -26,7 +26,7 @@ import re, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fontsubset import root, build, jua, pretendard, licenses, BASE as base, keep
+from fontsubset import root, build, jua, pretendard, licenses, BASE as base, keep, ranges
 
 out = root / 'games' / 'jamojamo' / 'fonts'
 page = (root / 'games' / 'jamojamo' / 'index.html').read_text()
@@ -36,16 +36,6 @@ means = (root / 'projects' / 'jamojamo' / 'meanings.tsv').read_text()
 jua_chars = base | keep(''.join(re.findall(r'class="[^"]*\bjua\b[^"]*"[^>]*>([^<]*)<', page))) | keep('번 만에 맞혔어요! 아쉽게 못 맞혔어요 년% 입력')
 core = base | keep(page)
 extra = (keep(words) | keep(means)) - core
-
-
-def ranges(chars):  # 글자 목록을 unicode-range 값으로 (이어진 코드는 묶어서)
-    cps, out_ = sorted(map(ord, chars)), []
-    for c in cps:
-        if out_ and c == out_[-1][1] + 1:
-            out_[-1][1] = c
-        else:
-            out_.append([c, c])
-    return ','.join(f'U+{a:X}' if a == b else f'U+{a:X}-{b:X}' for a, b in out_)
 
 
 def face(file, chars):
