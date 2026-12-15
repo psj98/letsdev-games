@@ -64,11 +64,11 @@
 사이트 공용 글꼴(`fonts/fonts.css`)은 글자 범위마다 조각을 따로 받아서, 자모자모 한 판에 주아·프리텐다드 조각을 수십 개(600 KB 가까이) 받게 돼요.
 그래서 자모자모 화면에 나오는 글자만 담은 전용 글꼴을 쓰고, 공용 글꼴(`fonts.css`)은 아예 불러오지 않아요(빠진 글자가 있으면 기기 기본 글꼴로 보여요).
 
-- `games/jamojamo/fonts/body.woff2` — 본문(프리텐다드에서 글자를 줄인 판). 화면 문구 글자 약 470개, 약 70 KB. 처음에 바로 받아요
-- `games/jamojamo/fonts/body-extra.woff2` — 정답·뜻풀이에만 나오는 글자 약 490개, 약 65 KB. `unicode-range`로 그 글자가 처음 나올 때(결과 창)만 받아요.
-  `@font-face`는 모두 스크립트가 `index.html`의 `/* fonts:start */` ~ `/* fonts:end */` 사이에 적어요
-- `games/jamojamo/fonts/title.woff2` — 제목·버튼(주아에서 글자를 줄인 판). 약 210자, 약 40 KB
-- `games/jamojamo/fonts/title-extra-1~6.woff2` — 정답 단어 큰 글씨(결과 창·잔디 기록)에만 나오는 주아 글자를 코드 순으로 6조각(각 15 KB쯤). 그 글자가 든 조각만 받아요.
+- 화면 전체(제목·버튼·메뉴·도움말·뜻풀이)를 주아 하나로 그려요.
+- `games/jamojamo/fonts/title.woff2` — 화면 문구에 나오는 주아 글자 약 450개, 약 86 KB. 처음에 바로 받아요
+- `games/jamojamo/fonts/title-extra-1~6.woff2` — 정답·뜻풀이에만 나오는 주아 글자를 코드 순으로 6조각(각 20 KB쯤). `unicode-range`로 그 글자가 든 조각만, 나올 때(결과 창) 받아요
+- `games/jamojamo/fonts/body.woff2` — 주아에 없는 글자(문장 부호 몇 개)만 프리텐다드에서, 3 KB
+- `@font-face`는 모두 스크립트가 `index.html`의 `/* fonts:start */` ~ `/* fonts:end */` 사이에 적어요
 - 프리텐다드는 라이선스(OFL)의 예약 글꼴 이름이 있어서, 글자를 줄인 판은 글꼴 안의 이름을 `Jamo Body`로 바꿨어요. 라이선스 파일도 같은 폴더에 있어요.
 - 공용 코드는 `scripts/fontsubset.py`예요. 홈(index.html)과 게임 불러오는 화면(play.html)도 같은 방식으로 `fonts/home-*.woff2`, `fonts/play-*.woff2`를 써요(`scripts/make-site-fonts.py`, GitHub Actions가 자동으로 다시 만들어요).
 - 화면 문구나 정답·뜻풀이를 고치면 `python3 scripts/make-jamojamo-fonts.py`로 다시 만들어요 (`make-jamojamo-words.py`가 끝에 자동으로 불러요. `pip install fonttools brotli` 필요).
@@ -94,7 +94,7 @@
 ## 기록
 
 - 브라우저 `localStorage` 의 `jamojamo:v1` 에 날짜별로 저장해요 (로그인 없음).
-- **기록 옮기기** (잔디 화면 아래 버튼): 기록을 코드로 복사해서 다른 기기·브라우저에 붙여 넣으면 합쳐져요.
+- **기록 옮기기** (오른쪽 위 ☰ 메뉴): 기록을 코드로 복사해서 다른 기기·브라우저에 붙여 넣으면 합쳐져요.
   - 코드 모양: `JM1.<날짜>:<풀이>.<날짜>:<풀이>...` — 날짜는 1번 문제 날부터 며칠째인지(36진수), 풀이는 자모 하나를 영문자 하나로 바꿔 이어 붙인 것 (6글자 = 한 번). 1년치가 10KB 남짓이에요.
   - 맞힘·실패는 코드에 넣지 않고 가져올 때 정답과 비교해 다시 계산해요. 오늘 뒤의 날짜는 무시해요.
   - 같은 날을 양쪽에서 다 풀었으면 원래 기기의 기록을 남겨요. 끝내지 못한 날은 더 많이 푼 쪽을 남겨요.
