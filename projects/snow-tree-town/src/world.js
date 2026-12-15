@@ -1417,10 +1417,11 @@ export class World {
       add(cyl(0.255, 0.255, 0.02, 14), 0xf4f7fb, T(sx, y + 0.37, sz, 0, 0, 0, 0.7, 1, 0.75)); // a dusting of snow
       for (let i = 0; i < 3; i++) { const b = i / 3 * Math.PI * 2 + rot; add(cyl(0.035, 0.04, 0.32, 6), 0x6e4a2a, T(sx + Math.cos(b) * 0.17, y + 0.15, sz + Math.sin(b) * 0.17, Math.sin(b) * 0.12, 0, -Math.cos(b) * 0.12)); }
       // a little bucket for the catch beside it
-      const ba = rot + (r() < 0.5 ? 1 : -1) * (1.1 + r() * 0.6), bx = sx + Math.sin(ba) * 0.6, bz = sz + Math.cos(ba) * 0.6;
+      const side = r() < 0.5 ? 1 : -1, ba = rot + side * (1.1 + r() * 0.6), bx = sx + Math.sin(ba) * 0.6, bz = sz + Math.cos(ba) * 0.6;
+      const la = rot - side * (1.2 + r() * 0.5); // a lantern goes on the other side at night
       add(cyl(0.17, 0.13, 0.3, 12), BUCKETS[this.pond.holes.length % BUCKETS.length], T(bx, y + 0.15, bz));
       add(cyl(0.15, 0.15, 0.02, 12), 0x23384d, T(bx, y + 0.29, bz));
-      const hole = { x: hx, z: hz, y, stool: [sx, sz] };
+      const hole = { x: hx, z: hz, y, stool: [sx, sz], lantern: [sx + Math.sin(la) * 0.62, sz + Math.cos(la) * 0.62] };
       this.pond.holes.push(hole);
       this.benches.push({ x: sx, z: sz, rot, y: y - 0.18, fish: hole });
     }

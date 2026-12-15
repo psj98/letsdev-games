@@ -291,7 +291,7 @@ export class UI {
     const fish = c.kind === 'fish';
     box.className = fish && c.id === 'gold' ? 'gold' : '';
     box.innerHTML = fish
-      ? `${badge ? `<em>${esc(badge)}</em>` : ''}<div class="pic">${fishSVG(c.id)}</div><b>${esc(c.name)}</b><span>${c.cm}cm · 🪙 +${c.coins}</span>`
+      ? `${badge ? `<em>${esc(badge)}</em>` : ''}<div class="pic">${fishSVG(c.id)}</div><b>${esc(c.name)}</b><span>${c.cm}cm · <i class="coin"></i> +${c.coins}</span>`
       : c.kind === 'mat' ? `<div class="pic emo">✨</div><b>${esc(c.name)}</b><span>낚싯줄에 걸려 올라왔어요!</span>`
       : `<div class="pic emo">🥾</div><b>낡은 장화</b><span>다시 연못에 돌려보냈어요</span>`;
     box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');

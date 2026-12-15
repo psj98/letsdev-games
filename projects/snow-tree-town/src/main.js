@@ -561,6 +561,34 @@ class Game {
   }
 
   // ---------- ice fishing ----------
+  // after dark a lantern stands beside every stool someone is fishing from (the villagers' and the player's),
+  // glowing warm and lighting the ice round the hole; returns their lights for the lamp list
+  fishLanterns(night, focus) {
+    const W = this.world; if (!W.pond) return [];
+    const L = this._lant || (this._lant = { map: new Map(), lights: [], glass: lampify(new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffb54a, emissiveIntensity: 0 })) });
+    const busy = this.villagers.list.filter(n => n.angler).map(n => n.angler.hole);
+    if (this.player.bench?.fish) busy.push(this.player.bench.fish);
+    const on = night > 0.35; L.lights.length = 0;
+    L.glass.emissiveIntensity = on ? 0.4 + night * 1.6 : 0;
+    for (const [h, m] of L.map) m.visible = on && busy.includes(h);
+    if (!on) return L.lights;
+    for (const h of busy) {
+      let m = L.map.get(h);
+      if (!m) { // a little tin lantern: dark base and cap, a glowing glass, a wire handle
+        m = new THREE.Group(); const dark = lampify(new THREE.MeshLambertMaterial({ color: 0x2f3338 }));
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 10), dark); base.position.y = 0.025;
+        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 10), L.glass); glass.position.y = 0.15;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.09, 10), dark); cap.position.y = 0.295;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 4, 12, Math.PI), dark); ring.position.y = 0.34;
+        for (const o of [base, glass, cap, ring]) { o.castShadow = false; m.add(o); }
+        const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
+        m.position.set(lx, h.y, lz); m.rotation.y = Math.random() * 3; this.scene.add(m); L.map.set(h, m);
+      }
+      m.visible = true;
+      if ((m.position.x - focus.x) ** 2 + (m.position.z - focus.z) ** 2 < 40 * 40) L.lights.push({ x: m.position.x, z: m.position.z, y: h.y, h: 0.6, k: 0.55 });
+    }
+    return L.lights;
+  }
   // rod, line, bobber and the fish on the hook: made once, shown while sitting at a hole
   fishGear() {
     if (this._gear) return this._gear;
@@ -1249,7 +1277,7 @@ class Game {
     this.camera.updateMatrixWorld();
     if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 3.4, !this.photo && this.seeOn !== false && this.seeCut());
     else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 2.0, !this.photo && this.seeOn !== false && this.seeCut());
-    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
+    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight, ...this.fishLanterns(env.night, focus)].filter(Boolean));
 
     // minimap turns with the way you are heading
     const head = v ? v.riderHeading : pl.heading;
