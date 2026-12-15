@@ -60,11 +60,11 @@
 1. `main` 에 푸시해도 사이트는 **바로 배포되지 않아요** (`vercel.json` 에서 Vercel 자동 배포를 꺼 두었어요).
 2. 게임 소스(`projects/<게임id>/`)를 고쳐서 푸시하면 GitHub Actions 가 빌드해서 `games/<게임id>/index.html` 을 갱신하고 커밋해요.
    - 지금은 스노우 트리 타운만 자동 빌드돼요 (`.github/workflows/build-snow-tree-town.yml`).
-3. **매일 자정(한국 시간)** 에 사이트를 배포해요 (`.github/workflows/nightly-redeploy.yml`).
-   - 마지막으로 배포한 커밋(`deployed` 태그) 뒤로 `main` 이 바뀌지 않았으면 배포를 건너뛰어요. GitHub 예약 실행이 늦거나 빠질 때를 대비해 새벽에 두 번 더 확인해요.
+3. **매일 새벽 5시(한국 시간)** 에 사이트를 배포해요. cron-job.org 가 Vercel Deploy Hook 을 직접 불러요 (GitHub 예약 실행은 몇 시간씩 늦어서 안 써요).
+   - 바뀐 게 없는 날에도 같은 내용으로 한 번 배포돼요. 사이트에는 영향이 없어요.
    - Vercel 의 Deploy Hook 주소가 저장소 Secrets 의 `VERCEL_DEPLOY_HOOK` 에 있어야 동작해요.
    - 만드는 법: Vercel → 프로젝트 Settings → Git → **Deploy Hooks** 에서 이름(예: `nightly`)과 브랜치 `main` 으로 만들고, 나온 주소를 GitHub 저장소 Settings → Secrets and variables → Actions → **New repository secret** 에 `VERCEL_DEPLOY_HOOK` 이라는 이름으로 넣어요.
-   - 지금 바로 배포하려면 GitHub → Actions → **매일 자정 재배포** → *Run workflow* 를 눌러요. 커밋 여부와 상관없이 배포해요.
+   - 지금 바로 배포하려면 GitHub → Actions → **지금 배포** → *Run workflow* 를 눌러요.
 
 ## ➕ 새 게임 올리기
 

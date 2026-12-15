@@ -1,19 +1,11 @@
-# 매일 자정(한국 시간)에 Vercel 로 사이트를 다시 배포해요.
-# 마지막으로 배포한 커밋(태그 deployed)과 지금 main 이 같으면 배포하지 않아요.
-# Actions 에서 직접 Run workflow 를 누르면 바뀐 게 없어도 바로 배포해요.
-# (main 에 push 해도 바로 배포되지 않도록 vercel.json 에서 자동 배포를 꺼 두었어요.)
+# Vercel 로 사이트를 바로 다시 배포해요 (Actions 에서 Run workflow).
+# 매일 자동 배포는 cron-job.org 가 한국 시간 새벽 5시에 Vercel Deploy Hook 을 직접 불러서 해요.
+# (GitHub 예약 실행은 몇 시간씩 늦어서 쓰지 않아요. main 에 push 해도 바로 배포되지 않도록 vercel.json 에서 자동 배포를 꺼 두었어요.)
 # Vercel 의 Deploy Hook 주소를 저장소 Secrets 의 VERCEL_DEPLOY_HOOK 에 넣어 두어야 동작해요.
 # (Vercel → 프로젝트 Settings → Git → Deploy Hooks 에서 main 브랜치로 만든 주소)
-#
-# GitHub 예약 실행은 정각에 몰려 몇 시간씩 늦거나 빠지기도 해요. 그래서 정각을 피해 자정 7분에 돌리고,
-# 혹시 빠졌을 때를 위해 새벽에 두 번 더 확인해요. 이미 배포했으면 그냥 넘어가요.
-name: 매일 자정 재배포
+name: 지금 배포
 
 on:
-  schedule:
-    - cron: '7 15 * * *'    # 한국 시간 00:07
-    - cron: '41 16 * * *'   # 한국 시간 01:41 (빠졌을 때 대비)
-    - cron: '23 19 * * *'   # 한국 시간 04:23 (빠졌을 때 대비)
   workflow_dispatch:
 
 concurrency:
