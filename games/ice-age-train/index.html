@@ -1262,75 +1262,7 @@ function forkOptions() {
   while (out.length < n) out.push(keys.splice(Math.floor(fr() * keys.length), 1)[0]);
   return out;
 }
-// 노선도: 눈 덮인 설원을 위에서 본 도트 지형도 (240×112 픽셀을 키워서 보여 줘요)
-function pixelMap(opts, fork, done, goalName) {
-  const MW = 240, MH = 112, c = document.createElement('canvas'); c.width = MW; c.height = MH;
-  const x = c.getContext('2d'), P = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
-  const r = srand(hashN(S.seed, S.goalN || 0, 11));
-  const mid = 56, sx = 46, ex = 194;
-  const lanes = opts.length === 3 ? [24, 56, 88] : opts.length === 2 ? [30, 82] : [56];
-  // 눈밭과 눈 언덕 그림자
-  P(0, 0, MW, MH, '#f2f6fa');
-  const blob = (cx, cy, rx, ry, col) => { for (let yy = -ry; yy <= ry; yy++) { const w = Math.round(rx * Math.sqrt(1 - (yy * yy) / (ry * ry))); P(cx - w, cy + yy, w * 2, 1, col); } };
-  for (let i = 0; i < 6; i++) blob(Math.floor(r() * MW), Math.floor(r() * MH), 14 + Math.floor(r() * 18), 3 + Math.floor(r() * 3), '#e1eaf3');
-  for (let i = 0; i < 40; i++) P(Math.floor(r() * MW), Math.floor(r() * MH), 2, 1, '#ffffff');
-  const pine = (px, py) => { P(px + 2, py, 1, 1, '#2f5a4a'); P(px + 1, py + 1, 3, 1, '#2f5a4a'); P(px + 2, py + 1, 1, 1, '#ffffff'); P(px, py + 2, 5, 1, '#2f5a4a'); P(px + 1, py + 3, 3, 1, '#3d6b58'); P(px, py + 4, 5, 1, '#2f5a4a'); P(px + 2, py + 5, 1, 1, '#5a4030'); };
-  // 길 안쪽이 아닌 곳에 나무 조금
-  for (let i = 0; i < 14; i++) { const px = Math.floor(r() * (MW - 6)), py = Math.floor(r() * (MH - 8)); if (lanes.some((ly) => Math.abs(py + 3 - ly) < 7) && px > sx - 6 && px < ex + 6) continue; if (Math.abs(py + 3 - mid) < 6) continue; pine(px, py); }
-  // 선로 그리기 (침목 무늬)
-  const track = (pts, col, tie) => {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
-      for (let k = 0; k <= n; k++) { const px = Math.round(x1 + ((x2 - x1) * k) / n), py = Math.round(y1 + ((y2 - y1) * k) / n); P(px, py, 2, 2, col); if (y1 === y2 && (px % 4 === 0)) P(px, py - 1, 1, 4, tie); }
-    }
-  };
-  const lanePts = (ly) => [[sx, mid], [sx + Math.abs(ly - mid) * 0.5, ly], [ex - Math.abs(ly - mid) * 0.5, ly], [ex, mid]];
-  track([[6, mid], [sx, mid]], '#7d5c44', '#4a3a2e');
-  track([[ex, mid], [222, mid]], '#7d5c44', '#4a3a2e');
-  (opts.length ? opts : ['']).forEach((t, i) => {
-    const ly = lanes[i], pts = lanePts(ly), cur = !fork && t;
-    const lx1 = sx + Math.abs(ly - mid) * 0.5, lx2 = ex - Math.abs(ly - mid) * 0.5, L = lx2 - lx1;
-    // 길마다 다른 풍경
-    if (t === 'short') { // 빙하 협곡: 푸른 얼음 덩어리와 크레바스, 눈사태 경고
-      for (let k = 0; k < 6; k++) { const bx = Math.round(lx1 + 6 + k * (L - 12) / 5); P(bx - 4, ly - 9, 9, 5, '#9cc7e6'); P(bx - 2, ly - 12, 5, 3, '#bfe0f5'); P(bx, ly - 9, 1, 5, '#5d9cc9'); P(bx - 3, ly + 4, 7, 3, '#9cc7e6'); P(bx - 1, ly + 4, 1, 3, '#5d9cc9'); }
-      const wx = Math.round(lx1 + L / 2) - 3; P(wx + 3, ly - 19, 1, 1, '#e5484d'); P(wx + 2, ly - 18, 3, 1, '#e5484d'); P(wx + 1, ly - 17, 5, 1, '#e5484d'); P(wx, ly - 16, 7, 2, '#e5484d'); P(wx + 3, ly - 18, 1, 2, '#ffffff'); P(wx + 3, ly - 15, 1, 1, '#ffffff');
-    }
-    if (t === 'tunnel') { // 산을 뚫는 터널: 바위산 + 입구 두 개
-      const m1 = Math.round(lx1 + L * 0.2), m2 = Math.round(lx1 + L * 0.8);
-      for (let yy = 0; yy < 14; yy++) { const inset = Math.round(yy * 1.4); P(m1 - 6 + inset - 14, ly - 14 + yy, (m2 - m1) + 40 - inset * 2 + 0, 1, yy < 3 ? '#ffffff' : yy < 6 ? '#c9d3de' : '#8a96a6'); }
-      for (let yy = 0; yy < 8; yy++) P(m1 - 6, ly + 2 + yy, m2 - m1 + 12, 1, yy < 2 ? '#8a96a6' : '#a3aebb');
-      P(m1 - 3, ly - 3, 6, 6, '#2a3140'); P(m2 - 3, ly - 3, 6, 6, '#2a3140');
-    }
-    if (t === 'ruins') { // 폐허 마을: 눈 쌓인 지붕 집 = 역
-      for (let k = 0; k < 3; k++) { const hx = Math.round(lx1 + L * (0.22 + k * 0.28)); P(hx - 4, ly + 3, 8, 5, '#8a6a54'); P(hx - 5, ly + 2, 10, 1, '#ffffff'); P(hx - 4, ly + 1, 8, 1, '#ffffff'); P(hx - 2, ly, 4, 1, '#ffffff'); P(hx - 1, ly + 5, 2, 3, '#4a3a2e'); if (k === 1) P(hx + 2, ly + 4, 1, 1, '#ffd15a'); }
-    }
-    if (t === 'long') { // 설원 우회: 넓은 눈밭과 나무, 역 하나
-      for (let k = 0; k < 5; k++) pine(Math.round(lx1 + 8 + k * (L - 20) / 4), ly + (k % 2 ? -9 : 4));
-      const hx = Math.round(lx1 + 10); P(hx - 4, ly - 8, 8, 5, '#8a6a54'); P(hx - 5, ly - 9, 10, 2, '#ffffff');
-    }
-    track(pts, cur ? '#ff9a3c' : '#7d5c44', cur ? '#b8652a' : '#4a3a2e');
-    if (t === 'tunnel') { const m1 = Math.round(lx1 + L * 0.2) + 4, m2 = Math.round(lx1 + L * 0.8) - 4; P(m1, ly - 1, m2 - m1, 4, '#8a96a6'); for (let q = m1; q < m2; q += 4) P(q, ly, 2, 2, cur ? '#ff9a3c' : '#5a4a3a'); }
-  });
-  // 갈림길 표지판
-  P(sx - 1, mid - 9, 1, 8, '#4a3a2e'); P(sx - 4, mid - 10, 7, 3, '#c9a46a');
-  // 목표: 불 켜진 발전소 (빛 번짐)
-  blob(228, mid, 12, 9, '#fbe9b8'); blob(228, mid, 8, 6, '#ffe39a');
-  P(221, mid - 7, 14, 13, '#5a6577'); P(219, mid - 9, 18, 2, '#ffffff'); P(224, mid - 14, 3, 7, '#5a6577'); P(224, mid - 15, 3, 1, '#ffffff');
-  [[223, mid - 4], [229, mid - 4], [223, mid + 1], [229, mid + 1]].forEach(([wx, wy]) => P(wx, wy, 3, 3, '#ffd15a'));
-  // 열차 (지금 위치)
-  const tx = 6 + Math.round(done * (sx - 22));
-  P(tx, mid - 4, 14, 6, '#2a3446'); P(tx + 2, mid - 7, 3, 3, '#2a3446'); P(tx + 11, mid - 2, 2, 2, '#ffd15a'); P(tx + 1, mid + 2, 2, 1, '#111'); P(tx + 9, mid + 2, 2, 1, '#111');
-  for (let i = 0; i < 3; i++) P(tx + 1 - i * 3, mid - 9 - i * 2, 2 + i, 2, '#c9d3de');
-  // 글자는 HTML로 위에 얹어요
-  const pct = (v, m) => ((v / m) * 100).toFixed(2) + '%';
-  const tag = (px, py, txt, extra = '') => `<span style="position:absolute;left:${pct(px, MW)};top:${pct(py, MH)};transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#1c2b3f;background:rgba(242,246,250,.85);padding:0 4px;white-space:nowrap;${extra}">${txt}</span>`;
-  const labels = opts.map((t, i) => {
-    const ly = lanes[i], above = t === 'ruins' ? ly - 6 : ly + (t === 'tunnel' ? 13 : 9);
-    return tag((sx + ex) / 2, above, `${fork ? String.fromCharCode(65 + i) + ' ' : ''}${ROUTES[t].name}`, `border-left:4px solid ${ROUTES[t].color}`);
-  }).join('') + tag(228, mid + 17, esc(goalName)) + tag(16, mid + 10, '지금');
-  return `<div style="position:relative;border:3px solid #ffffff;outline:3px solid #b9cde0;background:#f2f6fa;margin:3px auto;width:100%;box-sizing:border-box;max-width:${fork && opts.length === 3 ? 470 : 600}px"><img src="${c.toDataURL()}" alt="" style="display:block;width:100%;image-rendering:pixelated">${labels}</div>`;
-}
-// 노선도 D안: 얼음판에 새긴 도트 지도
+// 노선도: 얼음판에 새긴 도트 지도 (240×112 픽셀을 키워서 보여 줘요)
 function pixelMapIce(opts, fork, done, goalName) {
   const MW = 240, MH = 112, c = document.createElement('canvas'); c.width = MW; c.height = MH;
   const x = c.getContext('2d'), P = (px, py, w, h, col) => { x.fillStyle = col; x.fillRect(px, py, w, h); };
@@ -1394,13 +1326,12 @@ function pixelMapIce(opts, fork, done, goalName) {
   }).join('') + tag(228, mid + 17, esc(goalName)) + tag(16, mid + 10, '지금');
   return `<div style="position:relative;border:3px solid #eaf8ff;outline:3px solid #8fc7e8;background:#c6e5f6;margin:3px auto;width:100%;box-sizing:border-box;max-width:${fork && opts.length === 3 ? 470 : 600}px"><img src="${c.toDataURL()}" alt="" style="display:block;width:100%;image-rendering:pixelated">${labels}</div>`;
 }
-let MAP_STYLE = 'snow';
 function openMap(fork) {
   const g = S.goal, left = Math.max(0, g.km - S.km), done = clamp((S.km - g.from) / Math.max(1, g.km - g.from), 0, 1);
   const rt = S.route && S.day <= S.route.until && ROUTES[S.route.t] ? S.route : null;
   const opts = fork ? forkOptions() : rt ? [rt.t] : [];
   const kmOf = (t) => Math.abs(Math.round(left * ROUTES[t].km));
-  const map = (MAP_STYLE === 'ice' ? pixelMapIce : pixelMap)(opts, fork, done, g.name);
+  const map = pixelMapIce(opts, fork, done, g.name);
   const head = `<div class="row"><span class="badge" style="background:#8fe08a">MAP</span><h2>노선도</h2><span class="muted">목표 ${esc(g.name)} · 남은 거리 <span class="num good">${left}km</span></span>${fork ? '' : closeBtn}</div>`;
   if (!fork) {
     openModal(`${head}${map}
