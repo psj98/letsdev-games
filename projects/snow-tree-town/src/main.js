@@ -957,7 +957,7 @@ class Game {
           else if (wallT(nx, tz) <= Math.max(WALL_STOP, wallT(nx, nz))) tx = nx;
           else break;
         }
-        const res = W.resolve(tx, tz, 0.45);
+        const from = { x: nx, z: nz }, res = W.resolve(tx, tz, 0.45, pl.pos.y, from); // (benches and seats can be jumped over)
         // skating into something (the tree on the ice, the fence): bounce off it a little and lose
         // speed, instead of pressing on into it
         if (pl.skate && (res.x !== tx || res.z !== tz)) {
@@ -972,7 +972,7 @@ class Game {
         }
         [tx, tz] = this.villagers.pushOut(tx, tz, 0.45); [tx, tz] = this.wild.pushOut(tx, tz, 0.45);
         [tx, tz] = this.skaters.pushOut(tx, tz, 0.45);
-        if (W.blocked(tx, tz, 0.4)) break;
+        if (W.blocked(tx, tz, 0.4, undefined, pl.pos.y, from)) break;
         nx = tx; nz = tz;
       }
       const moved = Math.hypot(nx - pl.pos.x, nz - pl.pos.z);

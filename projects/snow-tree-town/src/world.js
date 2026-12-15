@@ -549,7 +549,16 @@ export class World {
   setPlazaTreeRadius(r) { this.removeCollider(this.plazaCollider); this.plazaCollider.r = Math.max(3.3, r); this.addCollider(this.plazaCollider); }
 
   // Push a circle (x,z,r) out of colliders. Returns {x,z,hit}
-  resolve(x, z, r) {
+  // does circle (x, z, r) overlap collider c?
+  hits(c, x, z, r) {
+    if (c.t === 'c') return Math.hypot(x - c.x, z - c.z) < r + c.r;
+    if (c.t === 'o') return boxDist(x, z, c) < r;
+    const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); return Math.hypot(x - cx, z - cz) < r;
+  }
+  // low things (benches, log seats, stools: those with a top) can be jumped over: with the feet above
+  // the top, or already over it (landed on it), they do not stop the player
+  over(c, feet, from, r) { return c.top !== undefined && feet !== undefined && (feet >= c.top - 0.05 || (from && this.hits(c, from.x, from.z, r))); }
+  resolve(x, z, r, feet, from) {
     let hit = false;
     for (let it = 0; it < 2; it++) {
       const seen = new Set();
@@ -557,6 +566,7 @@ export class World {
         const a = this.cgrid.get(gx * 1000 + gz); if (!a) continue;
         for (const c of a) {
           if (seen.has(c)) continue; seen.add(c);
+          if (this.over(c, feet, from, r)) continue;
           if (c.t === 'c') {
             const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = r + c.r;
             if (d < m) { if (d > 1e-5) { x = c.x + dx / d * m; z = c.z + dz / d * m; } else x = c.x + m; hit = true; }
@@ -579,11 +589,12 @@ export class World {
     }
     return { x, z, hit };
   }
-  blocked(x, z, r, skip) {
+  blocked(x, z, r, skip, feet, from) {
     for (let gx = Math.floor((x - r) / 8); gx <= Math.floor((x + r) / 8); gx++) for (let gz = Math.floor((z - r) / 8); gz <= Math.floor((z + r) / 8); gz++) {
       const a = this.cgrid.get(gx * 1000 + gz); if (!a) continue;
       for (const c of a) {
         if (skip && skip.has(c)) continue;
+        if (this.over(c, feet, from, r)) continue;
         if (c.t === 'c') { if (Math.hypot(x - c.x, z - c.z) < r + c.r) return true; }
         else if (c.t === 'o') { if (boxDist(x, z, c) < r) return true; }
         else { const cx = clamp(x, c.x0, c.x1), cz = clamp(z, c.z0, c.z1); if (Math.hypot(x - cx, z - cz) < r) return true; }
@@ -1136,7 +1147,7 @@ export class World {
     add(box(2.2, 0.5, 0.1), 0x9a6a45, T(0, 0.85, -0.28));
     add(box(2.1, 0.06, 0.5), 0xf7f9fc, T(0, 0.59, 0));
     for (const s of [-0.9, 0.9]) add(box(0.1, 0.9, 0.55), 0x333a40, T(s, 0.05, 0));
-    this.addOBox(x, z, rot, 1.15, 0.36);
+    this.addOBox(x, z, rot, 1.15, 0.36).top = y + 1.12; // (the back rest's top: lower than a jump)
     this.benches.push({ x, z, rot, y });
   }
 
@@ -1300,7 +1311,7 @@ export class World {
       add(cyl(0.38, 0.38, 2.4, 10), 0x7a5232, T(sx, sy + 0.36, sz, 0, -a + Math.PI / 2, Math.PI / 2));
       add(cyl(0.3, 0.3, 2.42, 10), 0xc9a074, T(sx, sy + 0.36, sz, 0, -a + Math.PI / 2, Math.PI / 2, 1, 1, 1));
       // you can sit on them, facing the fire (seat height matched to the park benches)
-      const tx = -Math.sin(a), tz = Math.cos(a); for (const k of [-0.8, 0, 0.8]) this.addCircle(sx + tx * k, sz + tz * k, 0.45);
+      const tx = -Math.sin(a), tz = Math.cos(a); for (const k of [-0.8, 0, 0.8]) this.addCircle(sx + tx * k, sz + tz * k, 0.45).top = sy + 0.76;
       this.benches.push({ x: sx, z: sz, rot: Math.atan2(x - sx, z - sz), y: sy + 0.12, log: true }); }
     // flames: three nested cones that flicker (additive, so they glow day and night)
     const fl = new THREE.Group(); fl.position.set(x, y + 0.35 * S, z); this.scene.add(fl);
@@ -1419,7 +1430,7 @@ export class World {
     const k = this.pond; if (!k) return; const n = 96, shape = new THREE.Shape();
     for (const [cx, cz, cr] of this.campCols || []) this.addCircle(cx, cz, cr); // (the campfire's props too)
     // (the holes and stools only become solid now, after the forest is planted, so the trees stay where they were)
-    for (const h of k.holes) { this.addCircle(h.x, h.z, 0.42); this.addCircle(h.stool[0], h.stool[1], 0.3); }
+    for (const h of k.holes) { this.addCircle(h.x, h.z, 0.42); this.addCircle(h.stool[0], h.stool[1], 0.3).top = h.y + 0.42; }
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a), px = Math.cos(a) * rr, pz = Math.sin(a) * rr; i ? shape.lineTo(px, -pz) : shape.moveTo(px, -pz); }
     const geo = new THREE.ShapeGeometry(shape, 2); geo.rotateX(-Math.PI / 2);
     const mat = lampify(new THREE.MeshStandardMaterial({ color: 0xcfe8f5, roughness: 0.22, metalness: 0.05, emissive: 0x13283a, emissiveIntensity: 0.25 }));
