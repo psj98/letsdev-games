@@ -9,6 +9,7 @@ on:
     paths:
       - 'projects/snow-tree-town/**'
       - '.github/workflows/build-snow-tree-town.yml'
+      - scripts/make-snow-fonts.py
   workflow_dispatch:
 
 permissions:
@@ -39,15 +40,30 @@ jobs:
       - name: 사이트 폴더로 복사
         run: cp projects/snow-tree-town/dist/index.html games/snow-tree-town/index.html
 
+      # 게임에 나오는 글자만 남긴 주아·프리텐다드를 만들어 공용 글꼴(fonts.css) 대신 써요 (scripts/make-snow-fonts.py)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: 원본 글꼴 받아 둔 것 쓰기
+        uses: actions/cache@v4
+        with:
+          path: scripts/.font-cache
+          key: font-cache-v1
+      - name: 전용 글꼴 만들기
+        run: |
+          pip install fonttools brotli
+          python3 scripts/make-snow-fonts.py
+
       - name: 바뀌었으면 커밋
         run: |
-          if git diff --quiet -- games/snow-tree-town/index.html; then
+          git add -N games/snow-tree-town/fonts
+          if git diff --quiet -- games/snow-tree-town/index.html games/snow-tree-town/fonts; then
             echo "빌드 결과가 그대로예요. 커밋할 게 없어요."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add games/snow-tree-town/index.html
+          git add games/snow-tree-town/index.html games/snow-tree-town/fonts
           git commit -m "스노우 트리 타운 빌드 갱신 (${GITHUB_SHA::7})"
           git pull --rebase origin main
           git push

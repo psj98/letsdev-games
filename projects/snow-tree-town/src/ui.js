@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, selCount, canBuildSel } from './data.js';
+import { FISH, MATERIALS, CATS, SHOP, itemGeometry, catCount, canBuild, pickForTree, selCount, canBuildSel } from './data.js';
 import { STYLES, DEFAULT_STYLE, TREE_COLORS, buildTree, disposeTree } from './treebuilder.js';
 import { host, store } from './platform.js';
 import { sfx } from './audio.js';
+import { fishSVG } from './fishart.js';
 import { OUTFITS, HAIR_COLORS, HAT_COLORS, buildCharacter, animateCharacter } from './player.js';
 import { buildAnimal, disposeAnimal } from './pets.js';
 
@@ -111,6 +112,9 @@ export class Studio {
     const span = petOnly ? Math.max(H, sz.x, sz.z) * 0.92 : H * focus[1];
     const d = (span * 0.5) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 1.25 * Math.max(1, (h / w) * 0.75);
     if (petOnly) { this.cam.position.set(c.x + 0.25 * d, c.y + span * 0.12, c.z + d); this.cam.lookAt(c.x, c.y, c.z); }
+    else if (withPet && view === 'full') { // the character and its pet side by side: frame the two together, both whole
+      const s2 = Math.max(span, sz.x * 1.25 * (h / w)), d2 = (s2 * 0.5) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 1.25 * Math.max(1, (h / w) * 0.75);
+      this.cam.position.set(c.x + 0.25 * d2, fy + s2 * 0.12, d2); this.cam.lookAt(c.x, fy, 0); }
     else { this.cam.position.set(0.25 * d, fy + span * 0.12, d); this.cam.lookAt(0, fy, 0); }
     this.r.render(this.scene, this.cam);
     const url = this.canvas.toDataURL('image/png');
@@ -120,20 +124,19 @@ export class Studio {
     this.r.setPixelRatio(opr); this.size(old.x || 300, old.y || 200);
     return url;
   }
-  icons() {
-    const out = {}, w = 96; const old = new THREE.Vector2(); this.r.getSize(old); const opr = this.r.getPixelRatio();
+  // one material's picture (made when first needed, not all at once while the game loads)
+  icon(id) {
+    const w = 96; const old = new THREE.Vector2(); this.r.getSize(old); const opr = this.r.getPixelRatio();
     this.r.setPixelRatio(1); this.size(w, w); this.ground.visible = false; this.snow.visible = false;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    for (const id of Object.keys(MATERIALS)) {
-      const g = itemGeometry(id); const m = new THREE.Mesh(g, mat); g.computeBoundingSphere();
-      const bs = g.boundingSphere; m.position.sub(bs.center); m.rotation.set(0.25, 0.5, 0);
-      this.scene.add(m);
-      this.cam.position.set(0, 0, bs.radius * 3.6); this.cam.lookAt(0, 0, 0);
-      this.r.render(this.scene, this.cam); out[id] = this.canvas.toDataURL('image/png');
-      this.scene.remove(m); g.dispose();
-    }
+    const mat = this._iconMat || (this._iconMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 }));
+    const g = itemGeometry(id); const m = new THREE.Mesh(g, mat); g.computeBoundingSphere();
+    const bs = g.boundingSphere; m.position.sub(bs.center); m.rotation.set(0.25, 0.5, 0);
+    this.scene.add(m);
+    this.cam.position.set(0, 0, bs.radius * 3.6); this.cam.lookAt(0, 0, 0);
+    this.r.render(this.scene, this.cam); const url = this.canvas.toDataURL('image/png');
+    this.scene.remove(m); g.dispose();
     this.ground.visible = true; this.snow.visible = true; this.r.setPixelRatio(opr); this.size(old.x || 300, old.y || 200);
-    return out;
+    return url;
   }
 }
 
@@ -189,6 +192,7 @@ export class UI {
     $('#bShop').onclick = () => this.openShop();
     $('#bGallery').onclick = () => this.openGallery();
     $('#bSave').onclick = () => this.openSave();
+    $('#bFish').onclick = () => this.openFish();
     $('#bSaveCopy').onclick = () => this.copySave();
     $('#bSaveLoad').onclick = () => this.loadSave();
     $('#saveIn').oninput = () => { this.saveArm = false; $('#saveMsg').textContent = ''; };
@@ -211,13 +215,18 @@ export class UI {
     const loop = () => { requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (this.open === 'mBuild' && this.studio.tree) this.studio.render(dt); };
     loop();
   }
-  makeIcons() { this.icons = this.studio.icons(); }
-  icon(id) { return this.icons[id] || ''; }
+  // material pictures: drawn one at a time in idle moments after the game has started, or right away
+  // the first time one is needed
+  makeIcons() {
+    const ids = Object.keys(MATERIALS), idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 200));
+    const work = (d) => { while (ids.length && d.timeRemaining() > 4) this.icon(ids.shift()); if (ids.length) idle(work, { timeout: 2000 }); };
+    setTimeout(() => idle(work, { timeout: 2000 }), 1500);
+  }
+  icon(id) { if (!MATERIALS[id]) return ''; return this.icons[id] || (this.icons[id] = this.studio.icon(id)); }
 
   // picked something up: a little bubble from the 📦 button with what it was and how far along the
   // tree is, gone again a second later (not while the full list is already open)
-  // the coin counter rolls up like a slot machine: each step, the old number slides up and out
-  // and the next one comes up from below, quicker when there are many to count
+  // the coin counter rolls once like a slot machine: the old number slides up and out and the new total comes up from below
   rollCoins(to) {
     const el = $('#coinN');
     if (this._coinShown == null || to < this._coinShown || to - this._coinShown > 60) { this._coinShown = to; el.innerHTML = `<span>${to}</span>`; return; }
@@ -225,7 +234,7 @@ export class UI {
     this._coinRolling = true;
     const tick = () => {
       if (this._coinShown >= this._coinTo) { this._coinRolling = false; return; }
-      this._coinShown++;
+      this._coinShown = this._coinTo; // one step straight to the new total (not counting up one by one)
       el.querySelectorAll('.out').forEach(o => o.remove());
       const old = el.lastElementChild, nu = document.createElement('span');
       nu.textContent = this._coinShown; nu.className = 'in'; el.append(nu);
@@ -276,6 +285,34 @@ export class UI {
     t.innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<span>${esc(text)}</span>`;
     const box = $('#toasts'); box.prepend(t); while (box.children.length > 5) box.lastChild.remove();
     setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, ms);
+  }
+
+  // the tug-of-war bar for a big fish: line tension (red when near snapping) and how far it's reeled in
+  fight(on, ten = 0, prog = 0, surge = false) {
+    let el = $('#fight');
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'fight'; el.className = 'hud tag'; el.setAttribute('role', 'status');
+      el.innerHTML = '<b>🎣 큰 놈과 힘겨루기!</b><div class="row"><span>줄</span><div class="tb"><i></i></div></div><div class="row"><span>🐟</span><div class="pb"><i></i></div></div><small>연타로 끌어올려요 · 빨갛게 번쩍이면 잠깐 멈춰요</small>';
+      document.body.appendChild(el); }
+    el.hidden = false; el.classList.toggle('surge', surge);
+    const tb = el.querySelector('.tb i'), pb = el.querySelector('.pb i'), k = Math.min(1, ten);
+    tb.style.width = (k * 100).toFixed(1) + '%'; tb.style.background = `hsl(${(1 - k) * 110}, 75%, 48%)`;
+    pb.style.width = (Math.min(1, prog) * 100).toFixed(1) + '%';
+  }
+
+  // what just came up on the line: a card in the middle of the screen (the fish's picture, name, size, coins)
+  catchCard(c, badge = '') {
+    let box = $('#catchCard'); if (!box) { box = document.createElement('div'); box.id = 'catchCard'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    const fish = c.kind === 'fish';
+    box.className = fish && c.id === 'gold' ? 'gold' : '';
+    box.innerHTML = fish
+      ? `${badge ? `<em>${esc(badge)}</em>` : ''}<div class="pic">${fishSVG(c.id)}</div><b>${esc(c.name)}</b><span>${c.cm}cm · <i class="coin"></i> +${c.coins}</span>`
+      : c.kind === 'mat' ? `<div class="pic emo">✨</div><b>${esc(c.name)}</b><span>낚싯줄에 걸려 올라왔어요!</span>`
+      : `<div class="pic emo">🥾</div><b>낡은 장화</b><span>다시 연못에 돌려보냈어요</span>`;
+    box.insertAdjacentHTML('afterbegin', '<button class="x" type="button" aria-label="닫기">✕</button>');
+    box.querySelector('.x').onclick = () => { clearTimeout(this._catchT); box.classList.remove('show'); };
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    clearTimeout(this._catchT); this._catchT = setTimeout(() => box.classList.remove('show'), fish && badge ? 3400 : 2600);
   }
 
   // ---- build ----
@@ -348,15 +385,27 @@ export class UI {
     el.addEventListener('change', () => { this.leaf = +el.value; paint(); this.refreshStyleThumbs(); });
     paint();
   }
+  // the big preview changes at once; the style pictures follow a moment later, one per frame, so a tap
+  // on a material never waits for every style's tree to be built and drawn (that was the stutter)
   refreshStyleThumbs() {
-    const inv = this.treeInv();
-    $('#styleList').querySelectorAll('.style').forEach(b => {
-      const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
-      const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
-      b.querySelector('img').src = cv.toDataURL('image/jpeg', 0.85);
-    });
-    const r2 = $('#prevBox').getBoundingClientRect(); this.studio.size(Math.max(200, r2.width), Math.max(150, r2.height));
     this.previewTree();
+    const tok = this._thTok = (this._thTok || 0) + 1;
+    clearTimeout(this._thT);
+    this._thT = setTimeout(() => {
+      const inv = this.treeInv(), list = [...$('#styleList').querySelectorAll('.style')];
+      const step = () => {
+        if (tok !== this._thTok) return;
+        const b = list.shift();
+        if (b) {
+          const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
+          const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
+          b.querySelector('img').src = cv.toDataURL('image/jpeg', 0.85);
+        }
+        const r2 = $('#prevBox').getBoundingClientRect(); this.studio.size(Math.max(200, r2.width), Math.max(150, r2.height)); this.studio.render(0);
+        if (b) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, 220);
   }
   selOk() { return canBuildSel(this.g.state.inv, this.sel); }
   // the materials this tree will use (the ticked ones, shared out at random), or a sample while there aren't enough
@@ -491,6 +540,27 @@ export class UI {
     }, () => { clearTimeout(timer); this.galState = 'err'; if (this.open === 'mGallery') this.renderGallery(); });
   }
   // ---- moving the save to another device: the whole save as one short code ----
+  // the fish log: every kind in the lake, the ones not caught yet shown as a grey shadow
+  openFish() {
+    const L = this.g.state.fishLog || {}, hex = (c) => '#' + c.toString(16).padStart(6, '0');
+    const pic = (id, grey) => fishSVG(id, grey);
+    let got = 0, total = 0;
+    $('#fishList').innerHTML = FISH.map(f => { const e = L[f.id];
+      if (e) { got++; total += e.n; }
+      return e ? `<div class="fishCard" data-id="${f.id}" role="button" tabindex="0">${pic(f.id)}<div><b>${esc(f.name)}</b><small>${esc(f.note)}</small><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>처음 ${e.first}</span></div></div></div>`
+        : `<div class="fishCard no" data-id="${f.id}" role="button" tabindex="0">${pic(f.id, true)}<div><b>???</b><small>아직 낚지 못했어요 · ${f.night ? '밤에만 나타나요' : '마을 서쪽 얼음 낚시터에서'}</small></div></div>`; }).join('');
+    // tap a card: the fish big, with its note and records (a caught one), or just its shadow and a hint
+    const det = $('#fishDetail'); det.hidden = true;
+    const showFish = (id) => { const f = FISH.find(o => o.id === id), e = L[id]; if (!f) return;
+      det.innerHTML = e ? `${pic(f.id)}<h3>${esc(f.name)}</h3>${f.night ? '<span class="tag">🌙 밤에만</span>' : f.id === 'gold' ? '<span class="tag">🌌 오로라 밤에 잘 잡혀요</span>' : ''}<p>${esc(f.note)}</p><div class="st"><span>${e.n}마리</span><span>최대 ${e.best}cm</span><span>보통 ${f.cm[0]}~${f.cm[1]}cm</span><span>코인 ${f.coins}</span><span>처음 ${e.first}</span></div><button class="mbtn primary">돌아가기</button>`
+        : `${pic(f.id, true)}<h3>???</h3><p>${f.night ? '달이 뜬 밤에 얼음 낚시터에서 만날 수 있대요' : '마을 서쪽 얼음 낚시터에서 기다려 봐요'}</p><button class="mbtn primary">돌아가기</button>`;
+      det.hidden = false; sfx.pick?.(); };
+    det.onclick = () => { det.hidden = true; };
+    $('#fishList').onclick = (ev) => { const c = ev.target.closest('.fishCard'); if (c) showFish(c.dataset.id); };
+    $('#fishList').onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { const c = ev.target.closest('.fishCard'); if (c) { ev.preventDefault(); showFish(c.dataset.id); } } };
+    $('#fishSum').textContent = `${FISH.length}종 중 ${got}종 발견 · 지금까지 ${total}마리 낚았어요`;
+    this.show('mFish');
+  }
   async openSave() {
     this.g.save(); this.saveArm = false;
     $('#saveIn').value = ''; $('#saveMsg').textContent = ''; $('#saveOut').value = '만드는 중…';

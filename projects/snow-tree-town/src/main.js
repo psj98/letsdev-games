@@ -13,9 +13,16 @@ import { Gifts } from './gifts.js';
 import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
-import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS } from './data.js';
+import { buildFish, buildBauble } from './fishart.js';
+import { seeThroughScene, updateSeeThrough, drawHidden, drawFaded, SEE } from './seethrough.js';
+import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
+// chance to land each fish once hooked: [the smallest, the biggest] (in between by size)
+const LAND = { smelt: [0.95, 0.85], trout: [0.85, 0.7], salmon: [0.75, 0.55], rainbow: [0.7, 0.5], moon: [0.65, 0.45], gold: [0.5, 0.35] };
+const FISH_STEPS = ['cast', 'bite', 'fight'];
+// fishing camera views: yaw relative to behind the player, distance, height angle
+const FISH_VIEWS = [{ name: '옆에서', yaw: -0.75, d: 6.5, pitch: 0.62 }, { name: '뒤에서', yaw: 0, d: 5.5, pitch: 0.5 }, { name: '위에서', yaw: -0.3, d: 7.5, pitch: 1.25 }];
 import { store } from './platform.js';
 import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent } from './audio.js';
 import { clamp, lerp } from './noise.js';
@@ -25,7 +32,7 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
-const MAPBASE_V = 2; // bump when the minimap's drawing changes
+const MAPBASE_V = 3; // bump when the minimap's drawing changes
 const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -50,6 +57,19 @@ function mapMark(g, kind, x, y, r) {
   if (kind === 'gift') { g.fillStyle = '#fff'; g.font = `${Math.round(r * 1.45)}px Jua, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, y + r * 0.08); }
 }
 
+// markers drawn once into little images and then just stamped onto the map (dozens a redraw)
+const MARKS = new Map();
+function stampMark(g, kind, x, y, r, s) {
+  const key = kind + '|' + (r * s).toFixed(1); let c = MARKS.get(key);
+  const h = r * 2 + 3;
+  if (!c) {
+    if (MARKS.size > 80) MARKS.clear();
+    c = document.createElement('canvas'); c.width = c.height = Math.ceil(h * 2 * s);
+    const x2 = c.getContext('2d'); x2.scale(c.width / (h * 2), c.width / (h * 2)); mapMark(x2, kind, h, h, r); MARKS.set(key, c);
+  }
+  g.drawImage(c, x - h, y - h, h * 2, h * 2);
+}
+
 class Game {
   constructor() {
     this.canvas = $('#game');
@@ -58,7 +78,7 @@ class Game {
     // 화질 "높음" (chosen in the menu): smooth edges, finer shadows and a sharper picture, even on phones
     this.q = { low: touch || (navigator.deviceMemory && navigator.deviceMemory < 4), hq: store('snowtown:hq') === true };
     const crisp = !this.q.low || this.q.hq;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: crisp, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: crisp, stencil: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, crisp ? 2 : 1.5));
     r.shadowMap.enabled = true; r.shadowMap.type = crisp ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false; this._shF = 0; // shadows are redrawn every other frame (see loop)
@@ -76,7 +96,7 @@ class Game {
     const base = v2 || v1 || {};
     const bOwned = migrateOwned(base.owned || {});
     const owned = {}; for (const [slot, o] of Object.entries(OUTFITS)) owned[slot] = [...new Set([...o.items.filter(i => !i.price && !i.hidden).map(i => i.id), ...(bOwned[slot] || [])])];
-    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: migrateLook({ ...DEFAULT_LOOK, ...(base.look || {}) }), owned };
+    this.state = { coins: base.coins || 0, inv: Object.assign(emptyInventory(), base.inv || {}), tree: base.tree || null, look: migrateLook({ ...DEFAULT_LOOK, ...(base.look || {}) }), owned, fishLog: base.fishLog || {} };
     this.saved = saved;
   }
 
@@ -89,6 +109,7 @@ class Game {
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
     // the world, a piece at a time: the bar fills as each piece is done (5% → 70%)
     for (const f of this.world.buildSteps()) { progress('땅을 고르고 눈을 뿌리는 중…', Math.round(5 + f * 65)); await breathe(); }
+    seeThroughScene(this.scene); // trees, houses and props in front of the player let it show through
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
     await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); this.snow.loadState(this.saved.snow); });
     await step('탈것을 주차하는 중…', () => {
@@ -176,6 +197,7 @@ class Game {
     addEventListener('pointerdown', () => requestAnimationFrame(placeToasts));
     $('#bBuild').addEventListener('click', () => { if (this.ui.open) setStatus(false); }); // the build button lives in the status popup
     for (const id of ['bShop', 'bWardrobe', 'bGallery']) $('#' + id).addEventListener('click', () => setMenu(false));
+    $('#bGuide').addEventListener('click', () => { setMenu(false); this.endCoach(); this.startCoach(true); }); // the first-visit guide, once more
     $('#mute').onclick = () => { setMuted(!isMuted()); $('#muteWave').style.display = isMuted() ? 'none' : ''; };
     // the big map pinches to zoom and drags to pan; a tap on the small map opens it
     this.mapZoom = 1; this.mapPan = { x: 0, z: 0 };
@@ -207,7 +229,9 @@ class Game {
     }
     // redraw the moment the map opens or closes (before the next paint), so the small
     // map's picture is never shown stretched to the big size
-    $('#mapClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('#map').classList.remove('big'); });
+    $('#mapClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation();
+      // straight back to the corner, with no shrinking on the way
+      const m = $('#map'); m.classList.add('snap'); m.classList.remove('big'); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.remove('snap'))); });
     this.buildMapLegend();
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
@@ -215,6 +239,7 @@ class Game {
     { const g = $('#gfx'), show = () => { g.dataset.l = this.q.hq ? '화질 높음' : '화질 보통'; g.textContent = this.q.hq ? 'HD' : 'SD'; g.classList.toggle('on', this.q.hq); };
       show(); g.onclick = () => { store('snowtown:hq', !this.q.hq); this.q.hq = !this.q.hq; show(); this.save(); this.ui.toast(this.q.hq ? '화질 높음: 다시 불러오는 중…' : '화질 보통: 다시 불러오는 중…'); setTimeout(() => location.reload(), 600); }; }
     $('#bSnow').addEventListener('click', () => this.snowAction());
+    this.fishView = 0; // fishing: always the close view beside the hole (dragging turns it freely)
     // smash: turn to it and punch; it bursts as the fist lands
     $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
       const pl = this.player, o = t.pile || t.sm; pl.heading = Math.atan2(o.x - pl.pos.x, o.z - pl.pos.z); pl.speed = 0; this.punch = { t: 0, target: t, hit: false }; sfx.jump?.(); });
@@ -248,7 +273,7 @@ class Game {
   save() {
     if (!this.player || this.noSave) return;
     const p = this.player.pos, s = this.state;
-    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
+    store(SAVE, { coins: s.coins, inv: s.inv, tree: s.tree, look: s.look, owned: s.owned, fishLog: s.fishLog, items: this.items.saveState(), snow: this.snow.saveState(), pos: this.player.vehicle || this.player.bench ? null : [p.x, p.y, p.z] });
   }
 
   // ---------- look / day / wave ----------
@@ -404,28 +429,47 @@ class Game {
 
   // ---------- first-visit guide ----------
   // three short steps for someone new: how to walk, touching a bubble (an arrow points at the
-  // nearest one), and what the bubbles are for. Shown once; 건너뛰기 ends it at any point.
-  startCoach() {
+  // nearest one), and what the bubbles are for. Shown once; 다음 › moves on without doing it, ✕ ends it at any point.
+  startCoach(again) {
     let done = false; try { done = localStorage.getItem('snowtown:coach') === '1'; } catch {}
     const inv = Object.values(this.state.inv).reduce((a, b) => a + b, 0);
-    if (done || inv > 0 || this.state.coins > 0 || this.state.tree) return;
-    const touch = document.body.classList.contains('touch');
+    if (!again && (done || inv > 0 || this.state.coins > 0 || this.state.tree)) return;
+    const touch = !document.body.classList.contains('pc'); // (phones get the touch wording, computers the keys)
     this.coach = { step: 'move', from: this.player.pos.clone(), touch };
     $('#coachSkip').onclick = () => this.endCoach();
-    this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'WASD 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
+    $('#coachNext').onclick = () => { if (this.coach?.step === 'goal') this.endCoach(); else this.coachNext(); };
+    this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'W A S D 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
     $('#joyGhost').hidden = !touch;
   }
-  coachShow(text) { const c = $('#coach'); $('#coachT').textContent = text; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  coachShow(text) { const C = this.coach, steps = C?.fish ? FISH_STEPS : ['move', 'bubble', 'goal'], c = $('#coach'), n = steps.indexOf(C?.step) + 1; $('#coachT').textContent = text;
+    $('#coachN').textContent = `${n} / ${steps.length}`; $('#coachNext').textContent = n === steps.length ? (C?.fish ? '알겠어요 ›' : '시작하기 ›') : '다음 ›';
+    c.classList.toggle('top', !!C?.fish); // (up top while fishing, clear of the hole and the tug-of-war bar)
+    c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  // the first time at an ice hole: casting, the bite, and the tug of war with a big one
+  startFishCoach() {
+    let done = false; try { done = localStorage.getItem('snowtown:fishcoach') === '1'; } catch {}
+    if (done || this.coach) return false;
+    this.coach = { fish: true, step: 'cast', touch: !document.body.classList.contains('pc') };
+    $('#coachSkip').onclick = () => this.endCoach();
+    $('#coachNext').onclick = () => { if (this.coach?.step === 'fight') this.endCoach(); else this.coachNext(); };
+    this.coachShow(this.coach.touch ? '🎣 말풍선을 누르면 얼음 구멍에 낚싯대를 던져요' : '🎣 F 키(또는 말풍선 클릭)로 얼음 구멍에 낚싯대를 던져요');
+    return true;
+  }
   coachNext() {
     const C = this.coach; if (!C) return;
+    if (C.fish) {
+      if (C.step === 'cast') { C.step = 'bite'; this.coachShow(C.touch ? '찌가 쏙 들어가고 ❗가 뜨면 바로 눌러요. 늦으면 물고기가 도망가요' : '찌가 쏙 들어가고 ❗가 뜨면 바로 F 키! 늦으면 물고기가 도망가요'); }
+      else if (C.step === 'bite') { C.step = 'fight'; this.coachShow(C.touch ? '큰 놈이 걸리면 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요' : '큰 놈이 걸리면 F 키 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요'); }
+      return;
+    }
     if (C.step === 'move') {
       C.step = 'bubble'; $('#joyGhost').hidden = true;
-      this.coachShow('노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요');
+      this.coachShow(C.touch ? '노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요' : '노란 화살표가 가리키는 투명 버블로 걸어가 닿으면 재료를 모아요');
       const a = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
       a.rotation.x = Math.PI; this.scene.add(a); C.arrow = a;
     } else if (C.step === 'bubble') {
       C.step = 'goal'; this.coachArrowOff();
-      this.coachShow('좋아요! 📦 에서 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요');
+      this.coachShow(C.touch ? '좋아요! 📦 에서 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요' : '좋아요! 📦 를 눌러 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요 (조작법은 ☰ 메뉴의 ⌨️)');
       C.timer = setTimeout(() => this.endCoach(), 7000);
     }
   }
@@ -433,8 +477,9 @@ class Game {
   endCoach() {
     if (!this.coach) return;
     clearTimeout(this.coach.timer); this.coachArrowOff();
+    const fish = this.coach.fish;
     $('#coach').hidden = true; $('#joyGhost').hidden = true; this.coach = null;
-    try { localStorage.setItem('snowtown:coach', '1'); } catch {}
+    try { localStorage.setItem(fish ? 'snowtown:fishcoach' : 'snowtown:coach', '1'); } catch {}
   }
   coachTick(t) {
     const C = this.coach; if (!C) return;
@@ -499,7 +544,7 @@ class Game {
   // ---------- benches ----------
   nearestBench() {
     const pl = this.player; let best = null, bd = 1.7;
-    for (const b of this.world.benches) { const d = Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z); if (d < bd) { bd = d; best = b; } }
+    for (const b of this.world.benches) { if (b.taken) continue; const d = Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z); if (d < bd) { bd = d; best = b; } }
     return best;
   }
   sitDown(b) {
@@ -538,6 +583,35 @@ class Game {
   }
 
   // ---------- ice fishing ----------
+  // after dark a lantern stands beside every stool someone is fishing from (the villagers' and the player's),
+  // glowing warm and lighting the ice round the hole; returns their lights for the lamp list
+  fishLanterns(night, focus) {
+    const W = this.world; if (!W.pond) return [];
+    // one InstancedMesh per lantern part (base, glass, cap, handle): a single draw each, however many are lit
+    const L = this._lant || (this._lant = (() => {
+      const dark = lampify(new THREE.MeshLambertMaterial({ color: 0x2f3338 })), glass = lampify(new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffb54a, emissiveIntensity: 0 }));
+      const N = 24, mk = (g, m, y) => { g.translate(0, y, 0); const im = new THREE.InstancedMesh(g, m, N); im.count = 0; im.frustumCulled = false; this.scene.add(im); return im; };
+      const ring = new THREE.TorusGeometry(0.06, 0.008, 4, 12, Math.PI);
+      return { glass, lights: [], key: '', rot: new Map(), parts: [mk(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 10), dark, 0.025), mk(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 10), glass, 0.15),
+        mk(new THREE.ConeGeometry(0.12, 0.09, 10), dark, 0.295), mk(ring, dark, 0.34)], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), one: new THREE.Vector3(1, 1, 1), p: new THREE.Vector3() };
+    })());
+    const busy = this.villagers.list.filter(n => n.angler).map(n => n.angler.hole);
+    if (this.player.bench?.fish) busy.push(this.player.bench.fish);
+    const on = night > 0.35, list = on ? busy : [];
+    L.glass.emissiveIntensity = on ? 0.4 + night * 1.6 : 0;
+    // the matrices change only when a stool is taken or left (or night falls)
+    const key = list.map(h => W.pond.holes.indexOf(h)).join(',');
+    if (key !== L.key) { L.key = key;
+      list.forEach((h, i) => { const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
+        if (!L.rot.has(h)) L.rot.set(h, Math.random() * 3);
+        L.m.compose(L.p.set(lx, h.y, lz), L.q.setFromEuler(L.e.set(0, L.rot.get(h), 0)), L.one);
+        for (const im of L.parts) im.setMatrixAt(i, L.m); });
+      for (const im of L.parts) { im.count = list.length; im.instanceMatrix.needsUpdate = true; } }
+    L.lights.length = 0;
+    for (const h of list) { const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
+      if ((lx - focus.x) ** 2 + (lz - focus.z) ** 2 < 40 * 40) L.lights.push({ x: lx, z: lz, y: h.y, h: 0.6, k: 0.55 }); }
+    return L.lights;
+  }
   // rod, line, bobber and the fish on the hook: made once, shown while sitting at a hole
   fishGear() {
     if (this._gear) return this._gear;
@@ -553,19 +627,18 @@ class Game {
     add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xe8322a, 0, 0, 0);
     add(bob, new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xffffff, 0, 0, 0);
     add(bob, new THREE.CylinderGeometry(0.008, 0.008, 0.08, 4), 0xe8322a, 0, 0.08, 0);
-    const fish = new THREE.Group(), fm = new THREE.MeshLambertMaterial({ color: 0x9fb6c8 });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), fm); body.scale.set(0.55, 1.9, 1); fish.add(body);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 6), fm); tail.scale.set(0.35, 1, 1); tail.position.y = 0.23; tail.rotation.x = Math.PI; fish.add(tail);
-    for (const s of [-1, 1]) add(fish, new THREE.SphereGeometry(0.016, 6, 4), 0x111111, s * 0.05, -0.12, 0.03);
+    const fish = new THREE.Group();
     const boot = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: 0x6b5a3a });
     const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.26, 10), bm); b1.position.y = 0.06; boot.add(b1);
     const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.24), bm); b2.position.set(0, -0.06, 0.06); boot.add(b2);
     fish.add(boot);
     this.scene.add(line, bob, fish);
-    return (this._gear = { rod, tip, line, bob, fish, fm, body, tail, boot });
+    return (this._gear = { rod, tip, line, bob, fish, boot, models: {} });
   }
   stopFishing() {
-    const G = this._gear; this.fishing = null; if (!G) return;
+    const G = this._gear; this.fishing = null; this.ui.fight(false);
+    if (this.coach?.fish) { clearTimeout(this.coach.timer); this.coach = null; $('#coach').hidden = true; this._fishTold = false; } // left half-way: the guide comes back next time
+    if (!G) return;
     G.rod.parent?.remove(G.rod); G.line.visible = G.bob.visible = G.fish.visible = false;
     const u = this.player.mesh.userData; if (u.head) u.head.rotation.x = 0;
   }
@@ -573,16 +646,22 @@ class Game {
   fishTick(dt, t, ev) {
     const pl = this.player, b = pl.bench, h = b.fish, G = this.fishGear(), u = pl.mesh.userData;
     const F = this.fishing || (this.fishing = { phase: 'idle', t: 0 });
-    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); } }
+    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; if (!this.startFishCoach()) this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); }
+      if (this.sky.night > 0.5 && !this._nightFishTold) { this._nightFishTold = true; setTimeout(() => this.ui.toast('🌌 오로라가 뜬 밤이에요! 황금 빙어와 달빛 송어가 잘 잡혀요', null, 3200), this._fishTold === 1 ? 0 : 3400); }
+      if (this._fishTold) this._fishTold = 1; }
     F.t += dt;
     if (G.rod.parent !== u.armR) { G.rod.parent?.remove(G.rod); u.armR.add(G.rod); G.rod.position.set(0, -0.47, 0.06); }
     G.line.visible = G.bob.visible = true;
     // the pose: both hands forward on the rod, looking down at the hole
-    const tug = F.phase === 'bite' ? Math.sin(t * 28) * 0.07 : F.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : F.phase === 'cast' ? 0.6 * Math.sin(Math.min(1, F.t / 0.45) * Math.PI) * (F.t < 0.15 ? -1 : 1) : 0;
+    const tug = F.phase === 'bite' ? Math.sin(t * 28) * 0.07
+      : F.phase === 'fight' ? 0.25 * F.ten + Math.sin(t * 24) * 0.05 * (0.4 + F.ten) // leaning back against the pull
+      : F.phase === 'reel' && F.fail === 'snap' ? (F.t < 0.3 ? -1.0 * Math.sin(F.t / 0.3 * Math.PI) : 0.22 * Math.min(1, (F.t - 0.3) / 0.3)) // whips up as it goes, then sags
+      : F.phase === 'reel' && F.fail === 'slip' ? (F.t < 0.6 ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : 0.18 * Math.min(1, (F.t - 0.6) / 0.3))
+      : F.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : F.phase === 'cast' ? 0.6 * Math.sin(Math.min(1, F.t / 0.45) * Math.PI) * (F.t < 0.15 ? -1 : 1) : 0;
     u.armR.rotation.x = -0.95 + tug; u.armR.rotation.z = 0.05;
     u.armL.rotation.x = -0.85 + tug * 0.6; u.armL.rotation.z = 0.32;
     u.head.rotation.y = 0; u.head.rotation.x = 0.28;
-    G.rod.rotation.x = 1.9;
+    G.rod.rotation.x = 1.9 + (F.phase === 'fight' ? 0.35 * F.ten : 0); // the rod bends down with the strain
     pl.mesh.updateMatrixWorld(true);
     const tip = G.tip.getWorldPosition(this._tipV || (this._tipV = new THREE.Vector3()));
     const water = h.y + 0.03;
@@ -590,7 +669,7 @@ class Game {
     if (F.phase === 'idle') { // the bobber dangles under the tip
       bx = tip.x; by = tip.y - 0.45 + Math.sin(t * 2) * 0.02; bz = tip.z;
       label = '낚싯대 던지기'; icon = '🎣'; tapIt = true;
-      if (ev.action) { F.phase = 'cast'; F.t = 0; sfx.cast(); }
+      if (ev.action) { F.phase = 'cast'; F.t = 0; sfx.cast(); if (this.coach?.fish && this.coach.step === 'cast') this.coachNext(); }
     } else if (F.phase === 'cast') { // flies in an arc down into the hole
       const k = Math.min(1, F.t / 0.5);
       bx = lerp(tip.x, h.x, k); bz = lerp(tip.z, h.z, k); by = lerp(tip.y - 0.45, water, k) + Math.sin(k * Math.PI) * 0.5;
@@ -602,50 +681,91 @@ class Game {
       if (F.t > F.nib + 0.25) F.nib += 1 + Math.random() * 1.6;
       label = '입질을 기다리는 중…'; icon = '⏳'; tapIt = true;
       if (ev.action) { F.phase = 'idle'; F.t = 0; this.ui.toast('아직 입질이 없었어요. 다시 던져 봐요'); }
-      else if (F.t > F.biteAt) { F.phase = 'bite'; F.t = 0; F.win = 0.85 + Math.random() * 0.35; sfx.bite(); }
+      else if (F.t > F.biteAt) { F.phase = 'bite'; F.t = 0; F.win = 0.85 + Math.random() * 0.35; sfx.bite();
+        F.catch = this.rollCatch(); if (F.catch.u > 0.72) this.ui.toast('🎣 묵직해요… 큰 놈이다!', null, 1600); }
     } else if (F.phase === 'bite') { // pulled under: tap now!
       by = water - 0.08 + Math.sin(t * 30) * 0.03; bx += Math.sin(t * 17) * 0.05;
       label = '지금! 당기기'; icon = '❗'; tapIt = true;
-      if (ev.action) { F.phase = 'reel'; F.t = 0; F.catch = this.rollCatch(); sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(F.catch); }
-      else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; sfx.no(); this.ui.toast('앗, 물고기가 도망갔어요 💨'); }
+      if (ev.action) { F.phase = 'reel'; F.t = 0; const c = F.catch || this.rollCatch(); F.catch = c;
+        // whether it comes up depends on the kind and its size: a big one is harder to land.
+        // a miss is either a snapped line (more likely the bigger it is) or the fish slipping off the hook
+        const [p0, p1] = LAND[c.id] || [0.9, 0.8];
+        F.fail = Math.random() < p0 + (p1 - p0) * c.u ? null : Math.random() < 0.3 + 0.5 * c.u ? 'snap' : 'slip';
+        sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(c);
+        if (this.coach?.fish && this.coach.step === 'bite') this.coachNext();
+        // a big or strong one fights: hold it with taps instead of leaving it to chance
+        if (c.u > 0.6 || c.coins >= 7) { F.phase = 'fight'; F.fail = null; F.ten = 0.3; F.prog = 0.12; F.surge = 0; F.nextSurge = 0.9 + Math.random();
+          F.pull = 0.18 + 0.25 * c.u + ({ salmon: 0.05, rainbow: 0.08, moon: 0.08, gold: 0.12 }[c.id] || 0); this.ui.fight(true); }
+        else if (!F.fail && this.pet) this.pet.cheer = 2.2; }
+      else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; F.catch = null; sfx.no(); this.ui.toast('앗, 너무 늦었어요! 물고기가 도망갔어요 💨'); }
+    } else if (F.phase === 'fight') { // the tug of war: it pulls the line tight, each tap eases it and reels in a little;
+      // when it surges (the bar flashes red) tapping only strains the line more, so wait it out
+      if (F.surge > 0) F.surge -= dt; else if (F.t > F.nextSurge) { F.surge = 0.55 + Math.random() * 0.35; F.nextSurge = F.t + F.surge + 1.1 + Math.random() * 1.3; sfx.strain(); }
+      F.ten += dt * F.pull * (F.surge > 0 ? 1.8 : 1); F.prog = Math.max(0, F.prog - dt * 0.05);
+      if (ev.action) { if (F.surge > 0) F.ten += 0.12; else { F.ten -= 0.12; F.prog += 0.07; } sfx.reel(); }
+      F.ten = Math.max(0, F.ten);
+      by = water - 0.06 + Math.sin(t * 26) * 0.03 * (0.5 + F.ten); bx += Math.sin(t * 13) * 0.08 * F.ten; bz += Math.cos(t * 11) * 0.06 * F.ten;
+      label = F.surge > 0 ? '잠깐 멈춰요!' : '연타! 끌어올리기'; icon = F.surge > 0 ? '✋' : '💪'; tapIt = true;
+      this.ui.fight(true, F.ten, F.prog, F.surge > 0);
+      const end = (fail) => { F.phase = 'reel'; F.t = 0; F.fail = fail; this.ui.fight(false); if (!fail) { sfx.splash(); this.puff(h.x, water, h.z, 0.6); if (this.pet) this.pet.cheer = 2.2; } };
+      if (F.ten >= 1) end('snap'); else if (F.prog >= 1) end(null); else if (F.t > 9) end('slip');
+    } else if (F.phase === 'reel' && F.fail) { // it fights at the hole, then gets away: the line snaps, or it slips off the hook
+      const k = Math.min(1, F.t / 0.45), up = F.fail === 'slip' ? 0.55 : 0.18, fall = Math.max(0, (F.t - 0.55) / 0.35);
+      by = water + up * Math.sin(Math.min(1, k) * Math.PI / 2) * (1 - Math.min(1, fall)) - Math.min(1, fall) * 0.3; bx += Math.sin(t * 22) * 0.06 * (1 - Math.min(1, fall));
+      label = F.fail === 'snap' ? '툭!' : '앗, 미끄러진다!';
+      if (F.fail === 'snap') { if (!F.snd) { F.snd = true; sfx.snap(); } } // the line goes at once: the cut end flaps under the tip
+      else if (F.t > 0.5 && !F.snd) { F.snd = true; sfx.slip(); }
+      if (fall >= 1 && !F.splashed) { F.splashed = true; sfx.plop(); this.puff(h.x, water, h.z, 0.5); }
+      if (F.t > 1.2) { const c = F.catch, big = c.u > 0.72 ? '큰 ' : '';
+        sfx.no(); this.ui.toast(F.fail === 'snap' ? `💥 줄이 끊어졌어요! ${big}${c.name}가 도망갔어요` : `💦 ${big}${c.name}를 놓쳤어요… 바늘에서 빠졌어요`);
+        F.phase = 'idle'; F.t = 0; F.catch = null; F.fail = null; F.splashed = false; F.snd = false; }
     } else if (F.phase === 'reel') { // the catch comes up out of the hole and swings under the tip
       const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
       bx = lerp(h.x, tip.x, e); bz = lerp(h.z, tip.z, e); by = lerp(water, tip.y - 0.55, e) + Math.sin(k * Math.PI) * 0.3;
       label = '낚았다!';
-      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); }
+      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); F.catch = null; if (this.coach?.fish && this.coach.step === 'fight' && !this.coach.timer) this.coach.timer = setTimeout(() => this.endCoach(), 5000); }
     }
     G.bob.position.set(bx, by, bz);
-    G.fish.visible = F.phase === 'reel';
+    const snapped = F.phase === 'reel' && F.fail === 'snap';
+    G.bob.visible = !snapped; // gone down the hole with the fish
+    G.fish.visible = F.phase === 'reel' && (!F.fail || by > water - 0.1);
     if (G.fish.visible) { G.fish.position.set(bx, by - 0.2, bz); G.fish.rotation.set(0, t * 2, Math.sin(t * 14) * 0.35 * Math.max(0, 1 - (F.t - 0.6) / 1.6)); }
-    const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z); lp.setXYZ(1, bx, by + 0.05, bz); lp.needsUpdate = true;
+    const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z);
+    if (snapped) lp.setXYZ(1, tip.x + Math.sin(t * 9) * 0.08, tip.y - 0.35 - Math.min(0.15, F.t * 0.3), tip.z + Math.cos(t * 7) * 0.06); // the loose end flapping
+    else lp.setXYZ(1, bx, by + 0.05, bz);
+    lp.needsUpdate = true;
     return { prompt: label, ico: icon, act: tapIt, at: [h.x, water, h.z, 1.3] };
   }
   // what bites: mostly little fish, now and then a big or golden one, a decoration snagged on the line, or an old boot
   rollCatch() {
-    const r = Math.random();
-    if (r < 0.06) return { kind: 'boot', name: '낡은 장화', coins: 0 };
-    if (r < 0.15) {
-      const ids = Object.entries(MATERIALS).filter(([id, m]) => (m.cat === 'deco' || m.cat === 'branch') && m.weight > 0 && !HIDDEN_DECOS.includes(id) && id !== 'star');
-      let w = 0; for (const [, m] of ids) w += m.weight; let x = Math.random() * w;
-      for (const [id, m] of ids) { x -= m.weight; if (x <= 0) return { kind: 'mat', id, name: m.name, coins: 0 }; }
-    }
-    const FISH = [['빙어', 2, 0x9fb6c8, 0.8, 50], ['송어', 4, 0x8aa06a, 1, 28], ['연어', 7, 0xe8866a, 1.2, 15], ['무지개송어', 10, 0xd98aa8, 1.25, 6], ['황금 빙어', 25, 0xf2c14e, 0.9, 1.6]];
-    let w = 0; for (const f of FISH) w += f[4]; let x = Math.random() * w;
-    for (const f of FISH) { x -= f[4]; if (x <= 0) return { kind: 'fish', name: f[0], coins: f[1], color: f[2], size: f[3] }; }
-    return { kind: 'fish', name: '빙어', coins: 2, color: 0x9fb6c8, size: 0.8 };
+    // at night the moonlight trout comes up too, and under the northern lights the golden smelt bites three times as often
+    const night = this.sky.night > 0.5, pool = FISH.filter(f => !f.night || night), wt = (f) => f.w * (night && f.id === 'gold' ? 3 : 1);
+    let w = 0; for (const f of pool) w += wt(f); let x = Math.random() * w, f = pool[0];
+    for (const o of pool) { x -= wt(o); if (x <= 0) { f = o; break; } }
+    const u = Math.random(), cm = Math.round((f.cm[0] + (f.cm[1] - f.cm[0]) * u * u) * 10) / 10; // big ones are rarer
+    return { kind: 'fish', id: f.id, name: f.name, coins: f.coins, color: f.color, size: f.size * (0.85 + 0.35 * (cm - f.cm[0]) / (f.cm[1] - f.cm[0])), cm, u: (cm - f.cm[0]) / (f.cm[1] - f.cm[0]) };
   }
   showCatch(c) {
-    const G = this.fishGear(), isBoot = c.kind === 'boot', isFish = c.kind === 'fish';
-    G.body.visible = G.tail.visible = !isBoot; G.boot.visible = isBoot;
-    for (const ch of G.fish.children) if (ch.geometry?.parameters?.radius === 0.016) ch.visible = !isBoot;
-    G.fm.color.setHex(isFish ? c.color : c.kind === 'mat' ? 0xd8322f : 0x9fb6c8);
+    // each kind of fish has its own model (made the first time it bites); a snagged decoration is a bauble
+    const G = this.fishGear(), isFish = c.kind === 'fish', key = isFish ? c.id : c.kind === 'mat' ? 'bauble' : 'boot';
+    if (!G.models[key] && key !== 'boot') { G.models[key] = isFish ? buildFish(c.id) : buildBauble(); G.fish.add(G.models[key]); }
+    for (const ch of G.fish.children) ch.visible = false;
+    (key === 'boot' ? G.boot : G.models[key]).visible = true;
     G.fish.scale.setScalar(isFish ? c.size : 0.85);
   }
   giveCatch(c) {
     const st = this.state;
-    if (c.kind === 'fish') { st.coins += c.coins; sfx.coin(); this.ui.coinBump(); this.ui.toast(`🐟 ${c.name}${c.name === '황금 빙어' ? '!!' : ''}를 낚았어요 · 코인 +${c.coins}`); if (c.coins >= 10) sfx.fanfare(); }
-    else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.toast(`✨ 낚싯줄에 ${c.name}이(가) 걸려 올라왔어요!`); }
-    else { sfx.no(); this.ui.toast('🥾 낡은 장화… 다시 연못에 돌려보냈어요'); }
+    if (c.kind === 'fish') {
+      st.coins += c.coins; sfx.coin(); this.ui.coinBump();
+      // the fish log: how many of each, the biggest, and the day the first one came up
+      const L = st.fishLog || (st.fishLog = {}), e = L[c.id], d = new Date(), day = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+      const isNew = !e, rec = e && c.cm > e.best;
+      L[c.id] = { n: (e?.n || 0) + 1, best: Math.max(e?.best || 0, c.cm), first: e?.first || day };
+      this.ui.catchCard(c, isNew ? '새로운 물고기!' : rec ? '최고 기록!' : '');
+      if (c.coins >= 10 || isNew) sfx.fanfare();
+    }
+    else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.catchCard(c); }
+    else { sfx.no(); this.ui.catchCard(c); }
     this.ui.updateHud(); this.save();
   }
 
@@ -676,7 +796,7 @@ class Game {
     v.driver = null; pl.vehicle = null;
     this.scene.add(pl.mesh); pl.mesh.visible = true; pl.mesh.scale.setScalar(1);
     pl.pos.set(spot[0], W.walkHeight(spot[0], spot[1]), spot[1]); pl.vy = 0;
-    v.speed = 0;
+    v.speed = 0; v.rest = 0;
     sfx.enter();
   }
 
@@ -811,6 +931,9 @@ class Game {
   }
 
   // a tappable bubble floating over a point in the world (x, y or ground, z, height above it)
+  // a bubble's size, measured again only when its content or look changes (reading it every frame forces a layout)
+  bubbleSize(el) { const k = el._h + '|' + el.classList.contains('float') + el.classList.contains('tap');
+    if (el._szk !== k) { el._szk = k; el._sz = [el.offsetWidth, el.offsetHeight]; } return el._sz; }
   placeBubble(el, html, label, at, tap, icon = true) {
     if (!el) return;
     if (!html) { if (el._h) { el.style.display = 'none'; el._h = ''; } return; }
@@ -821,8 +944,8 @@ class Game {
     const [ax, ay, az, ah] = at, q = this._pq || (this._pq = new THREE.Vector3());
     q.set(ax, (ay ?? this.world.heightAt(ax, az)) + ah, az).project(this.camera);
     if (q.z < 1) {
-      const w = innerWidth, hh = innerHeight, half = (el.offsetWidth || 160) / 2 + 8;
-      const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((el.offsetHeight || 40) + 70, (1 - q.y) / 2 * hh));
+      const w = innerWidth, hh = innerHeight, [ow, oh] = this.bubbleSize(el), half = (ow || 160) / 2 + 8;
+      const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((oh || 40) + 70, (1 - q.y) / 2 * hh));
       el.classList.add('float'); el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
     } else { el.classList.remove('float'); el.style.left = el.style.top = ''; }
   }
@@ -832,9 +955,16 @@ class Game {
     const t = (this.t += dt);
     const inp = this.input.state(), ev = this.input.consume();
     const pl = this.player, W = this.world;
+    if ((this.fishCam || 0) > 0.5) { // fishing view: a drag turns / tilts it around the hole, a pinch moves it in or out
+      this.fishYaw = (this.fishYaw || 0) + this.input.camYawDelta;
+      this.fishPitch = clamp((this.fishPitch || 0) + this.input.camPitchDelta, -0.45, 0.75);
+      this.fishZoom = clamp((this.fishZoom || 0) + this.input.zoomDelta * 0.8, -3, 6);
+      if (this.input.camYawDelta || this.input.camPitchDelta) this.lastDrag = t;
+      this.input.camYawDelta = 0; this.input.camPitchDelta = 0; this.input.zoomDelta = 0;
+    }
     this.camYaw += this.input.camYawDelta; if (this.input.camYawDelta) this.lastDrag = t; this.input.camYawDelta = 0;
     // drag up/down: look from higher or lower (top-down .. nearly level)
-    if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, 0.22, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
+    if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, -0.28, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
     this.camDist = clamp(this.camDist + this.input.zoomDelta * 2, 10, 48); this.input.zoomDelta = 0;
     if (pl.waveT > 0) pl.waveT -= dt;
     if (pl.patT > 0) {
@@ -927,7 +1057,7 @@ class Game {
           else if (wallT(nx, tz) <= Math.max(WALL_STOP, wallT(nx, nz))) tx = nx;
           else break;
         }
-        const res = W.resolve(tx, tz, 0.45);
+        const from = { x: nx, z: nz }, res = W.resolve(tx, tz, 0.45, pl.pos.y, from); // (benches and seats can be jumped over)
         // skating into something (the tree on the ice, the fence): bounce off it a little and lose
         // speed, instead of pressing on into it
         if (pl.skate && (res.x !== tx || res.z !== tz)) {
@@ -942,7 +1072,7 @@ class Game {
         }
         [tx, tz] = this.villagers.pushOut(tx, tz, 0.45); [tx, tz] = this.wild.pushOut(tx, tz, 0.45);
         [tx, tz] = this.skaters.pushOut(tx, tz, 0.45);
-        if (W.blocked(tx, tz, 0.4)) break;
+        if (W.blocked(tx, tz, 0.4, undefined, pl.pos.y, from)) break;
         nx = tx; nz = tz;
       }
       const moved = Math.hypot(nx - pl.pos.x, nz - pl.pos.z);
@@ -1013,24 +1143,40 @@ class Game {
     // (a thing to do shows just its picture; a hint with nothing to tap shows its words)
     this._act2 = false; this._talkTap = talking;
     $('#npcBubble')?.classList.toggle('tap', talking);
-    this.placeBubble($('#prompt2'), act2 && !this.photo ? `<i class="pi">${ico2}</i>` : '', '쓰다듬기', at2, true);
     if (talking) prompt = '';
+    // talking and stroking the animal both on offer: one bubble, the animal as a little badge on its corner
+    const merge = !!(act2 && act && ico && prompt && !this.photo); this._merge = merge;
+    this.placeBubble($('#prompt2'), act2 && !this.photo && !merge ? `<i class="pi">${ico2}</i>` : '', '쓰다듬기', at2, true);
     { const o = pl.vehicle ? pl.vehicle.center : pl.pos;
-      this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
+      this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>${merge ? `<b class="badge" aria-label="쓰다듬기">${ico2}</b>` : ''}` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
     // the animal's bubble moves to the animal's side if it lands on the villager's bubble or speech
     { const b2 = $('#prompt2'); b2.classList.remove('side', 'sideL');
       if (b2._h && b2.classList.contains('float') && at2) {
         // the pet's bubble always sits right beside the animal (never stacked over the villager's)
         {
           const q = this._pq.set(at2[0], (at2[1] ?? W.heightAt(at2[0], at2[2])) + 0.45, at2[2]).project(this.camera);
-          const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, w = b2.offsetWidth, h = b2.offsetHeight;
+          const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, [w, h] = this.bubbleSize(b2);
           const right = ax + 14 + w < innerWidth - 4;
           b2.classList.add(right ? 'side' : 'sideL');
           b2.style.left = (right ? ax + 14 + w / 2 : ax - 14 - w / 2).toFixed(1) + 'px'; b2.style.top = (ay + h / 2).toFixed(1) + 'px';
         }
+        // still landing on the villager's bubble (the animal right at their feet): the two sit side by side above them instead
+        const b1 = $('#prompt');
+        if (b1._h && b1.classList.contains('float')) {
+          // (boxes worked out from where they were just placed: both hang up and centred on that point)
+          const [w1, h1] = this.bubbleSize(b1), [w2, h2] = this.bubbleSize(b2), x1 = parseFloat(b1.style.left), y1 = parseFloat(b1.style.top), x2 = parseFloat(b2.style.left), y2 = parseFloat(b2.style.top);
+          const r1 = { left: x1 - w1 / 2, right: x1 + w1 / 2, top: y1 - h1, bottom: y1 }, r2 = { left: x2 - w2 / 2, right: x2 + w2 / 2, top: y2 - h2, bottom: y2 };
+          if (r1.left < r2.right + 16 && r2.left < r1.right + 16 && r1.top < r2.bottom + 16 && r2.top < r1.bottom + 16) {
+            const cx = x1, gap = 10;
+            b2.classList.remove('side', 'sideL');
+            b1.style.left = (cx - (w2 + gap) / 2).toFixed(1) + 'px';
+            b2.style.left = (cx + (w1 + gap) / 2).toFixed(1) + 'px'; b2.style.top = b1.style.top;
+          }
+        }
       } }
 
-    for (const v of this.vehicles) if (!v.driver) v.update(dt, null, t);
+    // parked vehicles: once settled (standing still a moment) there is nothing to move, so they are skipped
+    for (const v of this.vehicles) if (!v.driver) { if (v.speed === 0 && v.rest > 1.5) continue; v.update(dt, null, t); v.rest = v.speed === 0 ? (v.rest || 0) + dt : 0; }
     // tyre / runner tracks on snow
     for (const v of this.vehicles) {
       if (Math.abs(v.speed) < 0.5) continue;
@@ -1066,6 +1212,7 @@ class Game {
 
     if (this.photo) this.selfiePose(t);
     this.pet.update(dt, t, pl, this.photo ? this.camera.position : null);
+    if (this.pet.shook) { this.pet.shook = false; const m = this.pet.mesh; if (m?.visible) { this.puff(m.position.x, m.position.y + 0.35, m.position.z, 0.45); this.puff(m.position.x, m.position.y + 0.25, m.position.z, 0.35); } }
     // snowmen near the camera keep looking at it while "카메라 보기" is on
     if (this.photo?.look) for (const s of W.snowmen) if (Math.hypot(s.x - pl.pos.x, s.z - pl.pos.z) < 16) s.face = Math.atan2(this.camera.position.x - s.x, this.camera.position.z - s.z);
 
@@ -1119,7 +1266,7 @@ class Game {
       // the first time the snowball button shows up, say what it does (once ever)
       if (show && !sn.holding && !this._snowHinted && !this.photo) { this._snowHinted = true; let seen = false; try { seen = localStorage.getItem('snowtown:snowhint') === '1'; } catch {}
         if (!seen) { try { localStorage.setItem('snowtown:snowhint', '1'); } catch {}
-          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
+          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 E 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
           b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 4200); } }
       b.classList.toggle('on', sn.holding);
       // the smash button wakes up only next to a snowman or a snowball
@@ -1128,7 +1275,7 @@ class Game {
     // sky / world
     const env = this.sky.update(dt, t, focus);
     { const fw = this.fireworks; fw.update(dt, env.night, pl.pos);
-      if (fw.started) { fw.started = false; if (!fw.told) { fw.told = true; this.ui.toast('🎆 광장 하늘에 불꽃놀이가 시작됐어요!'); } }
+      if (fw.started) { fw.started = false; if (!fw.told) { fw.told = true; this.ui.toast('🎆 광장 하늘에 불꽃놀이가 시작됐어요!'); if (!this.photo && !pl.vehicle) { this.skyCamT = 6.5; this.skyCamAt = t; } } }
       if (env.night < 0.3) fw.told = false; }
     W.update(dt, t, env.night, focus);
     this.gifts.update(dt, t, env.night);
@@ -1161,9 +1308,27 @@ class Game {
     const rk = this.snow.holding && !v ? clamp((this.snow.size - 0.3) / 0.75, 0, 1) : 0;
     this.rollCam = (this.rollCam || 0) + (rk - (this.rollCam || 0)) * Math.min(1, dt * 2);
     const rc = this.rollCam * (1 - wc);
-    const d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
-    const pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
-    const yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
+    // fireworks starting: for a few seconds the camera drops low behind the player and tilts up at the
+    // plaza sky (a drag of the view hands it straight back)
+    if (this.skyCamT > 0) { this.skyCamT -= dt; if (this.lastDrag > this.skyCamAt || v) this.skyCamT = 0; }
+    this.skyCam = clamp((this.skyCam || 0) + (this.skyCamT > 0 ? dt * 0.8 : -dt * 0.7), 0, 1);
+    const sc = this.skyCam * this.skyCam * (3 - 2 * this.skyCam) * (1 - wc);
+    // fishing: come in close beside the player so the bobber in the hole is easy to see
+    // (no view button: the fishing view is always on, and a drag turns / tilts it freely, a pinch moves it in or out)
+    const fishing = pl.bench?.fish && !this.photo;
+    this.fishCam = clamp((this.fishCam || 0) + (fishing ? dt * 1.5 : -dt * 1.5), 0, 1);
+    const fcm = this.fishCam * this.fishCam * (3 - 2 * this.fishCam);
+    let d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
+    // dragged below the usual lowest angle: the camera stays low behind the player and tilts up at
+    // the sky instead (to watch the fireworks), coming in a little closer as it does
+    const lowP = clamp((0.22 - this.camPitch) / 0.5, 0, 1) * (1 - wc) * (1 - rc) * (v ? 0 : 1);
+    let pitch = Math.max(0.22, this.camPitch) * (1 - wc) + 0.32 * wc + rc * 0.18 - lowP * 0.16;
+    d *= 1 - lowP * 0.45;
+    let yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
+    if (sc > 0) { const P0 = W.plazaTree, py = Math.atan2(pl.pos.x - P0.x, pl.pos.z - P0.z); d += (11 - d) * sc; pitch += (0.1 - pitch) * sc; yaw += angDiff(py, yaw) * sc; }
+    if (!pl.bench?.fish && this.fishCam === 0) this.fishYaw = this.fishPitch = this.fishZoom = 0; // a new seat starts from the default view
+    if (fcm > 0) { const M = FISH_VIEWS[0], fy = pl.heading + Math.PI + M.yaw + (this.fishYaw || 0);
+      d += (M.d + (this.fishZoom || 0) - d) * fcm; pitch += (clamp(M.pitch + (this.fishPitch || 0), 0.15, 1.4) - pitch) * fcm; yaw += angDiff(fy, yaw) * fcm; }
     const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0) + Math.sin(pl.heading) * rc * 1.6, focus.y + 1.2 - wc * 0.2 + rc * 0.5, focus.z + (ws ? ws.z * wc : 0) + Math.cos(pl.heading) * rc * 1.6);
     // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
     // bumps) and uneven frame times no longer shake the view
@@ -1178,27 +1343,24 @@ class Game {
       const q = k / 24, x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
       if (W.heightAt(x, z) > y - 0.6) { pull = Math.max(0.25, (k - 1) / 24); break; }
     }
-    // nor a building: the camera comes in to just this side of it, so the player stays in view
-    { const B = W.buildings;
-      for (let k = 1; k <= 40; k++) {
-        const q = k / 40; if (q >= pull) break;
-        const x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
-        let hit = false;
-        for (const b of B) { if (y > (b.top ?? b.y + 8) + 0.4) continue;
-          const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.hw + b.hd + 1.5 || Math.abs(dz) > b.hw + b.hd + 1.5) continue;
-          const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
-          if (Math.abs(dx * cs - dz * sn) < b.hw + 0.6 && Math.abs(dx * sn + dz * cs) < b.hd + 0.6) { hit = true; break; } }
-        if (hit) { pull = Math.max(0.1, (k - 1.5) / 40); break; }
-      } }
+    // (a building or a tree in the way no longer pulls the camera in: it turns see-through instead)
     // ease in and out of the pulled-in distance instead of jumping between steps
     this.camPull = (this.camPull ?? 1) + (pull - (this.camPull ?? 1)) * ex(pull < (this.camPull ?? 1) ? 12 : 3);
     { const f = this.camPull; cp.set(tgt.x + (cp.x - tgt.x) * f, tgt.y + (cp.y - tgt.y) * f + (1 - f) * 2.5, tgt.z + (cp.z - tgt.z) * f); }
     const minY = W.heightAt(cp.x, cp.z) + 2 - wc * 0.8; if (cp.y < minY) cp.y = minY;
     if (!this.camInit) { this.camera.position.copy(cp); this.camInit = true; }
     if (this.photo) this.photoCamera(dt); // selfie camera takes over completely
-    else { this.camera.position.lerp(cp, ex(12)); this.camera.lookAt(tgt); }
+    else { this.camera.position.lerp(cp, ex(12));
+      const look = this._look || (this._look = new THREE.Vector3()); look.copy(tgt);
+      if (sc > 0) { const P0 = W.plazaTree, dx = P0.x - pl.pos.x, dz = P0.z - pl.pos.z, l = Math.hypot(dx, dz) || 1; look.x += dx / l * 8 * sc; look.z += dz / l * 8 * sc; look.y += 7 * sc; } // up at the sky over the plaza, the player still in the frame
+      look.y += lowP * (1 - fcm) * (1 - sc) * 11;
+      if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
+      this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
-    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
+    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.6, !this.photo && this.seeOn !== false && this.seeCut(), Math.max(2.4, v.def.L ? v.def.L * 0.6 : 2.6));
+    else if (pl.bench?.carousel) { const s = W.carouselSeat(pl.bench.horse); updateSeeThrough(this.renderer, this.camera, s.x, s.y + 0.55, s.z, 2.4, !this.photo && this.seeOn !== false && this.seeCut(), 0.6); } // up on the horse: the window round the rider's head and body
+    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 2.0, !this.photo && this.seeOn !== false && this.seeCut());
+    updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight, ...this.fishLanterns(env.night, focus)].filter(Boolean));
 
     // minimap turns with the way you are heading
     const head = v ? v.riderHeading : pl.heading;
@@ -1211,7 +1373,8 @@ class Game {
     const moved = Math.hypot(focus.x - L.x, focus.z - L.z) > 0.25 || Math.abs(angDiff(this.mapRot, L.r)) > 0.02;
     // turning: every frame, so the map swings round smoothly; just moving: about 30 times a second
     const turning = Math.abs(angDiff(this.mapRot, L.r)) > 0.003;
-    if (!this._mt || turning || (moved && rt - this._mt > 0.033) || rt - this._mt > 0.7) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
+    const bigMap = this._mapBig ??= $('#map'); // (the big map redraws often, for the pulsing ring round the player)
+    if (!this._mt || turning || (moved && rt - this._mt > 0.033) || rt - this._mt > (bigMap.classList.contains('big') ? 0.06 : 0.7)) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
   }
 
   // ---------- music ----------
@@ -1257,11 +1420,12 @@ class Game {
   // ---------- minimap ----------
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
+    // two boxes the same width: the things you pick up or ride, and every place in one box
     const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['gift', '선물']],
-      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타']], [['fire', '캠프파이어'], ['fish', '낚시터']]];
+      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어'], ['fish', '낚시터']]];
     const box = $('#mapLegend');
-    for (const row of rows) {
-      const r = document.createElement('div'); r.className = 'lgRow';
+    for (const [ri, row] of rows.entries()) {
+      const r = document.createElement('div'); r.className = 'lgRow' + (ri ? ' places' : '');
       for (const [k, txt] of row) {
         const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = c.height = 24 * d;
         const g = c.getContext('2d'); g.scale(d, d); mapMark(g, k, 12, 12, LANDMARKS[k] ? 6.6 : 8);
@@ -1287,7 +1451,8 @@ class Game {
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       const x = -SIZE / 2 + i + 0.5, z = -SIZE / 2 + j + 0.5, h = W.heightAt(x, z), k = (j * SIZE + i) * 4;
       let col;
-      if (onIce(x, z) || W.inPond(x, z)) col = [196, 228, 244];
+      if (W.inPond(x, z)) col = [150, 196, 226]; // the fishing pond a shade deeper than the rinks
+      else if (onIce(x, z)) col = [196, 228, 244];
       else if (h < -0.2) col = [70 + h * 3, 140 + h * 4, 190 + h * 2];
       else if (W.onPlaza(x, z)) col = [214, 205, 192];
       else if (h < 1) col = [222, 210, 175];
@@ -1308,6 +1473,9 @@ class Game {
     }
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.7; g.lineCap = 'butt';
     for (const [ax, az, bx, bz] of W.fence || []) { g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke(); }
+    if (W.pond) { const k = W.pond; g.strokeStyle = '#4f86b0'; g.lineWidth = 1; g.beginPath();
+      for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, r = k.rad(a); i ? g.lineTo(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r) : g.moveTo(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r); }
+      g.stroke(); }
     for (const b of W.buildings) { g.save(); g.translate(b.x, b.z); g.rotate(-b.rot); g.fillStyle = b.c; g.fillRect(-b.hw, -b.hd, b.hw * 2, b.hd * 2); g.restore(); }
     g.restore();
     // stored once the game is running, when there's time to spare
@@ -1340,9 +1508,10 @@ class Game {
     // every marker is drawn the same size (a touch bigger as the big map zooms in);
     // gifts are gone once opened, vehicles while someone rides them
     const MR = big ? 11 * Math.pow(this.mapZoom, 0.35) : 9.5, rim = NV / 2 - MR;
-    const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; mapMark(g, kind, qx, qy, MR); };
-    for (const m of this.items.mats) if (m.on) mark('mat', m.x, m.z);
-    for (const m of this.items.coins) if (m.on) mark('coin', m.x, m.z);
+    const mark = (kind, x, z) => { const [qx, qy] = P(x, z); if (big ? (qx < -MR || qy < -MR || qx > NV + MR || qy > NV + MR) : Math.hypot(qx - NV / 2, qy - NV / 2) > rim) return; stampMark(g, kind, qx, qy, MR, S2); };
+    const inR = (x, z) => big || Math.abs(x - cx) < span * 0.55 && Math.abs(z - cz) < span * 0.55; // (the small map shows a circle span wide)
+    for (const m of this.items.mats) if (m.on && inR(m.x, m.z)) mark('mat', m.x, m.z);
+    for (const m of this.items.coins) if (m.on && inR(m.x, m.z)) mark('coin', m.x, m.z);
     for (const v of this.vehicles) if (!v.driver) mark('car', v.center.x, v.center.z);
     for (const b of this.gifts.list) if (!b.found) mark('gift', b.x, b.z);
     // landmarks last, on top, so nothing to pick up ever hides them
@@ -1353,8 +1522,22 @@ class Game {
     mark('tree', W.plazaTree.x, W.plazaTree.z);
     // player arrow
     const [ax, ay] = P(focus.x, focus.z);
-    g.save(); g.translate(ax, ay); g.rotate(Math.PI - head + rot);
-    g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
+    if (big) { // on the big map: a pulsing red ring, a white disc and a bigger arrow, so "you are here" stands out among the dots
+      const ph = (performance.now() / 1000) % 1.4 / 1.4;
+      g.save(); g.translate(ax, ay);
+      g.globalAlpha = 0.5 * (1 - ph); g.strokeStyle = '#d8322f'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 18 + ph * 24, 0, 7); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 8; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = '#d8322f'; g.lineWidth = 4; g.stroke();
+      g.rotate(Math.PI - head + rot); g.scale(1.05, 1.05);
+      g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore();
+    } else {
+    // the small map: the same marker as the big one (white disc, red rim, red arrow), sized to fit
+    g.save(); g.translate(ax, ay);
+    g.fillStyle = 'rgba(216,50,47,0.2)'; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 6; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#d8322f'; g.lineWidth = 3.5; g.stroke();
+    g.rotate(Math.PI - head + rot); g.scale(0.92, 0.92);
+    g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore(); }
     if (!big) { // north marker on the rim
       const a = -Math.PI / 2 + rot, R = NV / 2 - 22, nx = NV / 2 + Math.cos(a) * R, ny = NV / 2 + Math.sin(a) * R;
       g.fillStyle = '#d8322f'; g.beginPath(); g.arc(nx, ny, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
@@ -1370,18 +1553,27 @@ class Game {
     F.n++; F.t += raw; if (F.t < 2) return;
     const fps = F.n / F.t, r = this.renderer, pr = r.getPixelRatio(), max = Math.min(devicePixelRatio || 1, this.q.low && !this.q.hq ? 1.5 : 2);
     let next = pr;
-    if (fps < 40 && pr > 1) { next = Math.max(1, pr - 0.25); F.good = 0; F.downs++; this._fr0 = F.downs; }
+    // still slow at 1x: shadows are redrawn less often first, then (only on sharp, dense screens) a little below 1x
+    const floor = (devicePixelRatio || 1) >= 2 ? 0.85 : 1;
+    if (fps < 40) { this.shEvery = Math.min(3, (this.shEvery || 2) + (pr <= 1.25 ? 1 : 0)); }
+    else if (fps > 56 && F.good >= 6) this.shEvery = 2;
+    if (fps < 40 && pr > floor) { next = Math.max(floor, pr - (pr > 1 ? 0.25 : 0.15)); F.good = 0; F.downs++; this._fr0 = F.downs; }
     else if (fps > 56) { F.good += F.t; if (F.good >= 8 && pr < max && F.downs < 3) { next = Math.min(max, pr + 0.25); F.good = 0; } }
     else F.good = 0;
     F.n = 0; F.t = 0;
     if (next !== pr) { r.setPixelRatio(next); this.resize(); }
   }
+  // see-through style: 'dither' (a soft speckled window), 'hole' (a clean round window), 'ghost', 'xray'
+  seeCut() { const m = this.seeMode || 'fade'; SEE.uSeeMode.value = m === 'hole' ? 1 : m === 'fade' ? 2 : 0; return m === 'dither' || m === 'hole' || m === 'fade'; }
   loop() {
     const raw = this.clock.getDelta(), dt = Math.min(0.05, raw);
     this.autoRes(raw);
     this.update(dt);
-    if ((this._shF = (this._shF + 1) % 2) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
+    if ((this._shF = (this._shF + 1) % (this.shEvery || 2)) === 0 || this.photo) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+    if ((this.seeMode || 'fade') === 'fade' && !this.photo && this.seeOn !== false) drawFaded(this.renderer, this.scene, this.camera);
+    // see-through modes that draw the hidden character over the obstacle instead of cutting a window
+    if (!this.photo && this.seeOn !== false && (this.seeMode === 'ghost' || this.seeMode === 'xray' || this.seeMode === 'color')) drawHidden(this.renderer, this.scene, this.camera, [this.player.vehicle ? this.player.vehicle.g : this.player.mesh, this.pet?.mesh], this.seeMode);
     requestAnimationFrame(() => this.loop());
   }
 }
@@ -1410,15 +1602,24 @@ const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(UA) || (/M
 boot();
 if (!IS_MOBILE) {
   document.body.classList.add('pc');
-  const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['E', '타기·상호작용'], ['F', '눈덩이'], ['Q', '손 흔들기'], ['C', '사진']];
-  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+  const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['F', '타기·상호작용'], ['E', '눈덩이'], ['X', '눈 부수기'], ['C', '사진']];
+  // folded away under one small link: the start screen stays as clean as on a phone, the keys a click away
+  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><button type="button" class="pcToggle" aria-expanded="false">⌨️ PC 조작법 보기 <i>▾</i></button><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+  { const h = $('.pcHint'), b = h.querySelector('.pcToggle'); b.addEventListener('click', () => { const on = h.classList.toggle('open'); b.setAttribute('aria-expanded', on); b.querySelector('i').textContent = on ? '▴' : '▾'; }); }
   // the key for each on-screen button, shown on its corner
-  for (const [id, k] of [['bSnow', 'F'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
-  // F / Q / C press the snowball, wave and camera buttons (C takes the picture once in photo mode)
+  for (const [id, k] of [['bSnow', 'E'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
+  // the same list in the menu, for while playing
+  { const tr = document.querySelector('#menuPanel .trow');
+    tr?.insertAdjacentHTML('beforeend', '<button id="bKeys" data-l="조작법" class="tag ib" aria-label="PC 조작법" title="PC 조작법">⌨️</button>');
+    document.body.insertAdjacentHTML('beforeend', `<div id="keysPanel" class="tag" role="dialog" aria-label="PC 조작법" hidden><button class="x" aria-label="닫기">✕</button><b>PC 조작법</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+    const kp = document.getElementById('keysPanel');
+    document.getElementById('bKeys').addEventListener('click', () => { kp.hidden = !kp.hidden; document.getElementById('menuPanel').hidden = true; });
+    kp.querySelector('.x').onclick = () => { kp.hidden = true; }; }
+  // E / X / C press the snowball, smash and camera buttons (C takes the picture once in photo mode)
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
     const g = window.__game; if (!g || document.getElementById('start')) return;
-    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyX: 'bSmash', KeyC: 'bCam' }[e.code] : null;
+    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyE: 'bSnow', KeyX: 'bSmash', KeyC: 'bCam' }[e.code] : null;
     const b = id && document.getElementById(id); if (!b || b.hidden || !b.offsetParent) return;
     e.preventDefault(); b.click(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120);
   });
@@ -1431,7 +1632,7 @@ const goBtn = $('#go');
 const loadPct = (pct) => { goBtn.style.setProperty('--p', pct / 100); };
 loadPct(2);
 game.init((m, pct) => { $('#load').textContent = m; loadPct(pct); }).then(() => {
-  $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
+  $('#load').textContent = '';
   const go = goBtn; go.classList.remove('slow'); go.style.removeProperty('--p'); go.disabled = false; go.textContent = '게임 시작';
   // pressed: the button sinks in for a moment, then the game starts
   go.onclick = () => {

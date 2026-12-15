@@ -3,11 +3,24 @@ import { buildCharacter, animateCharacter, gazeAt, OUTFITS, wearSkates, SKATE_LI
 import { part, merge, T, box, sph, cone, cyl } from './geo.js';
 import { lampify } from './lamplight.js';
 import { buildAnimal, animateAnimal, happyFace } from './pets.js';
+import { buildFish } from './fishart.js';
 
 // Villagers: they stroll around near their spot in the village, stop to chat when you
 // talk to them, and wave back when you wave.
 
 const NAMES = ['민지', '도윤', '하은', '지호', '서연', '준우', '수아', '예준', '할머니 순자', '할아버지 덕배', '빵집 사장님', '우체부 철수', '꼬마 다온', '목도리 아저씨'];
+
+// the people fishing at the ice holes, and what they say
+const ANGLER_NAMES = ['낚시꾼 영수', '얼음낚시 할아버지', '빙어 소녀 하린'];
+const ANGLER_TALKS = [
+  ['오늘은 입질이 좋네요', '빙어가 벌써 세 마리째예요!'],
+  ['쉿… 물고기가 놀라요', '찌가 쏙 들어가면 바로 당겨야 해요'],
+  ['밤에 오로라가 뜨면', '황금 빙어가 잘 잡힌대요'],
+  ['어제는 장화만 두 개 낚았어요…', '오늘은 꼭 송어를 잡을 거예요'],
+  ['옆에 빈 의자 있어요', '같이 낚시해요!'],
+  ['달빛 송어 본 적 있어요?', '밤에만 올라온다던데…'],
+];
+const ANGLER_FISH = ['smelt', 'smelt', 'smelt', 'trout', 'trout', 'salmon', 'rainbow'];
 
 // each entry is a little conversation: one line per tap
 const TALKS = [
@@ -185,11 +198,93 @@ export class Villagers {
       }
       this.list.push(npc);
     }
+    if (W.pond) this.addAnglers(3);
     // speech bubble, one shared element
     this.bubble = document.createElement('div'); this.bubble.id = 'npcBubble';
     this.bubble.innerHTML = '<b></b><span></span>';
     document.body.appendChild(this.bubble);
     this.active = null;
+  }
+
+  // a few villagers sit fishing at holes spread over the lake (picked at random, kept well apart),
+  // each with a rod, a bobber, and now and then a fish pulled up
+  addAnglers(n) {
+    const W = this.world, holes = [...W.pond.holes].sort(() => Math.random() - 0.5), got = [];
+    for (const h of holes) { if (got.length >= n) break; if (got.every(o => Math.hypot(o.x - h.x, o.z - h.z) > 12)) got.push(h); }
+    const names = [...ANGLER_NAMES].sort(() => Math.random() - 0.5), talks = [...ANGLER_TALKS].sort(() => Math.random() - 0.5);
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    got.forEach((h, i) => {
+      const b = W.benches.find(o => o.fish === h); if (!b) return;
+      b.taken = true; // the player can't sit on an occupied stool
+      const mesh = buildCharacter(randomLook()); mesh.scale.setScalar(0.95);
+      mesh.traverse(o => { if (o.isMesh && o.material && o.material.vertexColors) o.material = skaterMaterial(); });
+      this.scene.add(mesh);
+      const x = b.x + Math.sin(b.rot) * 0.03, z = b.z + Math.cos(b.rot) * 0.03;
+      mesh.position.set(x, b.y, z); mesh.rotation.y = b.rot;
+      W.addCircle(b.x, b.z, 0.34);
+      // rod, line and bobber, like the player's
+      const rod = new THREE.Group(), add = (g, c, px, py, pz) => { const m = new THREE.Mesh(g, M(c)); m.position.set(px, py, pz); rod.add(m); return m; };
+      add(new THREE.CylinderGeometry(0.011, 0.026, 1.45, 6), 0x5a3a22, 0, 0.62, 0);
+      add(new THREE.CylinderGeometry(0.042, 0.042, 0.3, 8), 0x2b2b2b, 0, 0, 0);
+      const tip = new THREE.Object3D(); tip.position.y = 1.34; rod.add(tip);
+      const u = mesh.userData; u.armR.add(rod); rod.position.set(0, -0.47, 0.06); rod.rotation.x = 1.9;
+      const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0x2a3644 }));
+      line.frustumCulled = false;
+      const bob = new THREE.Group();
+      const bt = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xe8322a)); bob.add(bt);
+      const bb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xffffff)); bob.add(bb);
+      const fish = new THREE.Group(); fish.visible = false;
+      this.scene.add(line, bob, fish);
+      this.list.push({ mesh, angler: { hole: h, bench: b, rod, tip, line, bob, fish, models: {}, phase: 'wait', t: Math.random() * 6, next: 6 + Math.random() * 12, nib: 1 + Math.random() * 2 },
+        name: names[i % names.length], home: { x, z }, x, z, heading: b.rot, target: null, idle: 0, speed: 0, talk: talks[i % talks.length], line: -1, talkT: 0, waveT: 0, delay: 0 });
+    });
+  }
+  updateAngler(n, dt, t, pp, fr) {
+    const A = n.angler, h = A.hole, u = n.mesh.userData, pd = Math.hypot(pp.x - n.x, pp.z - n.z);
+    if (n.talkT > 0) { n.talkT -= dt; if (pd > 7) n.talkT = 0; }
+    { const sh = pd < 34; if (n.sh !== sh) { n.sh = sh; n.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); } }
+    if (pd > 70) return; // too far to see the bobber: leave them as they are
+    // a way off, or out of view: moved only four times a second (in bigger steps)
+    if (pd > 30 || fr && (fr.s.center.set(n.x, h.y + 1, n.z), !fr.f.intersectsSphere(fr.s))) { A.acc = (A.acc || 0) + dt; if (A.acc < 0.25) return; dt = A.acc; }
+    A.acc = 0;
+    A.t += dt;
+    animateCharacter(n.mesh, t, 0, 'sit');
+    const tug = A.phase === 'bite' ? Math.sin(t * 28) * 0.07 : A.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, A.t / 0.5) * Math.PI) : A.phase === 'show' ? -0.35 : A.phase === 'cast' ? 0.5 * Math.sin(Math.min(1, A.t / 0.45) * Math.PI) : 0;
+    u.armR.rotation.x = -0.95 + tug; u.armR.rotation.z = 0.05;
+    u.armL.rotation.x = -0.85 + tug * 0.6; u.armL.rotation.z = 0.32;
+    u.head.rotation.x = A.phase === 'show' ? -0.1 : 0.28;
+    // talking: look up at the player instead of the hole
+    if (n.talkT > 0) { u.head.rotation.x = -0.05; u.head.rotation.y = Math.max(-0.9, Math.min(0.9, angDiff(Math.atan2(pp.x - n.x, pp.z - n.z), n.heading))); }
+    n.mesh.updateMatrixWorld(true);
+    const tip = A.tip.getWorldPosition(this._tv || (this._tv = new THREE.Vector3())), water = h.y + 0.03;
+    let bx = h.x, by = water, bz = h.z, fishOn = false;
+    if (A.phase === 'wait') {
+      by = water + Math.sin(t * 2.4 + n.x) * 0.012;
+      if (A.t > A.nib && A.t < A.nib + 0.25) by -= 0.03;
+      if (A.t > A.nib + 0.25) A.nib += 1.2 + Math.random() * 2;
+      if (A.t > A.next) { A.t = 0; if (Math.random() < 0.65) A.phase = 'bite'; else { A.next = 4 + Math.random() * 8; A.nib = 1; } }
+    } else if (A.phase === 'bite') {
+      by = water - 0.08 + Math.sin(t * 30) * 0.03; bx += Math.sin(t * 17) * 0.05;
+      if (A.t > 0.7) { A.t = 0; A.phase = 'reel';
+        const id = ANGLER_FISH[Math.floor(Math.random() * ANGLER_FISH.length)];
+        for (const c of A.fish.children) c.visible = false;
+        if (!A.models[id]) { A.models[id] = buildFish(id); A.fish.add(A.models[id]); }
+        A.models[id].visible = true; A.fish.scale.setScalar(id === 'smelt' ? 0.8 : 1 + Math.random() * 0.2); }
+    } else if (A.phase === 'reel' || A.phase === 'show') {
+      const k = A.phase === 'show' ? 1 : Math.min(1, A.t / 0.6), e = k * k * (3 - 2 * k);
+      bx = h.x + (tip.x - h.x) * e; bz = h.z + (tip.z - h.z) * e; by = water + (tip.y - 0.55 - water) * e + Math.sin(k * Math.PI) * 0.3;
+      fishOn = true;
+      if (A.phase === 'reel' && A.t > 0.6) { A.phase = 'show'; A.t = 0; }
+      else if (A.phase === 'show' && A.t > 1.8) { A.phase = 'cast'; A.t = 0; }
+    } else if (A.phase === 'cast') {
+      const k = Math.min(1, A.t / 0.5);
+      bx = tip.x + (h.x - tip.x) * k; bz = tip.z + (h.z - tip.z) * k; by = tip.y - 0.45 + (water - tip.y + 0.45) * k + Math.sin(k * Math.PI) * 0.5;
+      if (k >= 1) { A.phase = 'wait'; A.t = 0; A.next = 7 + Math.random() * 14; A.nib = 1 + Math.random(); }
+    }
+    A.bob.visible = !fishOn; A.fish.visible = fishOn;
+    A.bob.position.set(bx, by, bz);
+    if (fishOn) { A.fish.position.set(bx, by - 0.2, bz); A.fish.rotation.set(0, t * 2, Math.sin(t * 14) * 0.35 * (A.phase === 'reel' ? 1 : Math.max(0, 1 - A.t / 1.2))); }
+    const lp = A.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z); lp.setXYZ(1, bx, by + 0.05, bz); lp.needsUpdate = true;
   }
 
   nearest(x, z, max = 2.6) {
@@ -206,7 +301,7 @@ export class Villagers {
       let t; do t = pick(pool); while (t[0] === n.talk[0] && pool.length > 1); n.talk = t; n.line = 0;
     }
     n.talkT = 4.5 + n.talk[n.line].length * 0.05; n.target = null; n.speed = 0;
-    n.heading = Math.atan2(px - n.x, pz - n.z);
+    if (!n.angler) n.heading = Math.atan2(px - n.x, pz - n.z);
     this.active = n;
     this.bubble.querySelector('b').textContent = n.name;
     this.bubble.querySelector('span').textContent = n.talk[n.line];
@@ -247,10 +342,22 @@ export class Villagers {
     return k;
   }
 
-  update(dt, t, player, vehicles, camera) {
+  update(dt0, t, player, vehicles, camera) {
     const W = this.world, pp = player.vehicle ? player.vehicle.center : player.pos;
     this.cam = camera.position;
+    // villagers far away and out of view are moved only a few times a second (in bigger steps):
+    // nobody can see them, and the ones in view or near the player stay smooth
+    const fr = this._fr || (this._fr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(new THREE.Vector3(), 2.2) });
+    fr.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.f.setFromProjectionMatrix(fr.m);
     for (const n of this.list) {
+      if (n.angler) { this.updateAngler(n, dt0, t, pp, fr); continue; }
+      const pd = Math.hypot(pp.x - n.x, pp.z - n.z);
+      let far = false;
+      if (pd > 40 && n.talkT <= 0 && !n.camLook) { fr.s.center.set(n.x, n.mesh.position.y + 1, n.z); far = pd > 120 || !fr.f.intersectsSphere(fr.s); }
+      if (far) { n.acc = (n.acc || 0) + dt0; if (n.acc < 0.2) continue; }
+      // shadows only for the villagers (and their pets) near the player, where the shadow map reaches
+      { const sh = pd < 34; if (n.sh !== sh) { n.sh = sh; n.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); n.pet?.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); } }
+      const dt = far ? Math.min(0.3, n.acc) : dt0; n.acc = 0;
       // waving back: turn to look at the player for the whole wave
       if (n.delay > 0 || n.waveT > 0) n.heading += angDiff(Math.atan2(pp.x - n.x, pp.z - n.z), n.heading) * Math.min(1, dt * 8);
       if (n.delay > 0) n.delay -= dt;

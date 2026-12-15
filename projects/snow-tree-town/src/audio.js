@@ -96,6 +96,11 @@ export const sfx = {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.14);
   },
+  // the line snapping (a sharp twang falling away), the fish slipping off (a little falling whoop), a reel click
+  snap() { tone(1480, 0, 0.05, 'square', 0.18); tone(740, 0.03, 0.22, 'sawtooth', 0.12); tone(370, 0.08, 0.3, 'triangle', 0.12); },
+  slip() { tone(700, 0, 0.12, 'sine', 0.2); tone(520, 0.1, 0.14, 'sine', 0.18); tone(340, 0.22, 0.2, 'sine', 0.15); },
+  reel() { tone(1900 + Math.random() * 300, 0, 0.03, 'square', 0.06); },
+  strain() { tone(160, 0, 0.18, 'sawtooth', 0.08); },
   bite() { tone(988, 0, 0.09, 'square', 0.12); tone(1318, 0.09, 0.12, 'square', 0.12); tone(988, 0.2, 0.09, 'square', 0.1); },
   splash() {
     if (!ctx || muted || ctx.state !== 'running') return;
@@ -107,22 +112,24 @@ export const sfx = {
     }
   },
   // a firework: a thin rising whistle, then a soft round boom with a crackly tail
-  launch() {
+  launch(v = 1) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.9);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035 * v, t + 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 1);
   },
-  boom(v = 1) {
+  // v: loudness; far 0..1: from far away the crackle dulls and fades, and the boom rolls lower and longer
+  boom(v = 1, far = 0) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const t = ctx.currentTime, o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
-    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.32 * v, t + 0.01); og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 0.65);
+    o.type = 'sine'; o.frequency.setValueAtTime(90 - far * 25, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
+    og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.32 * v, t + 0.01); og.gain.exponentialRampToValueAtTime(0.001, t + 0.6 + far * 0.5);
+    o.connect(og); og.connect(sfxBus); o.start(t); o.stop(t + 1.2);
+    if (far > 0.85) return;
     for (const [dt, r] of [[0.15, 1.6], [0.3, 1.9], [0.45, 1.7]]) {
       const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.12 * v;
+      s.buffer = crunchBuf(); s.playbackRate.value = r; f.type = far > 0.3 ? 'bandpass' : 'highpass'; f.frequency.value = 1800 - far * 900; g.gain.value = 0.12 * v * (1 - far);
       s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t + dt); s.stop(t + dt + 0.3);
     }
   },
@@ -204,6 +211,7 @@ function crunchBuf() {
 }
 
 // Vehicle sound: engine hum for cars/truck/moto; the sleigh only makes a soft swish of runners over snow
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const engine = {
   nodes: null, kind: null, g: -1, bellT: 0,
   stop() {
@@ -243,10 +251,17 @@ export const engine = {
       n.out.gain.setTargetAtTime(onSnow ? Math.min(0.11, sp * 0.006) : 0, t, 0.12); n.f.frequency.setTargetAtTime(700 + sp * 35, t, 0.1);
       return;
     }
+    // a few gears: the revs climb through each and drop back at each change, and top gear is long, so
+    // at full speed the engine settles to a steady, middling hum instead of screaming at the top
     const base = kind === 'truck' ? 34 : kind === 'moto' ? 62 : 46;
-    const f = base + sp * (kind === 'moto' ? 4.2 : 2.6) + throttle * 8;
-    n.o1.frequency.setTargetAtTime(f, t, 0.08); n.o2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
-    n.f.frequency.setTargetAtTime(260 + sp * 22 + throttle * 300, t, 0.08);
+    const G = kind === 'truck' ? [0, 3.5, 7.5, 20] : [0, 4.5, 9, 22];
+    let gi = 0; while (gi < G.length - 2 && sp > G[gi + 1]) gi++;
+    const rpm = clamp01((sp - G[gi]) / (G[gi + 1] - G[gi])) * 0.75 + (gi ? 0.25 : 0.1) + throttle * 0.12;
+    const wob = 1 + Math.sin(t * 6.3) * 0.006 + Math.sin(t * 2.1) * 0.008;
+    const f = base * (1 + rpm * (kind === 'moto' ? 1.6 : 1.25)) * wob;
+    const tc = gi !== this.gear ? 0.16 : 0.09; this.gear = gi;
+    n.o1.frequency.setTargetAtTime(f, t, tc); n.o2.frequency.setTargetAtTime(f * 0.5, t, tc);
+    n.f.frequency.setTargetAtTime(240 + rpm * 520 + throttle * 220, t, 0.1);
     n.out.gain.setTargetAtTime(0.07 + throttle * 0.06 + Math.min(0.06, sp * 0.002), t, 0.1);
   },
 };
