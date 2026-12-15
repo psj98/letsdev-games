@@ -407,10 +407,10 @@ const EVENTS = [
       { a: '천천히 지나며 뜯는다', b: '고철 +3~6 · 연료 −2', do: () => { const g = rnd(3, 6); applyDelta({ scrap: g, fuel: -2 }); return `고철 ${g}개를 챙겼어요.`; } },
       { a: '무시한다', b: '아무 일 없음', do: () => '그냥 지나쳤어요.' },
     ] },
-  { id: 'fork', title: '갈림길', text: '선로가 둘로 갈라진다. 하나는 짧지만 얼음 다리를 건너고, 하나는 돌아간다.', min: 3,
+  { id: 'icebridge', title: '금 간 얼음 다리', text: '강 위 다리에 얼음이 덮였다. 쩍쩍 갈라지는 소리가 난다.', min: 3,
     opts: () => [
-      { a: '짧은 길 (얼음 다리)', b: '거리 +20 · 위험 40%', do: () => { S._km += 20; return rand() < 0.6 ? '다리가 버텨 줬어요!' : '다리가 흔들려 칸이 부서졌어요.' + damageCar(rnd(30, 50)); } },
-      { a: '돌아가는 길', b: '연료 −3', do: () => { applyDelta({ fuel: -3 }); return '안전하게 돌아갔어요.'; } },
+      { a: '속도를 내서 건넌다', b: '거리 +20 · 위험 40%', do: () => { S._km += 20; return rand() < 0.6 ? '다리가 버텨 줬어요!' : '다리가 흔들려 칸이 부서졌어요.' + damageCar(rnd(30, 50)); } },
+      { a: '한 칸씩 천천히', b: '거리 −10 · 온기 −4', do: () => { S._km -= 10; applyDelta({ heat: -4 }); return '숨죽이고 천천히 건넜어요.'; } },
     ] },
   { id: 'blizzard', title: '눈보라', text: '앞이 하얗게 지워진다. 바람이 틈마다 파고든다.', min: 4,
     opts: () => [
@@ -427,10 +427,74 @@ const EVENTS = [
       { a: '다 같이 노래한다', b: '희망 +8', do: () => { applyDelta({ hope: 8 }); return '오랜만에 웃음소리가 났어요.'; } },
       { a: '일찍 잔다', b: '모두 체력 +5', do: () => { S.people.forEach((p) => (p.hp = clamp(p.hp + 5, 0, 100))); return '푹 잤어요.'; } },
     ] },
+  // ── 승객 이벤트 ──
+  { id: 'quarrel', title: '다툼', text: '좁은 칸에서 두 사람이 언성을 높인다. 누가 담요를 더 가져갔는지로 시작된 싸움이다.', min: 3, cond: () => S.people.length >= 3,
+    opts: () => [
+      { a: '한 명을 다른 칸으로 보낸다', b: '희망 −3', do: () => { applyDelta({ hope: -3 }); const p = someone(); const to = S.cars.findIndex((c, i) => i > 0 && i !== p?.car && workers(i).length < CAR[c.t].slots); if (p && to > 0) p.car = to; return p && to > 0 ? `${p.name}이(가) ${CAR[S.cars[to].t].name}(으)로 옮겼어요.` : '옮길 칸이 없어 말로 달랬어요.'; } },
+      { a: '알아서 풀게 둔다', b: '희망 −6 · 누군가 다침', do: () => { applyDelta({ hope: -6 }); return '말싸움이 몸싸움이 됐어요.' + hurtRandom(10, '멍이 들었어요'); } },
+      { a: '모두 모여 이야기한다', b: '식량 −2 · 희망 +3', do: () => { applyDelta({ food: -2, hope: 3 }); return '따뜻한 수프를 나누며 오해를 풀었어요.'; } },
+    ] },
+  { id: 'stowaway', title: '몰래 탄 아이', text: '창고 상자 뒤에서 작은 아이가 웅크리고 있었다. 언제 탔는지 아무도 모른다.', min: 4,
+    opts: () => [
+      { a: '같이 간다', b: '승객 +1(아이) · 식량 −2 · 희망 +6', do: () => { applyDelta({ food: -2, hope: 6 }); const p = newPassenger('kid', { car: firstCabin(), hp: 70, trait: 'none' }); S.people.push(p); return `아이 이름은 ${p.name}. 열흘쯤 지나면 일을 도울 수 있을 거예요.`; } },
+      { a: '다음 마을에 맡긴다', b: '식량 −1 · 희망 −8', do: () => { applyDelta({ food: -1, hope: -8 }); return '아이 손에 빵 한 조각을 쥐여 보냈어요.'; } },
+    ] },
+  { id: 'fever', title: '열병', text: '한 사람이 이마가 불덩이처럼 뜨겁다. 옆 사람에게 옮을지도 모른다.', min: 3, cond: () => S.people.some((p) => !p.sick),
+    opts: () => {
+      const med = S.cars.findIndex((c) => c.t === 'med' && c.hp > 0);
+      return [
+        { a: med > 0 ? '의무실에 눕힌다' : '칸 끝에 따로 눕힌다', b: med > 0 ? '아픈 사람 의무실로 · 온기 −2' : '온기 −4 · 희망 −2', do: () => { const p = someone(); if (!p) return '다행히 금방 열이 내렸어요.'; p.sick = 1; if (med > 0 && workers(med).length < CAR.med.slots) p.car = med; applyDelta(med > 0 ? { heat: -2 } : { heat: -4, hope: -2 }); return `${p.name}을(를) 따로 눕혔어요. 다른 사람은 무사해요.`; } },
+        { a: '그냥 둔다', b: '50%로 한 명 더 아픔', do: () => { const p = someone(); if (p) p.sick = 1; const q = S.people.find((x) => x !== p && !x.sick); if (q && rand() < 0.5) { q.sick = 1; return `${q.name}에게도 열이 옮았어요.`; } return '다행히 옮지 않았어요.'; } },
+      ];
+    } },
+  { id: 'birthday', title: '누군가의 생일', text: '달력을 세던 아이가 말했다. "오늘 생일이야!"', min: 2,
+    opts: () => [
+      { a: '잔치를 연다', b: '식량 −3 · 희망 +12', do: () => { applyDelta({ food: -3, hope: 12 }); return '통조림 케이크에 초 하나를 꽂았어요.'; } },
+      { a: '노래만 불러 준다', b: '희망 +4', do: () => { applyDelta({ hope: 4 }); return '작게 생일 노래를 불렀어요.'; } },
+    ] },
+  // ── 길 위 이벤트 ──
+  { id: 'frozenman', title: '쓰러진 사람', text: '선로 옆 눈 속에 사람이 쓰러져 있다. 아직 숨을 쉬는 것 같다.', min: 2,
+    opts: () => [
+      { a: '멈춰서 데려온다', b: '연료 −3 · 온기 −3 · 살릴 확률 50%', do: () => { applyDelta({ fuel: -3, heat: -3 }); if (rand() < 0.5 + (has('doctor') ? 0.25 : 0)) { const j = pick(['mech', 'cook', 'hunter', 'doctor', 'driver']); const p = newPassenger(j, { car: firstCabin(), hp: 40 }); S.people.push(p); applyDelta({ hope: 5 }); return `${p.name}(${JOB[j].name})이(가) 눈을 떴어요!`; } applyDelta({ hope: -4 }); return '끝내 깨어나지 못했어요.'; } },
+      { a: '지나친다', b: '희망 −5', do: () => { applyDelta({ hope: -5 }); return '아무도 창밖을 보지 않았어요.'; } },
+    ] },
+  { id: 'aurora', title: '오로라', text: '하늘에 초록 빛 커튼이 일렁인다. 모두 창가로 몰려든다.', min: 3,
+    opts: () => [
+      { a: '잠깐 멈춰서 본다', b: '연료 −2 · 거리 −5 · 희망 +10', do: () => { applyDelta({ fuel: -2, hope: 10 }); S._km -= 5; return '한참 동안 아무도 말이 없었어요.'; } },
+      { a: '달리면서 본다', b: '희망 +3', do: () => { applyDelta({ hope: 3 }); return '흔들리는 창 너머로 봤어요.'; } },
+    ] },
+  { id: 'reindeer', title: '순록 떼', text: '순록 수십 마리가 선로를 가로질러 건너고 있다.', min: 4,
+    opts: () => [
+      { a: '지나갈 때까지 기다린다', b: '거리 −15 · 온기 −3', do: () => { S._km -= 15; applyDelta({ heat: -3 }); return '마지막 한 마리가 건널 때까지 기다렸어요.'; } },
+      { a: '경적을 울리며 밀고 간다', b: '칸 손상 위험', do: () => (rand() < 0.5 ? '순록들이 흩어졌어요.' : '부딪혔어요!' + damageCar(rnd(15, 30))) },
+      ...(has('hunter') ? [{ a: '사냥꾼이 한 마리 잡는다', b: '식량 +8 · 거리 −10', do: () => { applyDelta({ food: 8 }); S._km -= 10; return '오늘 저녁은 고기 스튜예요.'; } }] : []),
+    ] },
+  { id: 'tank', title: '버려진 연료 탱크', text: '옆으로 넘어진 연료 탱크가 있다. 밸브에서 기름 냄새가 난다.', min: 3,
+    opts: () => [
+      { a: '꺼내 온다', b: '연료 +8 · 30% 폭발', do: () => { if (rand() < 0.3 - (has('mech') ? 0.15 : 0)) { applyDelta({ fuel: 2 }); return '불꽃이 튀었어요!' + damageCar(rnd(20, 35)) + hurtRandom(12, '화상을 입었어요'); } applyDelta({ fuel: 8 }); return '연료를 가득 옮겨 담았어요.'; } },
+      { a: '위험하니 지나친다', b: '아무 일 없음', do: () => '아깝지만 지나쳤어요.' },
+    ] },
+  // ── 노선·상인·터널과 이어지는 이벤트 ──
+  { id: 'fakeradio', title: '이상한 무전', text: '"…가까운 창고에 식량이 가득하다… 와서 가져가라…" 목소리가 너무 친절하다.', min: 5, cond: () => !!S.goal,
+    opts: () => [
+      { a: '확인하러 간다', b: '거리 −15 · 연료 −2 · 보급품 또는 함정', do: () => { S._km -= 15; applyDelta({ fuel: -2 }); if (rand() < 0.5) { applyDelta({ food: 6, scrap: 4 }); return '정말 창고가 있었어요! 식량과 고철을 챙겼어요.'; } applyDelta({ food: -4, hope: -5 }); return '약탈자들의 함정이었어요. 식량을 빼앗겼어요.' + hurtRandom(10, '맞서다 다쳤어요'); } },
+      { a: '무전을 끈다', b: '아무 일 없음', do: () => '수상한 무전은 믿지 않기로 했어요.' },
+    ] },
+  { id: 'haggle', title: '썰매 행상', text: '개 썰매를 끄는 행상이 열차 옆을 달린다. "연료 있어! 대신 고철 6개!"', min: 3,
+    opts: () => [
+      { a: '정가로 산다', b: '고철 −6 · 연료 +7', do: () => { if (S.scrap < 6) return '고철이 모자라 살 수 없었어요.'; applyDelta({ scrap: -6, fuel: 7 }); return '연료를 샀어요.'; } },
+      { a: '흥정한다', b: '희망 −4 · 고철 −3 · 연료 +6 (60%)', do: () => { applyDelta({ hope: -4 }); if (S.scrap >= 3 && rand() < 0.6 + (S.hope > 60 ? 0.15 : 0)) { applyDelta({ scrap: -3, fuel: 6 }); return '반값에 샀어요!'; } return '행상이 화가 나서 떠났어요.'; } },
+      { a: '보낸다', b: '아무 일 없음', do: () => '행상은 눈보라 속으로 사라졌어요.' },
+    ] },
+  { id: 'tunnelfall', title: '터널 붕괴', text: '터널 천장에서 돌이 쏟아져 선로를 막았다.', min: 1, cond: () => S.route && S.route.t === 'tunnel' && S.day <= S.route.until,
+    opts: () => [
+      { a: '고철로 받치고 치운다', b: '고철 −4', do: () => { applyDelta({ scrap: -4 }); return '버팀목을 세우고 돌을 치웠어요.'; } },
+      { a: '손으로 치운다', b: '거리 −15 · 누군가 다침', do: () => { S._km -= 15; return '모두 매달려 돌을 굴려 냈어요.' + hurtRandom(12, '돌에 깔릴 뻔했어요'); } },
+    ] },
 ];
 function firstCabin() { const i = S.cars.findIndex((c) => c.t === 'cabin'); return i < 0 ? 0 : i; }
 function rollEvent() {
-  const pool = EVENTS.filter((e) => S.day >= e.min);
+  const pool = EVENTS.filter((e) => S.day >= e.min && (!e.cond || e.cond()));
   const er = dayRng(1);
   let chance = Math.min(0.95, 0.5 + (level() - 1) * 0.08) + routeMod().ev;
   if (er() > chance) return null;
