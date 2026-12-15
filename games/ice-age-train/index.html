@@ -110,8 +110,8 @@ html.cover #start{background:linear-gradient(rgba(6,10,20,.1),rgba(6,10,20,.35))
     <div class="best" id="bestline"></div>
     <div class="btns">
       <button class="big" id="btnContinue">이어 하기</button>
-      <button class="big" id="btnNew">새로 시작</button>
-      <button class="ghost" id="btnDaily" style="height:48px;line-height:1.15">오늘의 선로<br><span id="dailySub" style="font-size:11px;color:#8fe08a"></span></button>
+      <button class="big" id="btnNew" style="line-height:1.15">생존 모드<br><span style="font-size:12px;opacity:.8">새로 시작</span></button>
+      <button class="ghost" id="btnDaily" style="height:48px;line-height:1.15">일일 모드<br><span id="dailySub" style="font-size:11px;color:#8fe08a"></span></button>
       <button class="ghost" id="btnUnlock" style="height:48px;line-height:1.15">기록 해금<br><span id="ptsSub" class="num" style="font-size:11px;color:#ffd58a"></span></button>
       <button class="ghost" id="btnHelp" style="height:48px">하는 법</button>
     </div>
@@ -129,9 +129,9 @@ ctx.imageSmoothingEnabled = false;
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const SKEY = 'ice-age-train:v1', BKEY = 'ice-age-train:best', DKEY = 'ice-age-train:daily-save', DREC = 'ice-age-train:daily', MKEY = 'ice-age-train:meta';
-// 한국 시간 날짜 (오늘의 선로는 자정에 바뀌어요)
+// 한국 시간 날짜 (일일 모드는 자정에 바뀌어요)
 const todayKey = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-// 게임 계산에 쓰는 난수. 날짜·판마다 정해진 씨앗으로 만들어서, '오늘의 선로'는 모두 같은 선로를 달려요.
+// 게임 계산에 쓰는 난수. 날짜·판마다 정해진 씨앗으로 만들어서, '일일 모드'는 모두 같은 선로를 달려요.
 let rand = Math.random;
 const rnd = (a, b) => a + Math.floor(rand() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -224,7 +224,7 @@ function newPassenger(job, opt = {}) {
 }
 function newGame(daily = false) {
   pid = 1;
-  const own = daily ? {} : meta().own; // 오늘의 선로는 모두 같은 조건 (해금 보너스 없음)
+  const own = daily ? {} : meta().own; // 일일 모드는 모두 같은 조건 (해금 보너스 없음)
   S = {
     v: 1, day: 1, km: 0, fuel: 50 + (own.fuel ? 15 : 0), food: 30, heat: 60, scrap: 8, hope: 70,
     speed: 1, phase: 'prep', nextStation: 2, stationGap: 2, stopped: 0,
@@ -551,7 +551,7 @@ function drawBottomPrep() {
   const st = S.nextStation - S.day;
   $('bottom').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:2px;min-width:200px">
-      <div class="row" style="gap:8px;align-items:baseline"><span class="num" style="font-size:22px;color:#fff">DAY ${S.day}</span><span class="num muted" style="font-size:12px">${S.km.toLocaleString()}KM</span>${S.daily ? '<span class="badge" style="background:#8fe08a">오늘의 선로</span>' : ''}</div>
+      <div class="row" style="gap:8px;align-items:baseline"><span class="num" style="font-size:22px;color:#fff">DAY ${S.day}</span><span class="num muted" style="font-size:12px">${S.km.toLocaleString()}KM</span>${S.daily ? '<span class="badge" style="background:#8fe08a">일일 모드</span>' : ''}</div>
       <div class="row muted" style="gap:6px;font-size:12px;color:#8fc4ff">${icon('snow', 10)}난이도 ${level()} · ${REGIONS[regionOf(S.day)].name}${snapTxt ? ' · ' + snapTxt : ''}${st <= 0 ? ' · 다음 역 곧' : ` · 다음 역 ${st}일`}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:3px">
@@ -723,7 +723,7 @@ function openMenu() {
       <button class="ghost" id="mSound">${sound.on ? '효과음 끄기' : '효과음 켜기'}</button>
       <button class="ghost" id="mMusic">${sound.music ? '음악 끄기' : '음악 켜기'}</button>
       <button class="ghost" id="mUnlock">기록 해금 · ${meta().pts}P</button>
-      <button class="ghost" id="mDaily">${S.daily ? '이어 하던 판으로' : '오늘의 선로'}</button>
+      <button class="ghost" id="mDaily">${S.daily ? '생존 모드로' : '일일 모드'}</button>
       <button class="ghost" id="mRestart">처음부터</button>
     </div>
     <p class="muted">매 구간이 끝나면 자동으로 저장돼요.</p>`, { w: 460 });
@@ -751,7 +751,7 @@ function openHelp() {
       <div>6. 날이 갈수록 추워지고, 10일마다 <span class="cold">대혹한</span>이 3일 동안 와요. 5일마다 난이도가 올라요.</div>
       <div>7. <b>노선도</b> — 무전으로 들은 목표까지 가면 큰 보상! 4일마다 갈림길에서 길을 골라요.</div>
       <div>8. <b>상인 열차</b> — 가끔 옆 선로에 나타나요. 떠나기 전에 교환하세요.</div>
-      <div>9. 판이 끝나면 <b>기록 포인트</b>로 다음 판 보너스를 열어요. <b>오늘의 선로</b>는 하루 한 판, 모두 같은 선로예요.</div>
+      <div>9. 판이 끝나면 <b>기록 포인트</b>로 다음 판 보너스를 열어요. <b>생존 모드</b>는 끝까지 버티는 기본 게임, <b>일일 모드</b>는 하루 한 판, 그날은 모두 같은 선로예요.</div>
     </div>`, { w: 620 });
   bindClose();
 }
@@ -1221,7 +1221,7 @@ function saveMeta(m) { try { localStorage.setItem(MKEY, JSON.stringify(m)); } ca
 function openUnlocks(back) {
   const m = meta();
   openModal(`
-    <div class="row"><h2>기록 해금</h2><span class="muted">보유 <span class="num warm">${m.pts}P</span> · 다음 판부터 적용 (오늘의 선로 제외)</span></div>
+    <div class="row"><h2>기록 해금</h2><span class="muted">보유 <span class="num warm">${m.pts}P</span> · 다음 판부터 적용 (일일 모드 제외)</span></div>
     <div class="list">${UNLOCKS.map((u) => {
       const own = !!m.own[u.id];
       return `<div class="item"><span style="font-size:15px">${u.name}</span><span class="muted" style="font-size:12px">${u.tip}</span>
@@ -1446,10 +1446,10 @@ function drawMerchant() {
   R(mx + 80, my - 8, 1, 8, '#2a2026'); R(mx + 81, my - 8, 6, 3, Math.floor(time * 4) % 2 ? '#d0453a' : '#b8352a');
 }
 
-// ───────────────────────── 오늘의 선로 기록·공유 ─────────────────────────
+// ───────────────────────── 일일 모드 기록·공유 ─────────────────────────
 function dailyRec() { try { return JSON.parse(localStorage.getItem(DREC)); } catch { return null; } }
 async function shareDaily(days, km) {
-  const text = `빙하기 열차 · 오늘의 선로 ${todayKey()}\n${days}일 버팀 · ${km.toLocaleString()}km 🚂❄️\nhttps://letsdev-games.vercel.app/g/ice-age-train/`;
+  const text = `빙하기 열차 · 일일 모드 ${todayKey()}\n${days}일 버팀 · ${km.toLocaleString()}km 🚂❄️\nhttps://letsdev-games.vercel.app/g/ice-age-train/`;
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; }
   try { await navigator.clipboard.writeText(text); toast('기록을 복사했어요. 붙여 넣어 자랑해 보세요!', '#8fe08a'); } catch { toast('복사하지 못했어요.', '#ff8a7a'); }
 }
@@ -1587,7 +1587,7 @@ function gameOver(r) {
     </div>
     ${S.lost.length ? `<p class="muted">떠난 사람들: ${S.lost.map((l) => `${esc(l.name)}(${l.day}일)`).join(', ')}</p>` : ''}
     <div class="item" style="background:#2a2a1e"><span style="color:#ffd58a;font-size:16px">기록 포인트 +${earned}</span><span class="muted">보유 ${m.pts}P · 다음 판 영구 보너스로 써요</span></div>
-    <div class="row">${S.daily ? '<button class="ghost" id="oShare" style="flex:1;height:48px">기록 공유</button>' : ''}<button class="ghost" id="oUnlock" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain" style="flex:2;font-size:18px">${S.daily ? '새 판 시작' : '다시 출발'}</button></div>`, { dim: true, center: true, w: 620, border: '#8fc4ff', lock: true });
+    <div class="row">${S.daily ? '<button class="ghost" id="oShare" style="flex:1;height:48px">기록 공유</button>' : ''}<button class="ghost" id="oUnlock" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain" style="flex:2;font-size:18px">${S.daily ? '생존 모드 하기' : '다시 출발'}</button></div>`, { dim: true, center: true, w: 620, border: '#8fc4ff', lock: true });
   $('oAgain').onclick = () => { closeModal(); startNew(); };
   $('oUnlock').onclick = () => openUnlocks(() => gameOverAgain());
   if ($('oShare')) $('oShare').onclick = () => shareDaily(days, S.km);
@@ -1709,14 +1709,14 @@ function startDaily() {
   if (load(DKEY) && S.daily === todayKey()) { toPrep(); return; }
   const d = dailyRec();
   if (d && d.date === todayKey()) {
-    openModal(`<h2>오늘의 선로는 이미 달렸어요</h2><p>오늘 기록: <span class="num">${d.day}</span>일 · <span class="num">${d.km.toLocaleString()}</span>km. 내일 자정(한국 시간)에 새 선로가 열려요.</p>
-      <div class="row"><button class="ghost" id="dShare" style="flex:1;height:48px">기록 공유</button><button class="big" id="dNormal" style="flex:1;font-size:17px">일반 게임 하기</button></div>`, { w: 460, center: true, lock: true });
+    openModal(`<h2>오늘 일일 모드는 이미 달렸어요</h2><p>오늘 기록: <span class="num">${d.day}</span>일 · <span class="num">${d.km.toLocaleString()}</span>km. 내일 자정(한국 시간)에 새 선로가 열려요.</p>
+      <div class="row"><button class="ghost" id="dShare" style="flex:1;height:48px">기록 공유</button><button class="big" id="dNormal" style="flex:1;font-size:17px">생존 모드 하기</button></div>`, { w: 460, center: true, lock: true });
     $('dShare').onclick = () => shareDaily(d.day, d.km);
     $('dNormal').onclick = () => { closeModal(); if (load(SKEY)) toPrep(); else startNew(); };
     return;
   }
   newGame(true); save();
-  toast(`오늘의 선로 (${todayKey()}) — 모두 같은 선로를 달려요. 하루 한 판!`, '#8fe08a', 4200);
+  toast(`일일 모드 (${todayKey()}) — 오늘은 모두 같은 선로를 달려요. 하루 한 판!`, '#8fe08a', 4200);
   beginRun();
 }
 function beginRun() {
