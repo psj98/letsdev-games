@@ -89,6 +89,8 @@ html.cover #start{background:linear-gradient(rgba(6,10,20,.1),rgba(6,10,20,.35))
 #start .sub{font-size:20px;color:#ffd58a;text-shadow:2px 2px 0 #0b111c}
 #start .best{font-size:14px;color:#cdd6e4;text-shadow:2px 2px 0 #0b111c}
 #start .btns{display:flex;gap:10px;margin-top:8px}
+.two{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;gap:2px}
+.two span{font-size:12px;opacity:.8}
 #rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0b111c;color:#e8edf5;font-size:18px;text-align:center;padding:24px}
 @media (orientation:portrait) and (max-width:700px){#rotate.need{display:flex}}
 .hide{display:none!important}
@@ -110,7 +112,7 @@ html.cover #start{background:linear-gradient(rgba(6,10,20,.1),rgba(6,10,20,.35))
     <div class="best" id="bestline"></div>
     <div class="btns">
       <button class="big" id="btnContinue">이어 하기</button>
-      <button class="big" id="btnNew" style="line-height:1.15">생존 모드<br><span style="font-size:12px;opacity:.8">새로 시작</span></button>
+      <button class="big two" id="btnNew">생존 모드<span>새로 시작</span></button>
       <button class="ghost" id="btnDaily" style="height:48px;line-height:1.15">일일 모드<br><span id="dailySub" style="font-size:11px;color:#8fe08a"></span></button>
       <button class="ghost" id="btnUnlock" style="height:48px;line-height:1.15">기록 해금<br><span id="ptsSub" class="num" style="font-size:11px;color:#ffd58a"></span></button>
       <button class="ghost" id="btnHelp" style="height:48px">하는 법</button>
