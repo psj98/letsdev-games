@@ -1246,8 +1246,8 @@ class Game {
       if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
       this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
-    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.4, !this.photo && this.seeOn !== false && this.seeCut());
-    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 1.3, !this.photo && this.seeOn !== false && this.seeCut());
+    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 3.4, !this.photo && this.seeOn !== false && this.seeCut());
+    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 2.0, !this.photo && this.seeOn !== false && this.seeCut());
     updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
 
     // minimap turns with the way you are heading
