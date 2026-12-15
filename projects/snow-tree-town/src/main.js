@@ -20,6 +20,7 @@ import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
 // chance to land each fish once hooked: [the smallest, the biggest] (in between by size)
 const LAND = { smelt: [0.95, 0.85], trout: [0.85, 0.7], salmon: [0.75, 0.55], rainbow: [0.7, 0.5], moon: [0.65, 0.45], gold: [0.5, 0.35] };
+const FISH_STEPS = ['cast', 'bite', 'fight'];
 // fishing camera views: yaw relative to behind the player, distance, height angle
 const FISH_VIEWS = [{ name: '옆에서', yaw: -0.75, d: 6.5, pitch: 0.62 }, { name: '뒤에서', yaw: 0, d: 5.5, pitch: 0.5 }, { name: '위에서', yaw: -0.3, d: 7.5, pitch: 1.25 }];
 import { store } from './platform.js';
@@ -442,10 +443,27 @@ class Game {
     this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'WASD 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
     $('#joyGhost').hidden = !touch;
   }
-  coachShow(text) { const c = $('#coach'), n = ['move', 'bubble', 'goal'].indexOf(this.coach?.step) + 1; $('#coachT').textContent = text;
-    $('#coachN').textContent = `${n} / 3`; $('#coachNext').textContent = n === 3 ? '시작하기 ›' : '다음 ›'; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  coachShow(text) { const C = this.coach, steps = C?.fish ? FISH_STEPS : ['move', 'bubble', 'goal'], c = $('#coach'), n = steps.indexOf(C?.step) + 1; $('#coachT').textContent = text;
+    $('#coachN').textContent = `${n} / ${steps.length}`; $('#coachNext').textContent = n === steps.length ? (C?.fish ? '알겠어요 ›' : '시작하기 ›') : '다음 ›';
+    c.classList.toggle('top', !!C?.fish); // (up top while fishing, clear of the hole and the tug-of-war bar)
+    c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
+  // the first time at an ice hole: casting, the bite, and the tug of war with a big one
+  startFishCoach() {
+    let done = false; try { done = localStorage.getItem('snowtown:fishcoach') === '1'; } catch {}
+    if (done || this.coach) return false;
+    this.coach = { fish: true, step: 'cast' };
+    $('#coachSkip').onclick = () => this.endCoach();
+    $('#coachNext').onclick = () => { if (this.coach?.step === 'fight') this.endCoach(); else this.coachNext(); };
+    this.coachShow('🎣 말풍선을 누르면 얼음 구멍에 낚싯대를 던져요');
+    return true;
+  }
   coachNext() {
     const C = this.coach; if (!C) return;
+    if (C.fish) {
+      if (C.step === 'cast') { C.step = 'bite'; this.coachShow('찌가 쏙 들어가고 ❗가 뜨면 바로 눌러요. 늦으면 물고기가 도망가요'); }
+      else if (C.step === 'bite') { C.step = 'fight'; this.coachShow('큰 놈이 걸리면 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요'); }
+      return;
+    }
     if (C.step === 'move') {
       C.step = 'bubble'; $('#joyGhost').hidden = true;
       this.coachShow('노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요');
@@ -461,8 +479,9 @@ class Game {
   endCoach() {
     if (!this.coach) return;
     clearTimeout(this.coach.timer); this.coachArrowOff();
+    const fish = this.coach.fish;
     $('#coach').hidden = true; $('#joyGhost').hidden = true; this.coach = null;
-    try { localStorage.setItem('snowtown:coach', '1'); } catch {}
+    try { localStorage.setItem(fish ? 'snowtown:fishcoach' : 'snowtown:coach', '1'); } catch {}
   }
   coachTick(t) {
     const C = this.coach; if (!C) return;
@@ -619,7 +638,9 @@ class Game {
     return (this._gear = { rod, tip, line, bob, fish, boot, models: {} });
   }
   stopFishing() {
-    const G = this._gear; this.fishing = null; this.ui.fight(false); if (!G) return;
+    const G = this._gear; this.fishing = null; this.ui.fight(false);
+    if (this.coach?.fish) { clearTimeout(this.coach.timer); this.coach = null; $('#coach').hidden = true; this._fishTold = false; } // left half-way: the guide comes back next time
+    if (!G) return;
     G.rod.parent?.remove(G.rod); G.line.visible = G.bob.visible = G.fish.visible = false;
     const u = this.player.mesh.userData; if (u.head) u.head.rotation.x = 0;
   }
@@ -627,7 +648,7 @@ class Game {
   fishTick(dt, t, ev) {
     const pl = this.player, b = pl.bench, h = b.fish, G = this.fishGear(), u = pl.mesh.userData;
     const F = this.fishing || (this.fishing = { phase: 'idle', t: 0 });
-    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); }
+    if (!F.told) { F.told = true; if (!this._fishTold) { this._fishTold = true; if (!this.startFishCoach()) this.ui.toast('🎣 낚싯대를 던지고, ❗가 뜨면 바로 눌러요!', null, 3200); }
       if (this.sky.night > 0.5 && !this._nightFishTold) { this._nightFishTold = true; setTimeout(() => this.ui.toast('🌌 오로라가 뜬 밤이에요! 황금 빙어와 달빛 송어가 잘 잡혀요', null, 3200), this._fishTold === 1 ? 0 : 3400); }
       if (this._fishTold) this._fishTold = 1; }
     F.t += dt;
@@ -650,7 +671,7 @@ class Game {
     if (F.phase === 'idle') { // the bobber dangles under the tip
       bx = tip.x; by = tip.y - 0.45 + Math.sin(t * 2) * 0.02; bz = tip.z;
       label = '낚싯대 던지기'; icon = '🎣'; tapIt = true;
-      if (ev.action) { F.phase = 'cast'; F.t = 0; sfx.cast(); }
+      if (ev.action) { F.phase = 'cast'; F.t = 0; sfx.cast(); if (this.coach?.fish && this.coach.step === 'cast') this.coachNext(); }
     } else if (F.phase === 'cast') { // flies in an arc down into the hole
       const k = Math.min(1, F.t / 0.5);
       bx = lerp(tip.x, h.x, k); bz = lerp(tip.z, h.z, k); by = lerp(tip.y - 0.45, water, k) + Math.sin(k * Math.PI) * 0.5;
@@ -673,6 +694,7 @@ class Game {
         const [p0, p1] = LAND[c.id] || [0.9, 0.8];
         F.fail = Math.random() < p0 + (p1 - p0) * c.u ? null : Math.random() < 0.3 + 0.5 * c.u ? 'snap' : 'slip';
         sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(c);
+        if (this.coach?.fish && this.coach.step === 'bite') this.coachNext();
         // a big or strong one fights: hold it with taps instead of leaving it to chance
         if (c.u > 0.6 || c.coins >= 7) { F.phase = 'fight'; F.fail = null; F.ten = 0.3; F.prog = 0.12; F.surge = 0; F.nextSurge = 0.9 + Math.random();
           F.pull = 0.18 + 0.25 * c.u + ({ salmon: 0.05, rainbow: 0.08, moon: 0.08, gold: 0.12 }[c.id] || 0); this.ui.fight(true); }
@@ -703,7 +725,7 @@ class Game {
       const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
       bx = lerp(h.x, tip.x, e); bz = lerp(h.z, tip.z, e); by = lerp(water, tip.y - 0.55, e) + Math.sin(k * Math.PI) * 0.3;
       label = '낚았다!';
-      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); F.catch = null; }
+      if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); F.catch = null; if (this.coach?.fish && this.coach.step === 'fight' && !this.coach.timer) this.coach.timer = setTimeout(() => this.endCoach(), 5000); }
     }
     G.bob.position.set(bx, by, bz);
     const snapped = F.phase === 'reel' && F.fail === 'snap';
