@@ -522,7 +522,7 @@ class Game {
   // ---------- benches ----------
   nearestBench() {
     const pl = this.player; let best = null, bd = 1.7;
-    for (const b of this.world.benches) { const d = Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z); if (d < bd) { bd = d; best = b; } }
+    for (const b of this.world.benches) { if (b.taken) continue; const d = Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z); if (d < bd) { bd = d; best = b; } }
     return best;
   }
   sitDown(b) {
