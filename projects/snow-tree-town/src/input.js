@@ -123,7 +123,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (typing(e)) return;
       if (e.code === 'Space') { if (!e.repeat) this.jump = true; e.preventDefault(); }
-      else if (e.code === 'KeyE') { if (!e.repeat) this.actionPressed = true; }
+      else if (e.code === 'KeyF') { if (!e.repeat) this.actionPressed = true; } // F: ride, talk, sit, fish…
       else if (e.code.startsWith('Arrow')) e.preventDefault();
       down.add(e.code); upd();
     });

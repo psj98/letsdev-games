@@ -341,7 +341,10 @@ export class Vehicle {
     this.speed = clamp(this.speed, -maxS * 0.4, maxS);
     if (Math.abs(this.speed) < 0.05 && !throttle) this.speed = 0;
     const sf = clamp(Math.abs(this.speed) / 6, 0, 1);
-    this.heading -= steer * d.turn * dt * sf * Math.sign(this.speed || 1);
+    // the reindeer don't swing round the instant the stick moves: the turn builds up and eases off
+    if (d.kind === 'sleigh') { this.steerS = lerp(this.steerS || 0, steer, Math.min(1, dt * 3.5)); }
+    const st = d.kind === 'sleigh' ? this.steerS : steer;
+    this.heading -= st * d.turn * dt * sf * Math.sign(this.speed || 1);
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     // move in small steps so fast vehicles cannot tunnel through walls or posts
     const total = this.speed * dt, steps = Math.max(1, Math.ceil(Math.abs(total) / 0.35));
@@ -374,6 +377,7 @@ export class Vehicle {
     const k = Math.min(1, dt * 8);
     this.pitch = lerp(this.pitch, tp, k); this.roll = lerp(this.roll, tr, k);
     if (this.type === 'moto') this.lean = lerp(this.lean, steer * sf * 0.4, k);
+    if (d.kind === 'sleigh') this.lean = lerp(this.lean || 0, st * sf * 0.14, k); // the team leans into the turn
     this.landBump = (this.landBump || 0) * Math.pow(0.02, dt);
     const bump = Math.sin(this.t * 22) * 0.015 * sf * (d.kind === 'land' ? 1 : 0) - this.landBump * 0.12;
 
@@ -411,7 +415,13 @@ export class Vehicle {
     if (!snap) {
       const L = Math.max(ROPE * 0.85, Math.hypot(hx - sx, hz - sz)), LIM = this.speed < -0.05 ? 1.31 : 0.95;
       let rel = Math.atan2(hx - sx, hz - sz) - this.heading; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-      if (Math.abs(rel) > LIM) { const a2 = this.heading + Math.sign(rel) * LIM; sx = hx - Math.sin(a2) * L; sz = hz - Math.cos(a2) * L; }
+      // past a softer angle the sled is eased back toward the team's line a little each frame; only
+      // well past it is it held hard, so it swings wide smoothly instead of jumping at the limit
+      const SOFT = LIM * 0.65;
+      if (Math.abs(rel) > SOFT) {
+        const over = Math.abs(rel) - SOFT, keep = Math.abs(rel) > LIM ? LIM : SOFT + over * Math.max(0, 1 - dt * 4);
+        const a2 = this.heading + Math.sign(rel) * keep; sx = hx - Math.sin(a2) * L; sz = hz - Math.cos(a2) * L;
+      }
       const ex = sx - this.pos.x, ez = sz - this.pos.z, ed = Math.hypot(ex, ez) || 1, MIN = 3.2;
       if (ed < MIN) { sx = this.pos.x + ex / ed * MIN; sz = this.pos.z + ez / ed * MIN; }
     }
@@ -419,7 +429,7 @@ export class Vehicle {
     this.sledPos.x = sx; this.sledPos.z = sz;
     const h = Math.atan2(hx - sx, hz - sz);
     let dh = h - this.sledHeading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    this.sledHeading += snap ? dh : dh * Math.min(1, dt * 10);
+    this.sledHeading += snap ? dh : dh * Math.min(1, dt * 7);
     const sfx = Math.sin(this.sledHeading), sfz = Math.cos(this.sledHeading), srx = Math.cos(this.sledHeading), srz = -Math.sin(this.sledHeading);
     const hf = this.sampleH(sx + sfx * 1.3, sz + sfz * 1.3), hb = this.sampleH(sx - sfx * 1.6, sz - sfz * 1.6);
     const hl = this.sampleH(sx - srx * 0.8, sz - srz * 0.8), hr = this.sampleH(sx + srx * 0.8, sz + srz * 0.8);

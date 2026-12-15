@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 // uSeeMode: 0 speckled window, 1 clean round window, 2 the obstacle itself turns see-through (two passes)
-export const SEE = { uSeeP: { value: new THREE.Vector3() }, uSeeR: { value: 0 }, uSeeHard: { value: 0 }, uSeeMode: { value: 0 }, uSeePass: { value: 0 }, uSeeA: { value: 0.15 } };
+export const SEE = { uSeeP: { value: new THREE.Vector3() }, uSeeR: { value: 0 }, uSeeHard: { value: 0 }, uSeeMode: { value: 0 }, uSeePass: { value: 0 }, uSeeA: { value: 0.15 }, uSeeM: { value: 0.8 } };
 const FADED = [];
 
 export function seeThrough(mat) {
@@ -19,11 +19,11 @@ export function seeThrough(mat) {
   mat.onBeforeCompile = (sh, r) => {
     prev?.call(mat, sh, r);
     Object.assign(sh.uniforms, SEE);
-    sh.fragmentShader = 'uniform vec3 uSeeP; uniform float uSeeR; uniform float uSeeMode; uniform float uSeePass; uniform float uSeeA;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    sh.fragmentShader = 'uniform vec3 uSeeP; uniform float uSeeR; uniform float uSeeMode; uniform float uSeePass; uniform float uSeeA; uniform float uSeeM;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float seeA = 1.0;
   if (uSeeR > 0.0) {
-    float sd = length(gl_FragCoord.xy - uSeeP.xy), near = vViewPosition.z < uSeeP.z - 0.8 ? 1.0 : 0.0;
-    float sa = near * (1.0 - smoothstep(uSeeR * 0.5, uSeeR, sd)) * smoothstep(0.8, 2.0, uSeeP.z - vViewPosition.z);
+    float sd = length(gl_FragCoord.xy - uSeeP.xy), near = vViewPosition.z < uSeeP.z - uSeeM ? 1.0 : 0.0;
+    float sa = near * (1.0 - smoothstep(uSeeR * 0.5, uSeeR, sd)) * smoothstep(uSeeM, uSeeM + 1.2, uSeeP.z - vViewPosition.z);
     if (uSeeMode < 0.5) { float sn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (sn < sa * 0.88) discard; }
     else if (uSeeMode < 1.5) { if (near > 0.5 && sd < uSeeR * 0.8) discard; } // a clean round window
     else if (uSeePass < 0.5) { if (sa > 0.001) discard; } // first pass: leave the window open...
@@ -45,8 +45,11 @@ export function seeThroughScene(scene, skip = new Set()) {
     const g = o.geometry; if (!g) return;
     if (!g.boundingBox) g.computeBoundingBox(); box.copy(g.boundingBox);
     if (box.max.y - box.min.y < 0.5) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) seeThrough(m);
-    o.layers.enable(FADE_LAYER);
+    let any = false;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) { seeThrough(m); if (m?.userData.seeThrough) any = true; }
+    // only what can fade joins the second pass: anything else (the lamps' additive light pools and
+    // beams) would be drawn twice there, a bright square round the player at night
+    if (any) o.layers.enable(FADE_LAYER);
   });
 }
 
@@ -67,7 +70,10 @@ export function drawFaded(renderer, scene, camera) {
 }
 const _v = new THREE.Vector3();
 // each frame, after the camera has moved: where the player is on screen, how far, and how big a window
-export function updateSeeThrough(renderer, camera, x, y, z, worldR = 1.05, on = true) {
+// margin: how much nearer to the camera than the target a surface must be to fade (a vehicle is long,
+// so what stands beside or just behind it doesn't count)
+export function updateSeeThrough(renderer, camera, x, y, z, worldR = 1.05, on = true, margin = 0.8) {
+  SEE.uSeeM.value = margin;
   if (!on) { SEE.uSeeR.value = 0; return; }
   _v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const depth = -_v.z;
   if (depth < 1.5) { SEE.uSeeR.value = 0; return; }

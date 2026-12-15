@@ -112,6 +112,9 @@ export class Studio {
     const span = petOnly ? Math.max(H, sz.x, sz.z) * 0.92 : H * focus[1];
     const d = (span * 0.5) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 1.25 * Math.max(1, (h / w) * 0.75);
     if (petOnly) { this.cam.position.set(c.x + 0.25 * d, c.y + span * 0.12, c.z + d); this.cam.lookAt(c.x, c.y, c.z); }
+    else if (withPet && view === 'full') { // the character and its pet side by side: frame the two together, both whole
+      const s2 = Math.max(span, sz.x * 1.25 * (h / w)), d2 = (s2 * 0.5) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 1.25 * Math.max(1, (h / w) * 0.75);
+      this.cam.position.set(c.x + 0.25 * d2, fy + s2 * 0.12, d2); this.cam.lookAt(c.x, fy, 0); }
     else { this.cam.position.set(0.25 * d, fy + span * 0.12, d); this.cam.lookAt(0, fy, 0); }
     this.r.render(this.scene, this.cam);
     const url = this.canvas.toDataURL('image/png');
@@ -223,8 +226,7 @@ export class UI {
 
   // picked something up: a little bubble from the 📦 button with what it was and how far along the
   // tree is, gone again a second later (not while the full list is already open)
-  // the coin counter rolls up like a slot machine: each step, the old number slides up and out
-  // and the next one comes up from below, quicker when there are many to count
+  // the coin counter rolls once like a slot machine: the old number slides up and out and the new total comes up from below
   rollCoins(to) {
     const el = $('#coinN');
     if (this._coinShown == null || to < this._coinShown || to - this._coinShown > 60) { this._coinShown = to; el.innerHTML = `<span>${to}</span>`; return; }
@@ -232,7 +234,7 @@ export class UI {
     this._coinRolling = true;
     const tick = () => {
       if (this._coinShown >= this._coinTo) { this._coinRolling = false; return; }
-      this._coinShown++;
+      this._coinShown = this._coinTo; // one step straight to the new total (not counting up one by one)
       el.querySelectorAll('.out').forEach(o => o.remove());
       const old = el.lastElementChild, nu = document.createElement('span');
       nu.textContent = this._coinShown; nu.className = 'in'; el.append(nu);
@@ -307,6 +309,8 @@ export class UI {
       ? `${badge ? `<em>${esc(badge)}</em>` : ''}<div class="pic">${fishSVG(c.id)}</div><b>${esc(c.name)}</b><span>${c.cm}cm · <i class="coin"></i> +${c.coins}</span>`
       : c.kind === 'mat' ? `<div class="pic emo">✨</div><b>${esc(c.name)}</b><span>낚싯줄에 걸려 올라왔어요!</span>`
       : `<div class="pic emo">🥾</div><b>낡은 장화</b><span>다시 연못에 돌려보냈어요</span>`;
+    box.insertAdjacentHTML('afterbegin', '<button class="x" type="button" aria-label="닫기">✕</button>');
+    box.querySelector('.x').onclick = () => { clearTimeout(this._catchT); box.classList.remove('show'); };
     box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
     clearTimeout(this._catchT); this._catchT = setTimeout(() => box.classList.remove('show'), fish && badge ? 3400 : 2600);
   }
@@ -381,15 +385,27 @@ export class UI {
     el.addEventListener('change', () => { this.leaf = +el.value; paint(); this.refreshStyleThumbs(); });
     paint();
   }
+  // the big preview changes at once; the style pictures follow a moment later, one per frame, so a tap
+  // on a material never waits for every style's tree to be built and drawn (that was the stutter)
   refreshStyleThumbs() {
-    const inv = this.treeInv();
-    $('#styleList').querySelectorAll('.style').forEach(b => {
-      const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
-      const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
-      b.querySelector('img').src = cv.toDataURL('image/jpeg', 0.85);
-    });
-    const r2 = $('#prevBox').getBoundingClientRect(); this.studio.size(Math.max(200, r2.width), Math.max(150, r2.height));
     this.previewTree();
+    const tok = this._thTok = (this._thTok || 0) + 1;
+    clearTimeout(this._thT);
+    this._thT = setTimeout(() => {
+      const inv = this.treeInv(), list = [...$('#styleList').querySelectorAll('.style')];
+      const step = () => {
+        if (tok !== this._thTok) return;
+        const b = list.shift();
+        if (b) {
+          const t = buildTree(inv, b.dataset.id, this.seed, this.leafF(), this.color || 'green');
+          const cv = this.studio.snapshot(240, 240, t, 0.4, true); disposeTree(t);
+          b.querySelector('img').src = cv.toDataURL('image/jpeg', 0.85);
+        }
+        const r2 = $('#prevBox').getBoundingClientRect(); this.studio.size(Math.max(200, r2.width), Math.max(150, r2.height)); this.studio.render(0);
+        if (b) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, 220);
   }
   selOk() { return canBuildSel(this.g.state.inv, this.sel); }
   // the materials this tree will use (the ticked ones, shared out at random), or a sample while there aren't enough

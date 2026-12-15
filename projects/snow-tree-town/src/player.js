@@ -129,7 +129,7 @@ export function buildCharacter(look = DEFAULT_LOOK) {
   // torso
   const tp = [part(rbox(0.62, 0.62, 0.42, 0.28), top.c, T(0, 0.95, 0))];
   if (look.scarf && look.scarf !== 'none') tp.push(...scarfParts(look.scarf));
-  else if (top.scarf != null) tp.push(part(rbox(0.66, 0.14, 0.46), top.scarf, T(0, 1.25, 0)), part(rbox(0.16, 0.34, 0.06), top.scarf, T(0.16, 1.08, 0.24, 0.1, 0, 0.1)));
+  // (a top comes with no scarf of its own: a scarf is only ever the one picked in the scarf slot)
   tp.push(part(rbox(0.6, 0.12, 0.44), look.top === 'santa' ? 0x222222 : 0x6b4a2e, T(0, 0.7, 0)));
   if (look.top === 'santa') {
     tp.push(part(box(0.16, 0.14, 0.03), 0xf2c14e, T(0, 0.7, 0.225)));

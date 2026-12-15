@@ -211,6 +211,7 @@ function crunchBuf() {
 }
 
 // Vehicle sound: engine hum for cars/truck/moto; the sleigh only makes a soft swish of runners over snow
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const engine = {
   nodes: null, kind: null, g: -1, bellT: 0,
   stop() {
@@ -250,10 +251,17 @@ export const engine = {
       n.out.gain.setTargetAtTime(onSnow ? Math.min(0.11, sp * 0.006) : 0, t, 0.12); n.f.frequency.setTargetAtTime(700 + sp * 35, t, 0.1);
       return;
     }
+    // a few gears: the revs climb through each and drop back at each change, and top gear is long, so
+    // at full speed the engine settles to a steady, middling hum instead of screaming at the top
     const base = kind === 'truck' ? 34 : kind === 'moto' ? 62 : 46;
-    const f = base + sp * (kind === 'moto' ? 4.2 : 2.6) + throttle * 8;
-    n.o1.frequency.setTargetAtTime(f, t, 0.08); n.o2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
-    n.f.frequency.setTargetAtTime(260 + sp * 22 + throttle * 300, t, 0.08);
+    const G = kind === 'truck' ? [0, 3.5, 7.5, 20] : [0, 4.5, 9, 22];
+    let gi = 0; while (gi < G.length - 2 && sp > G[gi + 1]) gi++;
+    const rpm = clamp01((sp - G[gi]) / (G[gi + 1] - G[gi])) * 0.75 + (gi ? 0.25 : 0.1) + throttle * 0.12;
+    const wob = 1 + Math.sin(t * 6.3) * 0.006 + Math.sin(t * 2.1) * 0.008;
+    const f = base * (1 + rpm * (kind === 'moto' ? 1.6 : 1.25)) * wob;
+    const tc = gi !== this.gear ? 0.16 : 0.09; this.gear = gi;
+    n.o1.frequency.setTargetAtTime(f, t, tc); n.o2.frequency.setTargetAtTime(f * 0.5, t, tc);
+    n.f.frequency.setTargetAtTime(240 + rpm * 520 + throttle * 220, t, 0.1);
     n.out.gain.setTargetAtTime(0.07 + throttle * 0.06 + Math.min(0.06, sp * 0.002), t, 0.1);
   },
 };

@@ -32,7 +32,7 @@ const WAVE_R = 5; // snowmen this close wave back
 const SAVE = 'stt-save-v2';
 const SUN = '<svg width="24" height="24" viewBox="0 0 24 24"><g stroke="#f2a20c" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><circle cx="12" cy="12" r="4.6" fill="#ffc531" stroke="#f2a20c" stroke-width="1.5"/></svg>';
 const MOON = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.6A7 7 0 0 1 15.5 3.2z" fill="#ffe9a3" stroke="#c9a74a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18.6" cy="5.2" r=".9" fill="#c9a74a"/><circle cx="21" cy="9.4" r=".6" fill="#c9a74a"/></svg>';
-const MAPBASE_V = 2; // bump when the minimap's drawing changes
+const MAPBASE_V = 3; // bump when the minimap's drawing changes
 const ANIMAL_ICO = { dog: '🐶', cat: '🐱', fox: '🦊', deer: '🦌', bear: '🐻', tiger: '🐯', turtle: '🐢', rabbit: '🐰', penguin: '🐧' };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -229,7 +229,9 @@ class Game {
     }
     // redraw the moment the map opens or closes (before the next paint), so the small
     // map's picture is never shown stretched to the big size
-    $('#mapClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); $('#map').classList.remove('big'); });
+    $('#mapClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation();
+      // straight back to the corner, with no shrinking on the way
+      const m = $('#map'); m.classList.add('snap'); m.classList.remove('big'); requestAnimationFrame(() => requestAnimationFrame(() => m.classList.remove('snap'))); });
     this.buildMapLegend();
     new MutationObserver(() => { $('#mapClose').hidden = $('#mapLegend').hidden = !$('#map').classList.contains('big'); document.body.classList.toggle('mapOpen', $('#map').classList.contains('big')); if (this._mapArgs) { this._mt = performance.now() / 1000; this.drawMinimap(...this._mapArgs); } }).observe($('#map'), { attributes: true, attributeFilter: ['class'] });
     $('#dn').onclick = () => this.toggleDay();
@@ -237,11 +239,7 @@ class Game {
     { const g = $('#gfx'), show = () => { g.dataset.l = this.q.hq ? '화질 높음' : '화질 보통'; g.textContent = this.q.hq ? 'HD' : 'SD'; g.classList.toggle('on', this.q.hq); };
       show(); g.onclick = () => { store('snowtown:hq', !this.q.hq); this.q.hq = !this.q.hq; show(); this.save(); this.ui.toast(this.q.hq ? '화질 높음: 다시 불러오는 중…' : '화질 보통: 다시 불러오는 중…'); setTimeout(() => location.reload(), 600); }; }
     $('#bSnow').addEventListener('click', () => this.snowAction());
-    // fishing view: close in beside the hole (the default) or the usual view; remembered
-    // the button steps through the views (beside / from behind / from above / the usual far view); a drag also turns it
-    { const b = $('#bFishCam'), sv = store('stt-fishview'); this.fishView = typeof sv === 'number' && sv >= 0 && sv <= FISH_VIEWS.length ? sv : store('stt-fishcam') === false ? FISH_VIEWS.length : 0;
-      const show = () => { this.fishCamOn = this.fishView < FISH_VIEWS.length; b.classList.toggle('on', this.fishCamOn); b.setAttribute('aria-pressed', String(this.fishCamOn)); b.querySelector('small').textContent = this.fishCamOn ? FISH_VIEWS[this.fishView].name : '멀리'; };
-      show(); b.addEventListener('click', () => { this.fishView = (this.fishView + 1) % (FISH_VIEWS.length + 1); this.fishYaw = this.fishPitch = this.fishZoom = 0; store('stt-fishview', this.fishView); show(); sfx.pick?.(); }); this._fishCamBtn = b; }
+    this.fishView = 0; // fishing: always the close view beside the hole (dragging turns it freely)
     // smash: turn to it and punch; it bursts as the fist lands
     $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
       const pl = this.player, o = t.pile || t.sm; pl.heading = Math.atan2(o.x - pl.pos.x, o.z - pl.pos.z); pl.speed = 0; this.punch = { t: 0, target: t, hit: false }; sfx.jump?.(); });
@@ -436,11 +434,11 @@ class Game {
     let done = false; try { done = localStorage.getItem('snowtown:coach') === '1'; } catch {}
     const inv = Object.values(this.state.inv).reduce((a, b) => a + b, 0);
     if (!again && (done || inv > 0 || this.state.coins > 0 || this.state.tree)) return;
-    const touch = document.body.classList.contains('touch');
+    const touch = !document.body.classList.contains('pc'); // (phones get the touch wording, computers the keys)
     this.coach = { step: 'move', from: this.player.pos.clone(), touch };
     $('#coachSkip').onclick = () => this.endCoach();
     $('#coachNext').onclick = () => { if (this.coach?.step === 'goal') this.endCoach(); else this.coachNext(); };
-    this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'WASD 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
+    this.coachShow(touch ? '왼쪽 아래 화면을 누른 채로 끌면 걸어요' : 'W A S D 나 방향키로 걸어요 · 마우스로 끌면 둘러봐요');
     $('#joyGhost').hidden = !touch;
   }
   coachShow(text) { const C = this.coach, steps = C?.fish ? FISH_STEPS : ['move', 'bubble', 'goal'], c = $('#coach'), n = steps.indexOf(C?.step) + 1; $('#coachT').textContent = text;
@@ -451,27 +449,27 @@ class Game {
   startFishCoach() {
     let done = false; try { done = localStorage.getItem('snowtown:fishcoach') === '1'; } catch {}
     if (done || this.coach) return false;
-    this.coach = { fish: true, step: 'cast' };
+    this.coach = { fish: true, step: 'cast', touch: !document.body.classList.contains('pc') };
     $('#coachSkip').onclick = () => this.endCoach();
     $('#coachNext').onclick = () => { if (this.coach?.step === 'fight') this.endCoach(); else this.coachNext(); };
-    this.coachShow('🎣 말풍선을 누르면 얼음 구멍에 낚싯대를 던져요');
+    this.coachShow(this.coach.touch ? '🎣 말풍선을 누르면 얼음 구멍에 낚싯대를 던져요' : '🎣 F 키(또는 말풍선 클릭)로 얼음 구멍에 낚싯대를 던져요');
     return true;
   }
   coachNext() {
     const C = this.coach; if (!C) return;
     if (C.fish) {
-      if (C.step === 'cast') { C.step = 'bite'; this.coachShow('찌가 쏙 들어가고 ❗가 뜨면 바로 눌러요. 늦으면 물고기가 도망가요'); }
-      else if (C.step === 'bite') { C.step = 'fight'; this.coachShow('큰 놈이 걸리면 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요'); }
+      if (C.step === 'cast') { C.step = 'bite'; this.coachShow(C.touch ? '찌가 쏙 들어가고 ❗가 뜨면 바로 눌러요. 늦으면 물고기가 도망가요' : '찌가 쏙 들어가고 ❗가 뜨면 바로 F 키! 늦으면 물고기가 도망가요'); }
+      else if (C.step === 'bite') { C.step = 'fight'; this.coachShow(C.touch ? '큰 놈이 걸리면 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요' : '큰 놈이 걸리면 F 키 연타로 끌어올려요. 빨갛게 번쩍이면(✋) 잠깐 멈춰야 줄이 안 끊겨요'); }
       return;
     }
     if (C.step === 'move') {
       C.step = 'bubble'; $('#joyGhost').hidden = true;
-      this.coachShow('노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요');
+      this.coachShow(C.touch ? '노란 화살표가 가리키는 투명 버블에 닿으면 재료를 모아요' : '노란 화살표가 가리키는 투명 버블로 걸어가 닿으면 재료를 모아요');
       const a = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
       a.rotation.x = Math.PI; this.scene.add(a); C.arrow = a;
     } else if (C.step === 'bubble') {
       C.step = 'goal'; this.coachArrowOff();
-      this.coachShow('좋아요! 📦 에서 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요');
+      this.coachShow(C.touch ? '좋아요! 📦 에서 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요' : '좋아요! 📦 를 눌러 모은 재료를 볼 수 있어요. 가지·장식을 10개씩 모아 광장 가운데에 트리를 세워 보세요 (조작법은 ☰ 메뉴의 ⌨️)');
       C.timer = setTimeout(() => this.endCoach(), 7000);
     }
   }
@@ -959,14 +957,14 @@ class Game {
     const pl = this.player, W = this.world;
     if ((this.fishCam || 0) > 0.5) { // fishing view: a drag turns / tilts it around the hole, a pinch moves it in or out
       this.fishYaw = (this.fishYaw || 0) + this.input.camYawDelta;
-      this.fishPitch = clamp((this.fishPitch || 0) + this.input.camPitchDelta, -0.45, 0.6);
+      this.fishPitch = clamp((this.fishPitch || 0) + this.input.camPitchDelta, -0.45, 0.75);
       this.fishZoom = clamp((this.fishZoom || 0) + this.input.zoomDelta * 0.8, -3, 6);
       if (this.input.camYawDelta || this.input.camPitchDelta) this.lastDrag = t;
       this.input.camYawDelta = 0; this.input.camPitchDelta = 0; this.input.zoomDelta = 0;
     }
     this.camYaw += this.input.camYawDelta; if (this.input.camYawDelta) this.lastDrag = t; this.input.camYawDelta = 0;
     // drag up/down: look from higher or lower (top-down .. nearly level)
-    if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, 0.22, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
+    if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, -0.28, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
     this.camDist = clamp(this.camDist + this.input.zoomDelta * 2, 10, 48); this.input.zoomDelta = 0;
     if (pl.waveT > 0) pl.waveT -= dt;
     if (pl.patT > 0) {
@@ -1268,7 +1266,7 @@ class Game {
       // the first time the snowball button shows up, say what it does (once ever)
       if (show && !sn.holding && !this._snowHinted && !this.photo) { this._snowHinted = true; let seen = false; try { seen = localStorage.getItem('snowtown:snowhint') === '1'; } catch {}
         if (!seen) { try { localStorage.setItem('snowtown:snowhint', '1'); } catch {}
-          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 F 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
+          this.ui.toast(document.body.classList.contains('touch') ? '☃️ 버튼을 누르면 눈덩이를 굴려 눈사람을 만들 수 있어요' : '☃️ 버튼이나 E 키로 눈덩이를 굴려 눈사람을 만들 수 있어요', null, 3500);
           b.classList.add('hint'); setTimeout(() => b.classList.remove('hint'), 4200); } }
       b.classList.toggle('on', sn.holding);
       // the smash button wakes up only next to a snowman or a snowball
@@ -1316,16 +1314,20 @@ class Game {
     this.skyCam = clamp((this.skyCam || 0) + (this.skyCamT > 0 ? dt * 0.8 : -dt * 0.7), 0, 1);
     const sc = this.skyCam * this.skyCam * (3 - 2 * this.skyCam) * (1 - wc);
     // fishing: come in close beside the player so the bobber in the hole is easy to see
-    { const fb = this._fishCamBtn, at = !!(pl.bench?.fish && !this.photo); if (fb && fb.hidden === at) fb.hidden = !at; }
-    const fishing = this.fishCamOn && pl.bench?.fish && !this.photo;
+    // (no view button: the fishing view is always on, and a drag turns / tilts it freely, a pinch moves it in or out)
+    const fishing = pl.bench?.fish && !this.photo;
     this.fishCam = clamp((this.fishCam || 0) + (fishing ? dt * 1.5 : -dt * 1.5), 0, 1);
     const fcm = this.fishCam * this.fishCam * (3 - 2 * this.fishCam);
     let d = (v ? Math.max(this.camDist, v.def.cam) : this.camDist) * (1 - wc) + (ws ? 9 : 7.5) * wc + rc * 4;
-    let pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
+    // dragged below the usual lowest angle: the camera stays low behind the player and tilts up at
+    // the sky instead (to watch the fireworks), coming in a little closer as it does
+    const lowP = clamp((0.22 - this.camPitch) / 0.5, 0, 1) * (1 - wc) * (1 - rc) * (v ? 0 : 1);
+    let pitch = Math.max(0.22, this.camPitch) * (1 - wc) + 0.32 * wc + rc * 0.18 - lowP * 0.16;
+    d *= 1 - lowP * 0.45;
     let yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
     if (sc > 0) { const P0 = W.plazaTree, py = Math.atan2(pl.pos.x - P0.x, pl.pos.z - P0.z); d += (11 - d) * sc; pitch += (0.1 - pitch) * sc; yaw += angDiff(py, yaw) * sc; }
     if (!pl.bench?.fish && this.fishCam === 0) this.fishYaw = this.fishPitch = this.fishZoom = 0; // a new seat starts from the default view
-    if (fcm > 0) { const M = (this._fv = FISH_VIEWS[this.fishView] || this._fv || FISH_VIEWS[0]), fy = pl.heading + Math.PI + M.yaw + (this.fishYaw || 0);
+    if (fcm > 0) { const M = FISH_VIEWS[0], fy = pl.heading + Math.PI + M.yaw + (this.fishYaw || 0);
       d += (M.d + (this.fishZoom || 0) - d) * fcm; pitch += (clamp(M.pitch + (this.fishPitch || 0), 0.15, 1.4) - pitch) * fcm; yaw += angDiff(fy, yaw) * fcm; }
     const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0) + Math.sin(pl.heading) * rc * 1.6, focus.y + 1.2 - wc * 0.2 + rc * 0.5, focus.z + (ws ? ws.z * wc : 0) + Math.cos(pl.heading) * rc * 1.6);
     // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
@@ -1351,10 +1353,12 @@ class Game {
     else { this.camera.position.lerp(cp, ex(12));
       const look = this._look || (this._look = new THREE.Vector3()); look.copy(tgt);
       if (sc > 0) { const P0 = W.plazaTree, dx = P0.x - pl.pos.x, dz = P0.z - pl.pos.z, l = Math.hypot(dx, dz) || 1; look.x += dx / l * 8 * sc; look.z += dz / l * 8 * sc; look.y += 7 * sc; } // up at the sky over the plaza, the player still in the frame
+      look.y += lowP * (1 - fcm) * (1 - sc) * 11;
       if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
       this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
-    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 3.4, !this.photo && this.seeOn !== false && this.seeCut());
+    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.6, !this.photo && this.seeOn !== false && this.seeCut(), Math.max(2.4, v.def.L ? v.def.L * 0.6 : 2.6));
+    else if (pl.bench?.carousel) { const s = W.carouselSeat(pl.bench.horse); updateSeeThrough(this.renderer, this.camera, s.x, s.y + 0.55, s.z, 2.4, !this.photo && this.seeOn !== false && this.seeCut(), 0.6); } // up on the horse: the window round the rider's head and body
     else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 2.0, !this.photo && this.seeOn !== false && this.seeCut());
     updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight, ...this.fishLanterns(env.night, focus)].filter(Boolean));
 
@@ -1416,11 +1420,12 @@ class Game {
   // ---------- minimap ----------
   // the legend for the big map sits above it (beside it on a wide screen), not over the map itself
   buildMapLegend() {
+    // two boxes the same width: the things you pick up or ride, and every place in one box
     const rows = [[['mat', '재료'], ['coin', '코인'], ['car', '탈것'], ['gift', '선물']],
-      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타']], [['fire', '캠프파이어'], ['fish', '낚시터']]];
+      [['tree', '광장'], ['rink', '스케이트장'], ['santa', '산타'], ['fire', '캠프파이어'], ['fish', '낚시터']]];
     const box = $('#mapLegend');
-    for (const row of rows) {
-      const r = document.createElement('div'); r.className = 'lgRow';
+    for (const [ri, row] of rows.entries()) {
+      const r = document.createElement('div'); r.className = 'lgRow' + (ri ? ' places' : '');
       for (const [k, txt] of row) {
         const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = c.height = 24 * d;
         const g = c.getContext('2d'); g.scale(d, d); mapMark(g, k, 12, 12, LANDMARKS[k] ? 6.6 : 8);
@@ -1446,7 +1451,8 @@ class Game {
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       const x = -SIZE / 2 + i + 0.5, z = -SIZE / 2 + j + 0.5, h = W.heightAt(x, z), k = (j * SIZE + i) * 4;
       let col;
-      if (onIce(x, z) || W.inPond(x, z)) col = [196, 228, 244];
+      if (W.inPond(x, z)) col = [150, 196, 226]; // the fishing pond a shade deeper than the rinks
+      else if (onIce(x, z)) col = [196, 228, 244];
       else if (h < -0.2) col = [70 + h * 3, 140 + h * 4, 190 + h * 2];
       else if (W.onPlaza(x, z)) col = [214, 205, 192];
       else if (h < 1) col = [222, 210, 175];
@@ -1467,6 +1473,9 @@ class Game {
     }
     g.strokeStyle = '#7a5434'; g.lineWidth = 0.7; g.lineCap = 'butt';
     for (const [ax, az, bx, bz] of W.fence || []) { g.beginPath(); g.moveTo(ax, az); g.lineTo(bx, bz); g.stroke(); }
+    if (W.pond) { const k = W.pond; g.strokeStyle = '#4f86b0'; g.lineWidth = 1; g.beginPath();
+      for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, r = k.rad(a); i ? g.lineTo(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r) : g.moveTo(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r); }
+      g.stroke(); }
     for (const b of W.buildings) { g.save(); g.translate(b.x, b.z); g.rotate(-b.rot); g.fillStyle = b.c; g.fillRect(-b.hw, -b.hd, b.hw * 2, b.hd * 2); g.restore(); }
     g.restore();
     // stored once the game is running, when there's time to spare
@@ -1593,15 +1602,22 @@ const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(UA) || (/M
 boot();
 if (!IS_MOBILE) {
   document.body.classList.add('pc');
-  const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['E', '타기·상호작용'], ['F', '눈덩이'], ['Q', '손 흔들기'], ['C', '사진']];
+  const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['F', '타기·상호작용'], ['E', '눈덩이'], ['X', '눈 부수기'], ['C', '사진']];
   $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
   // the key for each on-screen button, shown on its corner
-  for (const [id, k] of [['bSnow', 'F'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
-  // F / Q / C press the snowball, wave and camera buttons (C takes the picture once in photo mode)
+  for (const [id, k] of [['bSnow', 'E'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
+  // the same list in the menu, for while playing
+  { const tr = document.querySelector('#menuPanel .trow');
+    tr?.insertAdjacentHTML('beforeend', '<button id="bKeys" data-l="조작법" class="tag ib" aria-label="PC 조작법" title="PC 조작법">⌨️</button>');
+    document.body.insertAdjacentHTML('beforeend', `<div id="keysPanel" class="tag" role="dialog" aria-label="PC 조작법" hidden><button class="x" aria-label="닫기">✕</button><b>PC 조작법</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+    const kp = document.getElementById('keysPanel');
+    document.getElementById('bKeys').addEventListener('click', () => { kp.hidden = !kp.hidden; document.getElementById('menuPanel').hidden = true; });
+    kp.querySelector('.x').onclick = () => { kp.hidden = true; }; }
+  // E / X / C press the snowball, smash and camera buttons (C takes the picture once in photo mode)
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('input,textarea,select,[contenteditable]')) return;
     const g = window.__game; if (!g || document.getElementById('start')) return;
-    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyF: 'bSnow', KeyX: 'bSmash', KeyC: 'bCam' }[e.code] : null;
+    const id = g.photo ? { KeyC: 'pShot' }[e.code] : g.input.enabled ? { KeyE: 'bSnow', KeyX: 'bSmash', KeyC: 'bCam' }[e.code] : null;
     const b = id && document.getElementById(id); if (!b || b.hidden || !b.offsetParent) return;
     e.preventDefault(); b.click(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120);
   });

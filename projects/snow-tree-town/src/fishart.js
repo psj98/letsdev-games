@@ -91,10 +91,11 @@ export function buildBauble() {
 
 // the fish log picture: a side view, head to the left; grey: just the shadow of one not caught yet
 const hx = (c) => '#' + c.toString(16).padStart(6, '0');
+let svgN = 0;
 export function fishSVG(id, grey) {
   const o = LOOK[id] || LOOK.smelt, h = Math.round(o.H / 0.15 * 11.5 * 10) / 10, cy = 22, r = rnd([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 99991 + 1);
   const len = o.L / 0.42, x0 = 38 - 26 * len, x1 = 38 + 18 * len; // nose and tail root
-  const col = (c) => grey ? '#c3ccd4' : hx(c), fin = grey ? '#b3bdc6' : hx(o.fin), u = 'f' + id + (grey ? 'g' : '');
+  const col = (c) => grey ? '#c3ccd4' : hx(c), fin = grey ? '#b3bdc6' : hx(o.fin), u = 'f' + id + (grey ? 'g' : '') + '_' + (++svgN); // (unique: the same fish can be drawn in the log and the catch card at once)
   const body = `M${x0},${cy + 1} C${x0 + 4},${cy - h} ${x1 - 16},${cy - h * 1.05} ${x1},${cy - h * 0.32} L${x1},${cy + h * 0.32} C${x1 - 16},${cy + h * 1.12} ${x0 + 4},${cy + h} ${x0},${cy + 1}Z`;
   const t = h * 0.95, tail = o.tail === 'fork' ? `M${x1 - 2},${cy} L${x1 + 15},${cy - t} L${x1 + 9},${cy} L${x1 + 15},${cy + t}Z` : `M${x1 - 2},${cy} L${x1 + 13},${cy - t * 0.9} Q${x1 + 16},${cy} ${x1 + 13},${cy + t * 0.9}Z`;
   const dorsal = `M${x0 + 18 * len},${cy - h * 0.86} Q${x0 + 23 * len},${cy - h - 7} ${x0 + 31 * len},${cy - h * 0.78}Z`, belly = `M${x1 - 12},${cy + h * 0.6} L${x1 - 9},${cy + h + 3} L${x1 - 5},${cy + h * 0.5}Z`;
