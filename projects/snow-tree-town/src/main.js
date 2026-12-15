@@ -1222,18 +1222,7 @@ class Game {
       const q = k / 24, x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
       if (W.heightAt(x, z) > y - 0.6) { pull = Math.max(0.25, (k - 1) / 24); break; }
     }
-    // nor a building: the camera comes in to just this side of it, so the player stays in view
-    { const B = W.buildings;
-      for (let k = 1; k <= 40; k++) {
-        const q = k / 40; if (q >= pull) break;
-        const x = tgt.x + (cp.x - tgt.x) * q, z = tgt.z + (cp.z - tgt.z) * q, y = tgt.y + (cp.y - tgt.y) * q;
-        let hit = false;
-        for (const b of B) { if (y > (b.top ?? b.y + 8) + 0.4) continue;
-          const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.hw + b.hd + 1.5 || Math.abs(dz) > b.hw + b.hd + 1.5) continue;
-          const cs = Math.cos(b.rot), sn = Math.sin(b.rot);
-          if (Math.abs(dx * cs - dz * sn) < b.hw + 0.6 && Math.abs(dx * sn + dz * cs) < b.hd + 0.6) { hit = true; break; } }
-        if (hit) { pull = Math.max(0.1, (k - 1.5) / 40); break; }
-      } }
+    // (a building or a tree in the way no longer pulls the camera in: it turns see-through instead)
     // ease in and out of the pulled-in distance instead of jumping between steps
     this.camPull = (this.camPull ?? 1) + (pull - (this.camPull ?? 1)) * ex(pull < (this.camPull ?? 1) ? 12 : 3);
     { const f = this.camPull; cp.set(tgt.x + (cp.x - tgt.x) * f, tgt.y + (cp.y - tgt.y) * f + (1 - f) * 2.5, tgt.z + (cp.z - tgt.z) * f); }
