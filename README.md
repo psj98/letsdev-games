@@ -35,7 +35,7 @@
 ├── robots.txt · sitemap.xml # 검색엔진용 (sitemap 에 홈 주소)
 ├── games.js          # 사이트 이름 + 게임 목록 (새 게임은 여기만 추가)
 ├── share.js          # 게임 링크 공유 (휴대폰은 공유 창, PC는 링크 복사)
-├── fonts/            # 글꼴(OFL). 홈·404·불러오는 화면은 쓰는 글자만 남긴 home-*/play-*.woff2, 빙하기 열차는 games/ice-age-train/fonts/ (scripts/make-site-fonts.py)
+├── fonts/            # 글꼴(OFL). 홈·404·불러오는 화면은 쓰는 글자만 남긴 home-*/play-*.woff2, 빙하기 열차는 games/ice-age-train/fonts/ (scripts/make-site-fonts.py), 스노우 트리 타운은 games/snow-tree-town/fonts/ (scripts/make-snow-fonts.py, 빌드 때 자동)
 ├── icons/            # 사이트 아이콘(탭, 홈 화면), 링크 공유 미리보기 이미지(og.jpg)
 ├── manifest.webmanifest # 홈 화면에 추가하면 앱처럼 열리게 하는 설정
 ├── games/            # 사이트에 올라가는 게임 (빌드 결과)
