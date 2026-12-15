@@ -78,3 +78,13 @@ pretendard = lambda: source('PretendardVariable.ttf', PT_URL, PT_MEMBER)
 def licenses(folder):  # 글꼴과 함께 라이선스도 둬요
     for lic in ('OFL-Jua.txt', 'OFL-Pretendard.txt'):
         (folder / lic).write_text((root / 'fonts' / lic).read_text())
+
+
+def ranges(chars):  # 글자 목록을 unicode-range 값으로 (이어진 코드는 묶어서)
+    cps, parts = sorted(map(ord, chars)), []
+    for c in cps:
+        if parts and c == parts[-1][1] + 1:
+            parts[-1][1] = c
+        else:
+            parts.append([c, c])
+    return ','.join(f'U+{a:X}' if a == b else f'U+{a:X}-{b:X}' for a, b in parts)

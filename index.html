@@ -92,6 +92,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--line)}
 .stamp{position:absolute;left:10px;bottom:10px;z-index:1;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 20px);background:var(--card);color:var(--ink);border:2.5px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;line-height:1.3;white-space:nowrap}
 .stamp.done{background:#3a9a4f;color:#fff;border-color:#1c1a17}
+.tstamp{font-size:11.5px;line-height:1.2;padding:1px 7px;border-radius:999px;border:2px solid var(--line);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tstamp.done{background:#3a9a4f;color:#fff;border-color:#1c1a17}
 .card .shot{border:0;border-bottom:3px solid var(--line);border-radius:0}
 .card .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .card h3{font-size:23px;line-height:1.15;margin:0}
@@ -289,39 +291,54 @@ footer p{margin:0}
     document.getElementById('favs').hidden = !fg.length;
     for (const b of grid.querySelectorAll('.fav')) b.setAttribute('aria-pressed', favs.includes(b.dataset.fav));
   };
-  // 게임 진행 표시: 자모자모는 오늘 풀었는지와 연속 기록을 카드에 붙여요 (이 기기에 저장된 기록으로)
+  // 게임 진행 표시: 이 기기에 저장된 게임 기록으로 카드·추천 자리·'최근에 한 게임'·'즐겨찾기' 칸에 한 줄을 붙여요
+  // text = 카드·추천 자리용, short = 작은 칸용, done = 오늘 할 일을 끝냈으면 초록 딱지
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const kstNum = t => Math.floor((t + 9 * 36e5) / 864e5); // 한국 시간 날짜
+  const kstKey = n => new Date(n * 864e5).toISOString().slice(0, 10);
   const PROGRESS = {
     jamojamo() {
-      let days;
-      try { days = JSON.parse(localStorage.getItem('jamojamo:v1') || '{}').days; } catch {}
+      const days = read('jamojamo:v1')?.days;
       if (!days || !Object.keys(days).length) return null;
-      const DAY = 864e5, num = t => Math.floor((t + 9 * 36e5) / DAY); // 한국 시간 날짜
-      const key = n => new Date(n * DAY).toISOString().slice(0, 10);
-      let n = num(Date.now());
-      const today = days[key(n)], done = !!today?.done;
+      let n = kstNum(Date.now());
+      const done = !!days[kstKey(n)]?.done;
       if (!done) n--; // 오늘 아직 안 풀었으면 어제부터 세요
       let streak = 0;
-      while (days[key(n)]?.win) { streak++; n--; }
+      while (days[kstKey(n)]?.win) { streak++; n--; }
       const fire = streak >= 2 ? ` · 🔥${streak}일` : '';
-      return done ? { text: '오늘 풀었어요 ✓' + fire, done: true } : { text: '오늘 아직 안 풀었어요' + fire, done: false };
+      return done ? { text: '오늘 풀었어요 ✓' + fire, short: '✓ 풀었어요' + (streak >= 2 ? ` 🔥${streak}` : ''), done: true }
+        : { text: '오늘 아직 안 풀었어요' + fire, short: '오늘 아직' + (streak >= 2 ? ` 🔥${streak}` : ''), done: false };
     },
+    'ice-age-train'() {
+      const best = read('ice-age-train:best'), daily = read('ice-age-train:daily');
+      const today = daily && daily.date === kstKey(kstNum(Date.now())) ? daily.day : 0;
+      if (!best?.day && !today) return null;
+      const parts = [best?.day ? `최고 ${best.day}일 버팀` : '', today ? `오늘의 선로 ${today}일` : ''].filter(Boolean);
+      return { text: parts.join(' · '), short: best?.day ? `최고 ${best.day}일` : `오늘 ${today}일`, done: false };
+    },
+  };
+  const put = (box, cls, text, done) => {
+    let el = box.querySelector('.' + cls);
+    if (!text) { el?.remove(); return; }
+    if (!el) { el = document.createElement('span'); el.className = cls; box.append(el); }
+    el.textContent = text;
+    el.classList.toggle('done', !!done);
   };
   const stamps = () => {
     for (const [id, fn] of Object.entries(PROGRESS)) {
-      const p = fn();
-      for (const shot of document.querySelectorAll(`.card[data-id="${id}"] .shot`)) {
-        let el = shot.querySelector('.stamp');
-        if (!p) { el?.remove(); continue; }
-        if (!el) { el = document.createElement('span'); el.className = 'stamp'; shot.append(el); }
-        el.textContent = p.text;
-        el.classList.toggle('done', p.done);
-      }
+      let p = null;
+      try { p = fn(); } catch {}
+      const big = [...document.querySelectorAll(`.card[data-id="${id}"] .shot`)];
+      if (feat?.id === id) big.push(...featEl.querySelectorAll('.cart .shot'));
+      for (const shot of big) put(shot, 'stamp', p?.text, p?.done);
+      for (const a of document.querySelectorAll(`.rrow a[data-id="${id}"]`)) put(a, 'tstamp', p?.short, p?.done);
     }
   };
+  const watch = new MutationObserver(stamps);
+  for (const el of [grid, featEl, document.getElementById('frow'), document.getElementById('rrow')]) if (el) watch.observe(el, { childList: true });
   stamps();
-  new MutationObserver(stamps).observe(grid, { childList: true });
   addEventListener('pageshow', e => { if (e.persisted) stamps(); }); // 게임하고 뒤로 왔을 때
-  addEventListener('storage', e => { if (e.key === 'jamojamo:v1') stamps(); });
+  addEventListener('storage', e => { if (/^(jamojamo|ice-age-train):/.test(e.key || '')) stamps(); });
 
   grid.addEventListener('click', e => {
     const b = e.target.closest('.fav'); if (!b) return;
