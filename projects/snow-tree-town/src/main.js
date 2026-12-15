@@ -1603,7 +1603,9 @@ boot();
 if (!IS_MOBILE) {
   document.body.classList.add('pc');
   const KEYS = [['W A S D', '이동'], ['드래그', '시점 돌리기'], ['휠', '확대·축소'], ['Space', '점프'], ['F', '타기·상호작용'], ['E', '눈덩이'], ['X', '눈 부수기'], ['C', '사진']];
-  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><b>PC 모드 :</b><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+  // folded away under one small link: the start screen stays as clean as on a phone, the keys a click away
+  $('#go').insertAdjacentHTML('afterend', `<div class="pcHint"><button type="button" class="pcToggle" aria-expanded="false">⌨️ PC 조작법 보기 <i>▾</i></button><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div></div>`);
+  { const h = $('.pcHint'), b = h.querySelector('.pcToggle'); b.addEventListener('click', () => { const on = h.classList.toggle('open'); b.setAttribute('aria-expanded', on); b.querySelector('i').textContent = on ? '▴' : '▾'; }); }
   // the key for each on-screen button, shown on its corner
   for (const [id, k] of [['bSnow', 'E'], ['bSmash', 'X'], ['bCam', 'C']]) $('#' + id)?.insertAdjacentHTML('beforeend', `<kbd class="kb" aria-hidden="true">${k}</kbd>`);
   // the same list in the menu, for while playing
