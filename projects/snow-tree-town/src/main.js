@@ -1250,7 +1250,8 @@ class Game {
     const moved = Math.hypot(focus.x - L.x, focus.z - L.z) > 0.25 || Math.abs(angDiff(this.mapRot, L.r)) > 0.02;
     // turning: every frame, so the map swings round smoothly; just moving: about 30 times a second
     const turning = Math.abs(angDiff(this.mapRot, L.r)) > 0.003;
-    if (!this._mt || turning || (moved && rt - this._mt > 0.033) || rt - this._mt > 0.7) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
+    const bigMap = this._mapBig ??= $('#map'); // (the big map redraws often, for the pulsing ring round the player)
+    if (!this._mt || turning || (moved && rt - this._mt > 0.033) || rt - this._mt > (bigMap.classList.contains('big') ? 0.06 : 0.7)) { this._mt = rt; L.x = focus.x; L.z = focus.z; L.r = this.mapRot; this.drawMinimap(focus, head); }
   }
 
   // ---------- music ----------
@@ -1393,8 +1394,20 @@ class Game {
     mark('tree', W.plazaTree.x, W.plazaTree.z);
     // player arrow
     const [ax, ay] = P(focus.x, focus.z);
+    if (big) { // on the big map: a pulsing red ring, a white disc and a bigger arrow, so "you are here" stands out among the dots
+      const ph = (performance.now() / 1000) % 1.4 / 1.4, k = 3.3;
+      g.save(); g.translate(ax, ay);
+      g.globalAlpha = 0.55 * (1 - ph); g.strokeStyle = '#d8322f'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 36 + ph * 50, 0, 7); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = 'rgba(216,50,47,0.18)'; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 12; g.beginPath(); g.arc(0, 0, 33, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = '#d8322f'; g.lineWidth = 6; g.stroke();
+      g.rotate(Math.PI - head + rot); g.scale(k * 0.62, k * 0.62);
+      g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore();
+      g.save(); g.font = '40px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.fillStyle = '#d8322f';
+      g.strokeText('나', ax, ay - 54); g.fillText('나', ax, ay - 54); g.restore();
+    } else {
     g.save(); g.translate(ax, ay); g.rotate(Math.PI - head + rot);
-    g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
+    g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore(); }
     if (!big) { // north marker on the rim
       const a = -Math.PI / 2 + rot, R = NV / 2 - 22, nx = NV / 2 + Math.cos(a) * R, ny = NV / 2 + Math.sin(a) * R;
       g.fillStyle = '#d8322f'; g.beginPath(); g.arc(nx, ny, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
