@@ -1433,7 +1433,7 @@ export class World {
     for (const h of k.holes) { this.addCircle(h.x, h.z, 0.42); this.addCircle(h.stool[0], h.stool[1], 0.3).top = h.y + 0.42; }
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a), px = Math.cos(a) * rr, pz = Math.sin(a) * rr; i ? shape.lineTo(px, -pz) : shape.moveTo(px, -pz); }
     const geo = new THREE.ShapeGeometry(shape, 2); geo.rotateX(-Math.PI / 2);
-    const mat = lampify(new THREE.MeshStandardMaterial({ color: 0xcfe8f5, roughness: 0.22, metalness: 0.05, emissive: 0x13283a, emissiveIntensity: 0.25 }));
+    const mat = lampify(new THREE.MeshStandardMaterial({ color: 0xaecde3, roughness: 0.22, metalness: 0.05, emissive: 0x13283a, emissiveIntensity: 0.25 }));
     (this.iceMats = this.iceMats || []).push(mat);
     const ice = new THREE.Mesh(geo, mat); ice.position.set(k.x, k.y, k.z); ice.receiveShadow = true; this.scene.add(ice);
     const pts = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = k.rad(a) + 0.12; pts.push(new THREE.Vector3(k.x + Math.cos(a) * rr, k.y + 0.03, k.z + Math.sin(a) * rr)); }
