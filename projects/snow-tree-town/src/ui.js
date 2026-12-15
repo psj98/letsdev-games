@@ -285,6 +285,19 @@ export class UI {
     setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, ms);
   }
 
+  // what just came up on the line: a card in the middle of the screen (the fish's picture, name, size, coins)
+  catchCard(c, badge = '') {
+    let box = $('#catchCard'); if (!box) { box = document.createElement('div'); box.id = 'catchCard'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    const fish = c.kind === 'fish';
+    box.className = fish && c.id === 'gold' ? 'gold' : '';
+    box.innerHTML = fish
+      ? `${badge ? `<em>${esc(badge)}</em>` : ''}<div class="pic">${fishSVG(c.id)}</div><b>${esc(c.name)}</b><span>${c.cm}cm · 🪙 +${c.coins}</span>`
+      : c.kind === 'mat' ? `<div class="pic emo">✨</div><b>${esc(c.name)}</b><span>낚싯줄에 걸려 올라왔어요!</span>`
+      : `<div class="pic emo">🥾</div><b>낡은 장화</b><span>다시 연못에 돌려보냈어요</span>`;
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    clearTimeout(this._catchT); this._catchT = setTimeout(() => box.classList.remove('show'), fish && badge ? 3400 : 2600);
+  }
+
   // ---- build ----
   tryBuild() {
     const inv = this.g.state.inv;

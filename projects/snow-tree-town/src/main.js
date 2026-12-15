@@ -18,6 +18,8 @@ import { seeThroughScene, updateSeeThrough, drawHidden, drawFaded, SEE } from '.
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
+// fishing camera views: yaw relative to behind the player, distance, height angle
+const FISH_VIEWS = [{ name: '옆에서', yaw: -0.75, d: 6.5, pitch: 0.62 }, { name: '뒤에서', yaw: 0, d: 5.5, pitch: 0.5 }, { name: '위에서', yaw: -0.3, d: 7.5, pitch: 1.25 }];
 import { store } from './platform.js';
 import { initAudio, sfx, setMuted, isMuted, music, SONGS, resumeAudio, audioReady, unlockAudio, audioGen, engine, pauseSilent } from './audio.js';
 import { clamp, lerp } from './noise.js';
@@ -232,9 +234,10 @@ class Game {
       show(); g.onclick = () => { store('snowtown:hq', !this.q.hq); this.q.hq = !this.q.hq; show(); this.save(); this.ui.toast(this.q.hq ? '화질 높음: 다시 불러오는 중…' : '화질 보통: 다시 불러오는 중…'); setTimeout(() => location.reload(), 600); }; }
     $('#bSnow').addEventListener('click', () => this.snowAction());
     // fishing view: close in beside the hole (the default) or the usual view; remembered
-    { const b = $('#bFishCam'); this.fishCamOn = store('stt-fishcam') !== false;
-      const show = () => { b.classList.toggle('on', this.fishCamOn); b.setAttribute('aria-pressed', String(this.fishCamOn)); b.querySelector('small').textContent = this.fishCamOn ? '가까이' : '멀리'; };
-      show(); b.addEventListener('click', () => { this.fishCamOn = !this.fishCamOn; store('stt-fishcam', this.fishCamOn); show(); sfx.pick?.(); }); this._fishCamBtn = b; }
+    // the button steps through the views (beside / from behind / from above / the usual far view); a drag also turns it
+    { const b = $('#bFishCam'), sv = store('stt-fishview'); this.fishView = typeof sv === 'number' && sv >= 0 && sv <= FISH_VIEWS.length ? sv : store('stt-fishcam') === false ? FISH_VIEWS.length : 0;
+      const show = () => { this.fishCamOn = this.fishView < FISH_VIEWS.length; b.classList.toggle('on', this.fishCamOn); b.setAttribute('aria-pressed', String(this.fishCamOn)); b.querySelector('small').textContent = this.fishCamOn ? FISH_VIEWS[this.fishView].name : '멀리'; };
+      show(); b.addEventListener('click', () => { this.fishView = (this.fishView + 1) % (FISH_VIEWS.length + 1); this.fishYaw = this.fishPitch = this.fishZoom = 0; store('stt-fishview', this.fishView); show(); sfx.pick?.(); }); this._fishCamBtn = b; }
     // smash: turn to it and punch; it bursts as the fist lands
     $('#bSmash').addEventListener('click', () => { const t = this.smashTarget(); if (!t || this.punch) return;
       const pl = this.player, o = t.pile || t.sm; pl.heading = Math.atan2(o.x - pl.pos.x, o.z - pl.pos.z); pl.speed = 0; this.punch = { t: 0, target: t, hit: false }; sfx.jump?.(); });
@@ -671,11 +674,11 @@ class Game {
       const L = st.fishLog || (st.fishLog = {}), e = L[c.id], d = new Date(), day = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
       const isNew = !e, rec = e && c.cm > e.best;
       L[c.id] = { n: (e?.n || 0) + 1, best: Math.max(e?.best || 0, c.cm), first: e?.first || day };
-      this.ui.toast(`🐟 ${c.name} ${c.cm}cm${c.id === 'gold' ? '!!' : ''} · 코인 +${c.coins}${isNew ? ' · 도감에 새로 올렸어요!' : rec ? ' · 최고 기록!' : ''}`, null, isNew || rec ? 3200 : undefined);
+      this.ui.catchCard(c, isNew ? '새로운 물고기!' : rec ? '최고 기록!' : '');
       if (c.coins >= 10 || isNew) sfx.fanfare();
     }
-    else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.toast(`✨ 낚싯줄에 ${c.name}이(가) 걸려 올라왔어요!`); }
-    else { sfx.no(); this.ui.toast('🥾 낡은 장화… 다시 연못에 돌려보냈어요'); }
+    else if (c.kind === 'mat') { st.inv[c.id] = (st.inv[c.id] || 0) + 1; sfx.pick(); this.ui.catchCard(c); }
+    else { sfx.no(); this.ui.catchCard(c); }
     this.ui.updateHud(); this.save();
   }
 
@@ -862,6 +865,13 @@ class Game {
     const t = (this.t += dt);
     const inp = this.input.state(), ev = this.input.consume();
     const pl = this.player, W = this.world;
+    if ((this.fishCam || 0) > 0.5) { // fishing view: a drag turns / tilts it around the hole, a pinch moves it in or out
+      this.fishYaw = (this.fishYaw || 0) + this.input.camYawDelta;
+      this.fishPitch = clamp((this.fishPitch || 0) + this.input.camPitchDelta, -0.45, 0.6);
+      this.fishZoom = clamp((this.fishZoom || 0) + this.input.zoomDelta * 0.8, -3, 6);
+      if (this.input.camYawDelta || this.input.camPitchDelta) this.lastDrag = t;
+      this.input.camYawDelta = 0; this.input.camPitchDelta = 0; this.input.zoomDelta = 0;
+    }
     this.camYaw += this.input.camYawDelta; if (this.input.camYawDelta) this.lastDrag = t; this.input.camYawDelta = 0;
     // drag up/down: look from higher or lower (top-down .. nearly level)
     if (this.input.camPitchDelta) { this.camPitch = clamp(this.camPitch + this.input.camPitchDelta, 0.22, 1.35); this.lastDrag = t; this.input.camPitchDelta = 0; }
@@ -1207,7 +1217,9 @@ class Game {
     let pitch = this.camPitch * (1 - wc) + 0.32 * wc + rc * 0.18;
     let yaw = this.camYaw + angDiff(this.waveYaw ?? this.camYaw, this.camYaw) * wc;
     if (sc > 0) { const P0 = W.plazaTree, py = Math.atan2(pl.pos.x - P0.x, pl.pos.z - P0.z); d += (11 - d) * sc; pitch += (0.1 - pitch) * sc; yaw += angDiff(py, yaw) * sc; }
-    if (fcm > 0) { const fy = pl.heading + Math.PI - 0.75; d += (6.5 - d) * fcm; pitch += (0.62 - pitch) * fcm; yaw += angDiff(fy, yaw) * fcm; }
+    if (!pl.bench?.fish && this.fishCam === 0) this.fishYaw = this.fishPitch = this.fishZoom = 0; // a new seat starts from the default view
+    if (fcm > 0) { const M = (this._fv = FISH_VIEWS[this.fishView] || this._fv || FISH_VIEWS[0]), fy = pl.heading + Math.PI + M.yaw + (this.fishYaw || 0);
+      d += (M.d + (this.fishZoom || 0) - d) * fcm; pitch += (clamp(M.pitch + (this.fishPitch || 0), 0.15, 1.4) - pitch) * fcm; yaw += angDiff(fy, yaw) * fcm; }
     const raw = new THREE.Vector3(focus.x + (ws ? ws.x * wc : 0) + Math.sin(pl.heading) * rc * 1.6, focus.y + 1.2 - wc * 0.2 + rc * 0.5, focus.z + (ws ? ws.z * wc : 0) + Math.cos(pl.heading) * rc * 1.6);
     // the camera follows a smoothed point: the small up/down steps of the ground (road edges,
     // bumps) and uneven frame times no longer shake the view
@@ -1395,16 +1407,13 @@ class Game {
     // player arrow
     const [ax, ay] = P(focus.x, focus.z);
     if (big) { // on the big map: a pulsing red ring, a white disc and a bigger arrow, so "you are here" stands out among the dots
-      const ph = (performance.now() / 1000) % 1.4 / 1.4, k = 3.3;
+      const ph = (performance.now() / 1000) % 1.4 / 1.4;
       g.save(); g.translate(ax, ay);
-      g.globalAlpha = 0.55 * (1 - ph); g.strokeStyle = '#d8322f'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 36 + ph * 50, 0, 7); g.stroke();
-      g.globalAlpha = 1; g.fillStyle = 'rgba(216,50,47,0.18)'; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 12; g.beginPath(); g.arc(0, 0, 33, 0, 7); g.fill(); g.shadowBlur = 0;
-      g.strokeStyle = '#d8322f'; g.lineWidth = 6; g.stroke();
-      g.rotate(Math.PI - head + rot); g.scale(k * 0.62, k * 0.62);
+      g.globalAlpha = 0.5 * (1 - ph); g.strokeStyle = '#d8322f'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 18 + ph * 24, 0, 7); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 8; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = '#d8322f'; g.lineWidth = 4; g.stroke();
+      g.rotate(Math.PI - head + rot); g.scale(1.05, 1.05);
       g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore();
-      g.save(); g.font = '40px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.fillStyle = '#d8322f';
-      g.strokeText('나', ax, ay - 54); g.fillText('나', ax, ay - 54); g.restore();
     } else {
     g.save(); g.translate(ax, ay); g.rotate(Math.PI - head + rot);
     g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore(); }
