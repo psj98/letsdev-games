@@ -4,14 +4,13 @@
 //   (느린 인터넷에서도 바로 열리고, 늦게 온 새 파일은 저장해 뒀다가 다음에 써요)
 // - 글꼴·아이콘·스타일: 저장해 둔 것을 바로 쓰고, 뒤에서 새로 받아 둬요
 // 파일 목록을 바꿀 때만 VERSION 을 올려요.
-const VERSION = 'jamojamo-v4';
+const VERSION = 'jamojamo-v5';
 const PRECACHE = [
   '/g/jamojamo/',
   '/games/jamojamo/index.html',
   '/games/jamojamo/words.js',
   '/games/jamojamo/valid.js',
   '/games/jamojamo/fonts/body.woff2',
-  '/games/jamojamo/fonts/body-extra.woff2',
   '/games/jamojamo/fonts/title.woff2',
   '/games/jamojamo/fonts/title-extra-1.woff2',
   '/games/jamojamo/fonts/title-extra-2.woff2',
