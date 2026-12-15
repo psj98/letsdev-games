@@ -1467,8 +1467,13 @@ class Game {
       g.rotate(Math.PI - head + rot); g.scale(1.05, 1.05);
       g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore();
     } else {
-    g.save(); g.translate(ax, ay); g.rotate(Math.PI - head + rot);
-    g.fillStyle = '#d8322f'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+    // the small map: the same marker as the big one (white disc, red rim, red arrow), sized to fit
+    g.save(); g.translate(ax, ay);
+    g.fillStyle = 'rgba(216,50,47,0.2)'; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 6; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#d8322f'; g.lineWidth = 3.5; g.stroke();
+    g.rotate(Math.PI - head + rot); g.scale(0.92, 0.92);
+    g.fillStyle = '#d8322f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.restore(); }
     if (!big) { // north marker on the rim
       const a = -Math.PI / 2 + rot, R = NV / 2 - 22, nx = NV / 2 + Math.cos(a) * R, ny = NV / 2 + Math.sin(a) * R;
       g.fillStyle = '#d8322f'; g.beginPath(); g.arc(nx, ny, 15, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '19px Jua, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + 1);
