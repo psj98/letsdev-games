@@ -285,6 +285,19 @@ export class UI {
     setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, ms);
   }
 
+  // the tug-of-war bar for a big fish: line tension (red when near snapping) and how far it's reeled in
+  fight(on, ten = 0, prog = 0, surge = false) {
+    let el = $('#fight');
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'fight'; el.className = 'hud tag'; el.setAttribute('role', 'status');
+      el.innerHTML = '<b>🎣 큰 놈과 힘겨루기!</b><div class="row"><span>줄</span><div class="tb"><i></i></div></div><div class="row"><span>🐟</span><div class="pb"><i></i></div></div><small>연타로 끌어올려요 · 빨갛게 번쩍이면 잠깐 멈춰요</small>';
+      document.body.appendChild(el); }
+    el.hidden = false; el.classList.toggle('surge', surge);
+    const tb = el.querySelector('.tb i'), pb = el.querySelector('.pb i'), k = Math.min(1, ten);
+    tb.style.width = (k * 100).toFixed(1) + '%'; tb.style.background = `hsl(${(1 - k) * 110}, 75%, 48%)`;
+    pb.style.width = (Math.min(1, prog) * 100).toFixed(1) + '%';
+  }
+
   // what just came up on the line: a card in the middle of the screen (the fish's picture, name, size, coins)
   catchCard(c, badge = '') {
     let box = $('#catchCard'); if (!box) { box = document.createElement('div'); box.id = 'catchCard'; box.setAttribute('role', 'status'); document.body.appendChild(box); }

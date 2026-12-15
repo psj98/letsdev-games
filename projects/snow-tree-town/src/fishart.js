@@ -42,7 +42,10 @@ function bodyGeo(o, seed) {
 }
 const flat = (pts) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) s.lineTo(q[0], q[1]); return new THREE.ShapeGeometry(s); };
 
-export function buildFish(id) {
+// each kind is built once; every rod that pulls one up (the player's, the villagers') gets a copy sharing its geometry and materials
+const FISH_CACHE = {};
+export function buildFish(id) { return (FISH_CACHE[id] || (FISH_CACHE[id] = makeFish(id))).clone(); }
+function makeFish(id) {
   const o = LOOK[id] || LOOK.smelt, P = [], L = o.L, H = o.H, W = o.W, seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 99991 + 1;
   P.push(part(bodyGeo(o, seed)));
   // spots: little dark dots set on the skin of both sides (more over the back, fewer low down)

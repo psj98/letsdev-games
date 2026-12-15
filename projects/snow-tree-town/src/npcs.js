@@ -239,11 +239,14 @@ export class Villagers {
         name: names[i % names.length], home: { x, z }, x, z, heading: b.rot, target: null, idle: 0, speed: 0, talk: talks[i % talks.length], line: -1, talkT: 0, waveT: 0, delay: 0 });
     });
   }
-  updateAngler(n, dt, t, pp) {
+  updateAngler(n, dt, t, pp, fr) {
     const A = n.angler, h = A.hole, u = n.mesh.userData, pd = Math.hypot(pp.x - n.x, pp.z - n.z);
     if (n.talkT > 0) { n.talkT -= dt; if (pd > 7) n.talkT = 0; }
     { const sh = pd < 34; if (n.sh !== sh) { n.sh = sh; n.mesh.traverse(o => { if (o.isMesh) o.castShadow = sh; }); } }
     if (pd > 70) return; // too far to see the bobber: leave them as they are
+    // a way off, or out of view: moved only four times a second (in bigger steps)
+    if (pd > 30 || fr && (fr.s.center.set(n.x, h.y + 1, n.z), !fr.f.intersectsSphere(fr.s))) { A.acc = (A.acc || 0) + dt; if (A.acc < 0.25) return; dt = A.acc; }
+    A.acc = 0;
     A.t += dt;
     animateCharacter(n.mesh, t, 0, 'sit');
     const tug = A.phase === 'bite' ? Math.sin(t * 28) * 0.07 : A.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, A.t / 0.5) * Math.PI) : A.phase === 'show' ? -0.35 : A.phase === 'cast' ? 0.5 * Math.sin(Math.min(1, A.t / 0.45) * Math.PI) : 0;
@@ -347,7 +350,7 @@ export class Villagers {
     const fr = this._fr || (this._fr = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(new THREE.Vector3(), 2.2) });
     fr.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.f.setFromProjectionMatrix(fr.m);
     for (const n of this.list) {
-      if (n.angler) { this.updateAngler(n, dt0, t, pp); continue; }
+      if (n.angler) { this.updateAngler(n, dt0, t, pp, fr); continue; }
       const pd = Math.hypot(pp.x - n.x, pp.z - n.z);
       let far = false;
       if (pd > 40 && n.talkT <= 0 && !n.camLook) { fr.s.center.set(n.x, n.mesh.position.y + 1, n.z); far = pd > 120 || !fr.f.intersectsSphere(fr.s); }

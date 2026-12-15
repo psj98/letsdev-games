@@ -196,6 +196,7 @@ class Game {
     addEventListener('pointerdown', () => requestAnimationFrame(placeToasts));
     $('#bBuild').addEventListener('click', () => { if (this.ui.open) setStatus(false); }); // the build button lives in the status popup
     for (const id of ['bShop', 'bWardrobe', 'bGallery']) $('#' + id).addEventListener('click', () => setMenu(false));
+    $('#bGuide').addEventListener('click', () => { setMenu(false); this.endCoach(); this.startCoach(true); }); // the first-visit guide, once more
     $('#mute').onclick = () => { setMuted(!isMuted()); $('#muteWave').style.display = isMuted() ? 'none' : ''; };
     // the big map pinches to zoom and drags to pan; a tap on the small map opens it
     this.mapZoom = 1; this.mapPan = { x: 0, z: 0 };
@@ -430,10 +431,10 @@ class Game {
   // ---------- first-visit guide ----------
   // three short steps for someone new: how to walk, touching a bubble (an arrow points at the
   // nearest one), and what the bubbles are for. Shown once; 다음 › moves on without doing it, ✕ ends it at any point.
-  startCoach() {
+  startCoach(again) {
     let done = false; try { done = localStorage.getItem('snowtown:coach') === '1'; } catch {}
     const inv = Object.values(this.state.inv).reduce((a, b) => a + b, 0);
-    if (done || inv > 0 || this.state.coins > 0 || this.state.tree) return;
+    if (!again && (done || inv > 0 || this.state.coins > 0 || this.state.tree)) return;
     const touch = document.body.classList.contains('touch');
     this.coach = { step: 'move', from: this.player.pos.clone(), touch };
     $('#coachSkip').onclick = () => this.endCoach();
@@ -569,28 +570,29 @@ class Game {
   // glowing warm and lighting the ice round the hole; returns their lights for the lamp list
   fishLanterns(night, focus) {
     const W = this.world; if (!W.pond) return [];
-    const L = this._lant || (this._lant = { map: new Map(), lights: [], glass: lampify(new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffb54a, emissiveIntensity: 0 })) });
+    // one InstancedMesh per lantern part (base, glass, cap, handle): a single draw each, however many are lit
+    const L = this._lant || (this._lant = (() => {
+      const dark = lampify(new THREE.MeshLambertMaterial({ color: 0x2f3338 })), glass = lampify(new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffb54a, emissiveIntensity: 0 }));
+      const N = 24, mk = (g, m, y) => { g.translate(0, y, 0); const im = new THREE.InstancedMesh(g, m, N); im.count = 0; im.frustumCulled = false; this.scene.add(im); return im; };
+      const ring = new THREE.TorusGeometry(0.06, 0.008, 4, 12, Math.PI);
+      return { glass, lights: [], key: '', rot: new Map(), parts: [mk(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 10), dark, 0.025), mk(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 10), glass, 0.15),
+        mk(new THREE.ConeGeometry(0.12, 0.09, 10), dark, 0.295), mk(ring, dark, 0.34)], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), one: new THREE.Vector3(1, 1, 1), p: new THREE.Vector3() };
+    })());
     const busy = this.villagers.list.filter(n => n.angler).map(n => n.angler.hole);
     if (this.player.bench?.fish) busy.push(this.player.bench.fish);
-    const on = night > 0.35; L.lights.length = 0;
+    const on = night > 0.35, list = on ? busy : [];
     L.glass.emissiveIntensity = on ? 0.4 + night * 1.6 : 0;
-    for (const [h, m] of L.map) m.visible = on && busy.includes(h);
-    if (!on) return L.lights;
-    for (const h of busy) {
-      let m = L.map.get(h);
-      if (!m) { // a little tin lantern: dark base and cap, a glowing glass, a wire handle
-        m = new THREE.Group(); const dark = lampify(new THREE.MeshLambertMaterial({ color: 0x2f3338 }));
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 10), dark); base.position.y = 0.025;
-        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.2, 10), L.glass); glass.position.y = 0.15;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.09, 10), dark); cap.position.y = 0.295;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 4, 12, Math.PI), dark); ring.position.y = 0.34;
-        for (const o of [base, glass, cap, ring]) { o.castShadow = false; m.add(o); }
-        const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
-        m.position.set(lx, h.y, lz); m.rotation.y = Math.random() * 3; this.scene.add(m); L.map.set(h, m);
-      }
-      m.visible = true;
-      if ((m.position.x - focus.x) ** 2 + (m.position.z - focus.z) ** 2 < 40 * 40) L.lights.push({ x: m.position.x, z: m.position.z, y: h.y, h: 0.6, k: 0.55 });
-    }
+    // the matrices change only when a stool is taken or left (or night falls)
+    const key = list.map(h => W.pond.holes.indexOf(h)).join(',');
+    if (key !== L.key) { L.key = key;
+      list.forEach((h, i) => { const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
+        if (!L.rot.has(h)) L.rot.set(h, Math.random() * 3);
+        L.m.compose(L.p.set(lx, h.y, lz), L.q.setFromEuler(L.e.set(0, L.rot.get(h), 0)), L.one);
+        for (const im of L.parts) im.setMatrixAt(i, L.m); });
+      for (const im of L.parts) { im.count = list.length; im.instanceMatrix.needsUpdate = true; } }
+    L.lights.length = 0;
+    for (const h of list) { const [lx, lz] = h.lantern || [h.stool[0] + 0.6, h.stool[1]];
+      if ((lx - focus.x) ** 2 + (lz - focus.z) ** 2 < 40 * 40) L.lights.push({ x: lx, z: lz, y: h.y, h: 0.6, k: 0.55 }); }
     return L.lights;
   }
   // rod, line, bobber and the fish on the hook: made once, shown while sitting at a hole
@@ -617,7 +619,7 @@ class Game {
     return (this._gear = { rod, tip, line, bob, fish, boot, models: {} });
   }
   stopFishing() {
-    const G = this._gear; this.fishing = null; if (!G) return;
+    const G = this._gear; this.fishing = null; this.ui.fight(false); if (!G) return;
     G.rod.parent?.remove(G.rod); G.line.visible = G.bob.visible = G.fish.visible = false;
     const u = this.player.mesh.userData; if (u.head) u.head.rotation.x = 0;
   }
@@ -632,11 +634,15 @@ class Game {
     if (G.rod.parent !== u.armR) { G.rod.parent?.remove(G.rod); u.armR.add(G.rod); G.rod.position.set(0, -0.47, 0.06); }
     G.line.visible = G.bob.visible = true;
     // the pose: both hands forward on the rod, looking down at the hole
-    const tug = F.phase === 'bite' ? Math.sin(t * 28) * 0.07 : F.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : F.phase === 'cast' ? 0.6 * Math.sin(Math.min(1, F.t / 0.45) * Math.PI) * (F.t < 0.15 ? -1 : 1) : 0;
+    const tug = F.phase === 'bite' ? Math.sin(t * 28) * 0.07
+      : F.phase === 'fight' ? 0.25 * F.ten + Math.sin(t * 24) * 0.05 * (0.4 + F.ten) // leaning back against the pull
+      : F.phase === 'reel' && F.fail === 'snap' ? (F.t < 0.3 ? -1.0 * Math.sin(F.t / 0.3 * Math.PI) : 0.22 * Math.min(1, (F.t - 0.3) / 0.3)) // whips up as it goes, then sags
+      : F.phase === 'reel' && F.fail === 'slip' ? (F.t < 0.6 ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : 0.18 * Math.min(1, (F.t - 0.6) / 0.3))
+      : F.phase === 'reel' ? -0.5 * Math.sin(Math.min(1, F.t / 0.5) * Math.PI) : F.phase === 'cast' ? 0.6 * Math.sin(Math.min(1, F.t / 0.45) * Math.PI) * (F.t < 0.15 ? -1 : 1) : 0;
     u.armR.rotation.x = -0.95 + tug; u.armR.rotation.z = 0.05;
     u.armL.rotation.x = -0.85 + tug * 0.6; u.armL.rotation.z = 0.32;
     u.head.rotation.y = 0; u.head.rotation.x = 0.28;
-    G.rod.rotation.x = 1.9;
+    G.rod.rotation.x = 1.9 + (F.phase === 'fight' ? 0.35 * F.ten : 0); // the rod bends down with the strain
     pl.mesh.updateMatrixWorld(true);
     const tip = G.tip.getWorldPosition(this._tipV || (this._tipV = new THREE.Vector3()));
     const water = h.y + 0.03;
@@ -666,16 +672,33 @@ class Game {
         // a miss is either a snapped line (more likely the bigger it is) or the fish slipping off the hook
         const [p0, p1] = LAND[c.id] || [0.9, 0.8];
         F.fail = Math.random() < p0 + (p1 - p0) * c.u ? null : Math.random() < 0.3 + 0.5 * c.u ? 'snap' : 'slip';
-        sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(c); if (!F.fail && this.pet) this.pet.cheer = 2.2; }
+        sfx.splash(); this.puff(h.x, water, h.z, 0.6); this.showCatch(c);
+        // a big or strong one fights: hold it with taps instead of leaving it to chance
+        if (c.u > 0.6 || c.coins >= 7) { F.phase = 'fight'; F.fail = null; F.ten = 0.3; F.prog = 0.12; F.surge = 0; F.nextSurge = 0.9 + Math.random();
+          F.pull = 0.18 + 0.25 * c.u + ({ salmon: 0.05, rainbow: 0.08, moon: 0.08, gold: 0.12 }[c.id] || 0); this.ui.fight(true); }
+        else if (!F.fail && this.pet) this.pet.cheer = 2.2; }
       else if (F.t > F.win) { F.phase = 'idle'; F.t = 0; F.catch = null; sfx.no(); this.ui.toast('앗, 너무 늦었어요! 물고기가 도망갔어요 💨'); }
+    } else if (F.phase === 'fight') { // the tug of war: it pulls the line tight, each tap eases it and reels in a little;
+      // when it surges (the bar flashes red) tapping only strains the line more, so wait it out
+      if (F.surge > 0) F.surge -= dt; else if (F.t > F.nextSurge) { F.surge = 0.55 + Math.random() * 0.35; F.nextSurge = F.t + F.surge + 1.1 + Math.random() * 1.3; sfx.strain(); }
+      F.ten += dt * F.pull * (F.surge > 0 ? 1.8 : 1); F.prog = Math.max(0, F.prog - dt * 0.05);
+      if (ev.action) { if (F.surge > 0) F.ten += 0.12; else { F.ten -= 0.12; F.prog += 0.07; } sfx.reel(); }
+      F.ten = Math.max(0, F.ten);
+      by = water - 0.06 + Math.sin(t * 26) * 0.03 * (0.5 + F.ten); bx += Math.sin(t * 13) * 0.08 * F.ten; bz += Math.cos(t * 11) * 0.06 * F.ten;
+      label = F.surge > 0 ? '잠깐 멈춰요!' : '연타! 끌어올리기'; icon = F.surge > 0 ? '✋' : '💪'; tapIt = true;
+      this.ui.fight(true, F.ten, F.prog, F.surge > 0);
+      const end = (fail) => { F.phase = 'reel'; F.t = 0; F.fail = fail; this.ui.fight(false); if (!fail) { sfx.splash(); this.puff(h.x, water, h.z, 0.6); if (this.pet) this.pet.cheer = 2.2; } };
+      if (F.ten >= 1) end('snap'); else if (F.prog >= 1) end(null); else if (F.t > 9) end('slip');
     } else if (F.phase === 'reel' && F.fail) { // it fights at the hole, then gets away: the line snaps, or it slips off the hook
       const k = Math.min(1, F.t / 0.45), up = F.fail === 'slip' ? 0.55 : 0.18, fall = Math.max(0, (F.t - 0.55) / 0.35);
       by = water + up * Math.sin(Math.min(1, k) * Math.PI / 2) * (1 - Math.min(1, fall)) - Math.min(1, fall) * 0.3; bx += Math.sin(t * 22) * 0.06 * (1 - Math.min(1, fall));
-      label = F.fail === 'snap' ? '줄이 팽팽해요…' : '앗, 미끄러진다!';
+      label = F.fail === 'snap' ? '툭!' : '앗, 미끄러진다!';
+      if (F.fail === 'snap') { if (!F.snd) { F.snd = true; sfx.snap(); } } // the line goes at once: the cut end flaps under the tip
+      else if (F.t > 0.5 && !F.snd) { F.snd = true; sfx.slip(); }
       if (fall >= 1 && !F.splashed) { F.splashed = true; sfx.plop(); this.puff(h.x, water, h.z, 0.5); }
       if (F.t > 1.2) { const c = F.catch, big = c.u > 0.72 ? '큰 ' : '';
         sfx.no(); this.ui.toast(F.fail === 'snap' ? `💥 줄이 끊어졌어요! ${big}${c.name}가 도망갔어요` : `💦 ${big}${c.name}를 놓쳤어요… 바늘에서 빠졌어요`);
-        F.phase = 'idle'; F.t = 0; F.catch = null; F.fail = null; F.splashed = false; }
+        F.phase = 'idle'; F.t = 0; F.catch = null; F.fail = null; F.splashed = false; F.snd = false; }
     } else if (F.phase === 'reel') { // the catch comes up out of the hole and swings under the tip
       const k = Math.min(1, F.t / 0.6), e = k * k * (3 - 2 * k);
       bx = lerp(h.x, tip.x, e); bz = lerp(h.z, tip.z, e); by = lerp(water, tip.y - 0.55, e) + Math.sin(k * Math.PI) * 0.3;
@@ -683,9 +706,14 @@ class Game {
       if (F.t > 2.2) { F.phase = 'idle'; F.t = 0; this.giveCatch(F.catch); F.catch = null; }
     }
     G.bob.position.set(bx, by, bz);
+    const snapped = F.phase === 'reel' && F.fail === 'snap';
+    G.bob.visible = !snapped; // gone down the hole with the fish
     G.fish.visible = F.phase === 'reel' && (!F.fail || by > water - 0.1);
     if (G.fish.visible) { G.fish.position.set(bx, by - 0.2, bz); G.fish.rotation.set(0, t * 2, Math.sin(t * 14) * 0.35 * Math.max(0, 1 - (F.t - 0.6) / 1.6)); }
-    const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z); lp.setXYZ(1, bx, by + 0.05, bz); lp.needsUpdate = true;
+    const lp = G.line.geometry.attributes.position; lp.setXYZ(0, tip.x, tip.y, tip.z);
+    if (snapped) lp.setXYZ(1, tip.x + Math.sin(t * 9) * 0.08, tip.y - 0.35 - Math.min(0.15, F.t * 0.3), tip.z + Math.cos(t * 7) * 0.06); // the loose end flapping
+    else lp.setXYZ(1, bx, by + 0.05, bz);
+    lp.needsUpdate = true;
     return { prompt: label, ico: icon, act: tapIt, at: [h.x, water, h.z, 1.3] };
   }
   // what bites: mostly little fish, now and then a big or golden one, a decoration snagged on the line, or an old boot
@@ -883,6 +911,9 @@ class Game {
   }
 
   // a tappable bubble floating over a point in the world (x, y or ground, z, height above it)
+  // a bubble's size, measured again only when its content or look changes (reading it every frame forces a layout)
+  bubbleSize(el) { const k = el._h + '|' + el.classList.contains('float') + el.classList.contains('tap');
+    if (el._szk !== k) { el._szk = k; el._sz = [el.offsetWidth, el.offsetHeight]; } return el._sz; }
   placeBubble(el, html, label, at, tap, icon = true) {
     if (!el) return;
     if (!html) { if (el._h) { el.style.display = 'none'; el._h = ''; } return; }
@@ -893,8 +924,8 @@ class Game {
     const [ax, ay, az, ah] = at, q = this._pq || (this._pq = new THREE.Vector3());
     q.set(ax, (ay ?? this.world.heightAt(ax, az)) + ah, az).project(this.camera);
     if (q.z < 1) {
-      const w = innerWidth, hh = innerHeight, half = (el.offsetWidth || 160) / 2 + 8;
-      const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((el.offsetHeight || 40) + 70, (1 - q.y) / 2 * hh));
+      const w = innerWidth, hh = innerHeight, [ow, oh] = this.bubbleSize(el), half = (ow || 160) / 2 + 8;
+      const x = Math.min(w - half, Math.max(half, (q.x + 1) / 2 * w)), y = Math.min(hh - 230, Math.max((oh || 40) + 70, (1 - q.y) / 2 * hh));
       el.classList.add('float'); el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px';
     } else { el.classList.remove('float'); el.style.left = el.style.top = ''; }
   }
@@ -1104,7 +1135,7 @@ class Game {
         // the pet's bubble always sits right beside the animal (never stacked over the villager's)
         {
           const q = this._pq.set(at2[0], (at2[1] ?? W.heightAt(at2[0], at2[2])) + 0.45, at2[2]).project(this.camera);
-          const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, w = b2.offsetWidth, h = b2.offsetHeight;
+          const ax = (q.x + 1) / 2 * innerWidth, ay = (1 - q.y) / 2 * innerHeight, [w, h] = this.bubbleSize(b2);
           const right = ax + 14 + w < innerWidth - 4;
           b2.classList.add(right ? 'side' : 'sideL');
           b2.style.left = (right ? ax + 14 + w / 2 : ax - 14 - w / 2).toFixed(1) + 'px'; b2.style.top = (ay + h / 2).toFixed(1) + 'px';
@@ -1112,9 +1143,11 @@ class Game {
         // still landing on the villager's bubble (the animal right at their feet): the two sit side by side above them instead
         const b1 = $('#prompt');
         if (b1._h && b1.classList.contains('float')) {
-          const r1 = b1.getBoundingClientRect(), r2 = b2.getBoundingClientRect();
+          // (boxes worked out from where they were just placed: both hang up and centred on that point)
+          const [w1, h1] = this.bubbleSize(b1), [w2, h2] = this.bubbleSize(b2), x1 = parseFloat(b1.style.left), y1 = parseFloat(b1.style.top), x2 = parseFloat(b2.style.left), y2 = parseFloat(b2.style.top);
+          const r1 = { left: x1 - w1 / 2, right: x1 + w1 / 2, top: y1 - h1, bottom: y1 }, r2 = { left: x2 - w2 / 2, right: x2 + w2 / 2, top: y2 - h2, bottom: y2 };
           if (r1.left < r2.right + 16 && r2.left < r1.right + 16 && r1.top < r2.bottom + 16 && r2.top < r1.bottom + 16) {
-            const cx = parseFloat(b1.style.left), w1 = b1.offsetWidth, w2 = b2.offsetWidth, gap = 10;
+            const cx = x1, gap = 10;
             b2.classList.remove('side', 'sideL');
             b1.style.left = (cx - (w2 + gap) / 2).toFixed(1) + 'px';
             b2.style.left = (cx + (w1 + gap) / 2).toFixed(1) + 'px'; b2.style.top = b1.style.top;

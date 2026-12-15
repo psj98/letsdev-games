@@ -96,6 +96,11 @@ export const sfx = {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.14);
   },
+  // the line snapping (a sharp twang falling away), the fish slipping off (a little falling whoop), a reel click
+  snap() { tone(1480, 0, 0.05, 'square', 0.18); tone(740, 0.03, 0.22, 'sawtooth', 0.12); tone(370, 0.08, 0.3, 'triangle', 0.12); },
+  slip() { tone(700, 0, 0.12, 'sine', 0.2); tone(520, 0.1, 0.14, 'sine', 0.18); tone(340, 0.22, 0.2, 'sine', 0.15); },
+  reel() { tone(1900 + Math.random() * 300, 0, 0.03, 'square', 0.06); },
+  strain() { tone(160, 0, 0.18, 'sawtooth', 0.08); },
   bite() { tone(988, 0, 0.09, 'square', 0.12); tone(1318, 0.09, 0.12, 'square', 0.12); tone(988, 0.2, 0.09, 'square', 0.1); },
   splash() {
     if (!ctx || muted || ctx.state !== 'running') return;
