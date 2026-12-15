@@ -23,7 +23,11 @@ button:disabled{opacity:.45;cursor:default}
 #top{top:0;height:40px;padding:0 10px 0 16px;gap:18px;border-bottom:2px solid #1d2a40}
 html.in-portal #top{padding-left:64px}
 #bottom{bottom:0;height:68px;padding:0 12px 0 16px;gap:16px;border-top:2px solid #1d2a40}
-.res{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.res{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;padding:4px 2px;border-radius:2px}
+.res:hover{background:#1a2640}
+#resTip{position:absolute;top:46px;z-index:45;width:300px;padding:12px 14px;background:#0f1726;border:2px solid #8fc4ff;box-shadow:4px 4px 0 #050810;font-size:13px;line-height:1.5;color:#dbe4f0;display:none}
+#resTip b{display:block;font-size:16px;font-weight:400;color:#fff;margin-bottom:4px}
+#resTip .hint{color:#8fe08a}
 .res .k{font-size:13px;color:#9fb0c6}
 .res .v{font-size:17px}
 .res .d{font-size:12px}
@@ -48,7 +52,7 @@ html.in-portal #top{padding-left:64px}
 .modal.dim{background:rgba(8,12,22,.65)}
 .modal.center{align-items:center;padding-top:0}
 .card{width:560px;max-height:470px;overflow:auto;padding:14px 16px;background:#101827;border:2px solid #2a3a55;box-shadow:4px 4px 0 rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px}
-.card h2{margin:0;font-size:22px;font-weight:400;color:#fff;display:flex;align-items:center;gap:8px}
+.card h2{margin:0;font-size:22px;font-weight:400;color:#fff;display:flex;align-items:center;gap:8px;white-space:nowrap;flex-shrink:0}
 .card p{margin:0;font-size:14px;line-height:1.5;color:#cdd6e4}
 .badge{font-size:11px;color:#101827;background:#ffd58a;padding:2px 6px;font-family:ui-monospace,Menlo,monospace;font-weight:700}
 .row{display:flex;align-items:center;gap:8px}
@@ -504,7 +508,7 @@ function rollEvent() {
 // ───────────────────────── 화면: 위·아래 바 ─────────────────────────
 let shown = null; // 화면에 보이는 자원 숫자 (달리는 동안 조금씩 바뀜)
 function res(k, label, v, warn) {
-  return `<div class="res">${icon(k)}<span class="k">${label}</span><span class="v num ${warn ? 'low' : ''}">${v}</span></div>`;
+  return `<div class="res" data-k="${k}" role="button" tabindex="0" aria-label="${label} 설명">${icon(k)}<span class="k">${label}</span><span class="v num ${warn ? 'low' : ''}">${v}</span></div>`;
 }
 function drawTop() {
   const v = shown || S;
@@ -512,9 +516,34 @@ function drawTop() {
   $('top').innerHTML =
     res('fuel', '연료', f, f < fuelCost() * 2) + res('food', '식량', fo, fo < S.people.length * 2) +
     res('heat', '온기', h, h < 25) + res('scrap', '고철', sc) + res('hope', '희망', hp + '%', hp < 25) +
-    `<div class="res" style="margin-left:auto">${icon('temp')}<span class="k">바깥</span><span class="v num cold">${outside()}°</span></div>` +
+    `<div class="res" data-k="temp" role="button" tabindex="0" aria-label="바깥 기온 설명" style="margin-left:auto">${icon('temp')}<span class="k">바깥</span><span class="v num cold">${outside()}°</span></div>` +
     `<button class="pill" id="btnMenu" aria-label="메뉴" style="width:44px;padding:0">≡</button>`;
   $('btnMenu').onclick = openMenu;
+  $('top').querySelectorAll('.res[data-k]').forEach((el) => {
+    el.onclick = (e) => { e.stopPropagation(); resInfo(el.dataset.k, el); };
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); resInfo(el.dataset.k, el); } };
+  });
+}
+// 위 자원 숫자를 누르면 짧은 설명이 떠요 (게임은 멈추지 않아요)
+const RES_INFO = {
+  fuel: () => ['연료', `열차를 달리고 난로를 때는 석탄이에요. 지금 속도로 하루 약 <span class="num warm">${fuelCost()}</span> 써요 (빠를수록, 칸이 많을수록 더 써요).`, '다 떨어지면 열차가 멈추고 식어 가요.', '얻는 곳: 정차 탐색 · 석탄 더미 · 상인 열차'],
+  food: () => ['식량', `승객 <span class="num">${S.people.length}</span>명이 매일 먹어요. 많이 먹는 승객도 있어요.`, '모자라면 모두 배를 곯아 체력이 줄어요.', '얻는 곳: 온실 칸 · 탐색 · 사냥꾼'],
+  heat: () => ['온기', '열차 안의 따뜻함이에요. 난로 칸이 올리고, 바깥 추위가 깎아요. 칸마다 온도가 달라요.', '25 아래로 떨어지면 감기·동상에 걸리기 쉬워요.', '올리는 법: 난로 칸 늘리기 · 난로 칸에 사람 두기'],
+  scrap: () => ['고철', '칸을 새로 짓고 부서진 칸을 고치는 재료예요.', '칸이 부서져도 고칠 수 없으면 일을 못 해요.', '얻는 곳: 작업장 칸 · 탐색 · 칸 해체'],
+  hope: () => ['희망', '승객들의 마음이에요. 높을수록 일을 잘해요.', '25% 아래면 모두 일을 덜 하고 지쳐요.', '올리는 법: 노래·잔치 이벤트 · 승객 태우기 · 목적지 도착'],
+  temp: () => ['바깥 기온', `지금 바깥은 <span class="num cold">${outside()}°</span>예요. 날이 갈수록 추워지고, 10일마다 대혹한이 3일 와요.`, '바깥이 추울수록 온기가 빨리 떨어져요.', '터널 길에서는 덜 추워요.'],
+};
+function resInfo(k, el) {
+  let tip = $('resTip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'resTip'; $('stage').appendChild(tip); document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#resTip')) tip.style.display = 'none'; }); }
+  if (tip.style.display === 'block' && tip.dataset.k === k) { tip.style.display = 'none'; return; }
+  const [name, what, low, how] = RES_INFO[k]();
+  tip.innerHTML = `<b>${name}</b>${what}<br><span class="bad">${low}</span><br><span class="hint">${how}</span>`;
+  tip.dataset.k = k;
+  const left = el.offsetLeft;
+  tip.style.left = Math.min(left, 960 - 316) + 'px';
+  tip.style.display = 'block';
+  clearTimeout(tip._t); tip._t = setTimeout(() => (tip.style.display = 'none'), 7000);
 }
 function drawBottomPrep() {
   const snap = daysToSnap();
@@ -694,7 +723,7 @@ function openMenu() {
       <button class="ghost" id="mSound">${sound.on ? '효과음 끄기' : '효과음 켜기'}</button>
       <button class="ghost" id="mMusic">${sound.music ? '음악 끄기' : '음악 켜기'}</button>
       <button class="ghost" id="mUnlock">기록 해금 · ${meta().pts}P</button>
-      <button class="ghost" id="mDaily">${S.daily ? '평소 판으로' : '오늘의 선로'}</button>
+      <button class="ghost" id="mDaily">${S.daily ? '이어 하던 판으로' : '오늘의 선로'}</button>
       <button class="ghost" id="mRestart">처음부터</button>
     </div>
     <p class="muted">매 구간이 끝나면 자동으로 저장돼요.</p>`, { w: 460 });
@@ -1558,7 +1587,7 @@ function gameOver(r) {
     </div>
     ${S.lost.length ? `<p class="muted">떠난 사람들: ${S.lost.map((l) => `${esc(l.name)}(${l.day}일)`).join(', ')}</p>` : ''}
     <div class="item" style="background:#2a2a1e"><span style="color:#ffd58a;font-size:16px">기록 포인트 +${earned}</span><span class="muted">보유 ${m.pts}P · 다음 판 영구 보너스로 써요</span></div>
-    <div class="row">${S.daily ? '<button class="ghost" id="oShare" style="flex:1;height:48px">기록 공유</button>' : ''}<button class="ghost" id="oUnlock" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain" style="flex:2;font-size:18px">${S.daily ? '평소 판 하기' : '다시 출발'}</button></div>`, { dim: true, center: true, w: 620, border: '#8fc4ff', lock: true });
+    <div class="row">${S.daily ? '<button class="ghost" id="oShare" style="flex:1;height:48px">기록 공유</button>' : ''}<button class="ghost" id="oUnlock" style="flex:1;height:48px">기록 해금</button><button class="big" id="oAgain" style="flex:2;font-size:18px">${S.daily ? '새 판 시작' : '다시 출발'}</button></div>`, { dim: true, center: true, w: 620, border: '#8fc4ff', lock: true });
   $('oAgain').onclick = () => { closeModal(); startNew(); };
   $('oUnlock').onclick = () => openUnlocks(() => gameOverAgain());
   if ($('oShare')) $('oShare').onclick = () => shareDaily(days, S.km);
@@ -1681,7 +1710,7 @@ function startDaily() {
   const d = dailyRec();
   if (d && d.date === todayKey()) {
     openModal(`<h2>오늘의 선로는 이미 달렸어요</h2><p>오늘 기록: <span class="num">${d.day}</span>일 · <span class="num">${d.km.toLocaleString()}</span>km. 내일 자정(한국 시간)에 새 선로가 열려요.</p>
-      <div class="row"><button class="ghost" id="dShare" style="flex:1;height:48px">기록 공유</button><button class="big" id="dNormal" style="flex:1;font-size:17px">평소 판 하기</button></div>`, { w: 460, center: true, lock: true });
+      <div class="row"><button class="ghost" id="dShare" style="flex:1;height:48px">기록 공유</button><button class="big" id="dNormal" style="flex:1;font-size:17px">일반 게임 하기</button></div>`, { w: 460, center: true, lock: true });
     $('dShare').onclick = () => shareDaily(d.day, d.km);
     $('dNormal').onclick = () => { closeModal(); if (load(SKEY)) toPrep(); else startNew(); };
     return;
