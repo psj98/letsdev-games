@@ -1321,8 +1321,8 @@ function pixelMapIce(opts, fork, done, goalName) {
   const pct = (v, m) => ((v / m) * 100).toFixed(2) + '%';
   const tag = (px, py, txt, extra = '') => `<span style="position:absolute;left:${pct(px, MW)};top:${pct(py, MH)};transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#0d2a44;background:rgba(234,248,255,.85);padding:0 4px;white-space:nowrap;${extra}">${txt}</span>`;
   const labels = opts.map((t, i) => {
-    const ly = lanes[i], above = t === 'tunnel' ? ly + 13 : t === 'ruins' ? ly + 12 : ly - 8;
-    return tag((sx + ex) / 2, t === 'short' ? ly + 11 : t === 'long' ? ly - 9 : above, `${fork ? String.fromCharCode(65 + i) + ' ' : ''}${ROUTES[t].name}`, `border-left:4px solid ${ROUTES[t].color}`);
+    // 이름표는 자기 선로 위에 바로 얹어요 (길끼리 이름표가 붙지 않게)
+    return tag((sx + ex) / 2, lanes[i], `${fork ? String.fromCharCode(65 + i) + ' ' : ''}${ROUTES[t].name}`, `border-left:4px solid ${ROUTES[t].color}`);
   }).join('') + tag(228, mid + 17, esc(goalName)) + tag(16, mid + 10, '지금');
   return `<div style="position:relative;border:3px solid #eaf8ff;outline:3px solid #8fc7e8;background:#c6e5f6;margin:3px auto;width:100%;box-sizing:border-box;max-width:${fork && opts.length === 3 ? 470 : 600}px"><img src="${c.toDataURL()}" alt="" style="display:block;width:100%;image-rendering:pixelated">${labels}</div>`;
 }
