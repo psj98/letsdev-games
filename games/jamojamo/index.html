@@ -231,6 +231,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gcal .c.f{background:transparent;outline:1px dashed var(--dash);outline-offset:-1px}
 .gcal .c.t{box-shadow:0 0 0 2px var(--ink)}
 .gcal .c.sel{box-shadow:0 0 0 2px var(--y)}
+/* PC처럼 넓은 화면: 가로 스크롤 없이 한 해를 한 번에 (칸 크기를 창 너비에 맞춰 늘이고 줄여요) */
+@media (min-width:760px){.gwrap{overflow-x:visible;padding-bottom:0}.gcal{width:100%;grid-template-columns:22px repeat(var(--cols),minmax(0,1fr));grid-template-rows:16px repeat(7,auto)}.gcal .c{width:100%;height:auto;aspect-ratio:1}}
 .lv5{background:var(--l5)!important}.lv4{background:var(--l4)!important}.lv3{background:var(--l3)!important}.lv2{background:var(--l2)!important}.lv1{background:var(--l1)!important}.lvx{background:var(--lx)!important}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:13px;color:var(--sub);margin:10px 0 4px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
