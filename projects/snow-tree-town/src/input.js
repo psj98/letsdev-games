@@ -76,7 +76,10 @@ export class Input {
     hold('btnJump', () => (this.jump = true));
     // tapping the prompt in the middle does the same as the action button
     const pr = document.getElementById('prompt');
-    if (pr) pr.addEventListener('pointerdown', (e) => { if (!pr.classList.contains('tap')) return; e.preventDefault(); e.stopPropagation(); pr.classList.add('press'); this.actionPressed = true; });
+    // (its little animal badge, when there is one, strokes the animal instead)
+    if (pr) pr.addEventListener('pointerdown', (e) => { if (!pr.classList.contains('tap')) return; e.preventDefault(); e.stopPropagation();
+      if (e.target.closest?.('.badge')) { this.onSecond?.(); return; }
+      pr.classList.add('press'); this.actionPressed = true; });
     if (pr) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) pr.addEventListener(ev, () => pr.classList.remove('press'));
     // the second bubble (stroking a villager's animal) and the speech bubble mid-conversation
     const p2 = document.getElementById('prompt2');

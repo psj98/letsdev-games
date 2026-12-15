@@ -1092,10 +1092,12 @@ class Game {
     // (a thing to do shows just its picture; a hint with nothing to tap shows its words)
     this._act2 = false; this._talkTap = talking;
     $('#npcBubble')?.classList.toggle('tap', talking);
-    this.placeBubble($('#prompt2'), act2 && !this.photo ? `<i class="pi">${ico2}</i>` : '', '쓰다듬기', at2, true);
     if (talking) prompt = '';
+    // talking and stroking the animal both on offer: one bubble, the animal as a little badge on its corner
+    const merge = !!(act2 && act && ico && prompt && !this.photo); this._merge = merge;
+    this.placeBubble($('#prompt2'), act2 && !this.photo && !merge ? `<i class="pi">${ico2}</i>` : '', '쓰다듬기', at2, true);
     { const o = pl.vehicle ? pl.vehicle.center : pl.pos;
-      this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
+      this.placeBubble($('#prompt'), prompt ? (ico ? `<i class="pi">${ico}</i>${merge ? `<b class="badge" aria-label="쓰다듬기">${ico2}</b>` : ''}` : prompt) : '', prompt, at || [o.x, pl.mesh.position.y, o.z, pl.vehicle ? 3 : 2.5], !!(prompt && act), !!ico); }
     // the animal's bubble moves to the animal's side if it lands on the villager's bubble or speech
     { const b2 = $('#prompt2'); b2.classList.remove('side', 'sideL');
       if (b2._h && b2.classList.contains('float') && at2) {
