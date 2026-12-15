@@ -3,7 +3,7 @@
 하루에 한 단어씩, 단어를 자음·모음 6칸으로 풀어서 맞히는 게임이에요. 맞힌 날은 깃허브 잔디처럼 쌓여요.
 
 - 게임: [`games/jamojamo/index.html`](../../games/jamojamo/index.html) (빌드 없이 그대로 올라가요)
-- 단어: [`games/jamojamo/words.js`](../../games/jamojamo/words.js) 정답·뜻풀이, [`games/jamojamo/valid.js`](../../games/jamojamo/valid.js) 입력 허용 단어 (둘 다 자동 생성)
+- 단어: [`games/jamojamo/words/`](../../games/jamojamo/words/) 정답·뜻풀이(30일치씩 `0.js`, `1.js` …), [`games/jamojamo/valid.js`](../../games/jamojamo/valid.js) 입력 허용 단어 (둘 다 자동 생성)
 
 ## 규칙
 
@@ -80,16 +80,17 @@
 - **정답 단어:** [`answers.txt`](answers.txt). 한 줄이 하루이고 첫 줄이 1번 문제예요. 자주 쓰는 명사로 골랐어요 (478개, 2028년 3월까지).
   목록을 다 쓰면 처음부터 다시 돌아요.
   - 이미 지난 날의 순서는 바꾸지 마세요. 새 단어는 **끝에** 덧붙여요.
-  - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words.js`·`valid.js` 를 다시 만들어요.
-- 정답·뜻풀이(`words.js`, 압축 후 17 KB)는 화면을 그리기 전에 받고, 입력 허용 단어(`valid.js`, 압축 후 55 KB)는 화면을 띄운 뒤 뒤에서 받아요. 다 받기 전에 단어를 내면 "단어 목록을 받는 중이에요"를 보여 주고 받는 대로 확인해요.
-- `valid.js` 의 입력 허용 단어는 첫 글자가 같은 단어끼리 한 줄로 묶어(첫 글자 + 나머지 글자들) 적어요. 그냥 이어 붙일 때보다 파일이 거의 절반이에요.
+  - 고친 뒤 `python3 scripts/make-jamojamo-words.py` 를 실행하면 `words/*.js`·`valid.js` 를 다시 만들고, 게임(index.html)의 정답 수도 고쳐 적어요.
+- 정답·뜻풀이는 30일치씩 나눠(`words/N.js`, 하나에 압축 후 1~2 KB) 오늘 문제가 든 파일만 화면을 그리기 전에 받아요. 앞날 정답을 한꺼번에 내려받지 않고, 지난 날 기록을 열 때 그날 파일을 그때 받아요. 오프라인 대비로 오늘·다음 묶음은 서비스 워커에 저장해 둬요.
+- 입력 허용 단어(`valid.js`, 압축 후 48 KB)는 화면을 띄운 뒤 뒤에서 받아요. 다 받기 전에 단어를 내면 "단어 목록을 받는 중이에요"를 보여 주고 받는 대로 확인해요.
+- `valid.js` 의 입력 허용 단어는 자모 6개를 영문자 6개로 바꿔(기록 옮기기 코드와 같은 표) 정렬한 뒤, 앞 단어와 겹치는 자모 수(숫자) + 나머지 자모만 적어요. 글자로 묶어 적을 때보다 압축 후 15%쯤 작아요.
     정답이 사전에 없거나, 자모 6칸이 아니거나, 겹치면 멈추고 알려 줘요.
     (사전 파일은 처음 한 번 내려받아 `scripts/.dict-cache/` 에 둬요. 이 폴더는 커밋하지 않아요.)
 - **정답 뜻풀이:** [`meanings.tsv`](meanings.tsv) (한 줄 = 단어<TAB>뜻1<TAB>뜻2). 다 풀면 결과 창과 잔디 화면에 보여요.
   - 출처: 국립국어원 [한국어기초사전](https://krdict.korean.go.kr) (CC BY-SA 2.0 KR). XML 은 [spellcheck-ko/korean-dict-nikl](https://github.com/spellcheck-ko/korean-dict-nikl) 의 `krdict/` 에서 받아요.
   - 같은 소리의 단어가 여럿이면 쉬운 등급의 명사를 고르고 뜻은 두 개까지 써요. 잘못 골라지거나 기초사전에 없는 단어(와플·타이머 등)는 `scripts/make-jamojamo-meanings.py` 의 `FIX` 에 직접 적어요.
   - 정답을 늘렸으면 `python3 scripts/make-jamojamo-meanings.py` → `python3 scripts/make-jamojamo-words.py` 순서로 실행해요. 뜻풀이가 빠진 정답이 있으면 멈춰요.
-- 정답 목록과 뜻풀이는 `words.js` 에 살짝 감춰서(뒤집고 글자마다 코드 값 +1) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
+- 정답 목록과 뜻풀이는 `words/N.js` 에 살짝 감춰서(뒤집고 글자마다 코드 값 +1) 넣어요. 소스를 열면 바로 보이지 않을 정도예요.
 
 ## 기록
 

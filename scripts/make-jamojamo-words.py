@@ -1,4 +1,4 @@
-"""자모자모 단어 파일(games/jamojamo/words.js 정답·뜻풀이, games/jamojamo/valid.js 입력 허용 단어)을 만들어요.
+"""자모자모 단어 파일(games/jamojamo/words/N.js 정답·뜻풀이, games/jamojamo/valid.js 입력 허용 단어)을 만들어요.
 
 - 입력 허용 단어: 국립국어원 표준국어대사전 표제어 목록 중 자모(키보드 글쇠) 6개짜리 단어
   (출처: https://github.com/acidsound/korean_wordlist — 표준국어대사전 표제어를 모은 목록)
@@ -60,17 +60,22 @@ dup = {w for w in answers if answers.count(w) > 1}
 if bad or dup:
     sys.exit(f'정답 목록 문제 — 사전에 없거나 자모 6개가 아님: {bad}, 중복: {sorted(dup)}')
 
-# 첫 글자가 같은 단어끼리 묶어 첫 글자를 한 번만 적어요 (파일이 거의 절반으로 줄어요)
-# 한 줄 = 첫 글자 + 나머지 글자들 이어 붙임. 예: 2음절 '가각간…' = 가가, 가각, 가간…
-def group(words):
-    out, prev = [], None
-    for w in sorted(words):
-        if w[0] != prev:
-            out.append(w[0]); prev = w[0]
-        out[-1] += w[1:]
-    return '\n'.join(out)
-w2 = group(w for w in valid if len(w) == 2)
-w3 = group(w for w in valid if len(w) == 3)
+# 입력 허용 단어는 글자 대신 자모(키보드 글쇠) 6개로 적어요. 자모 하나 = 영문자 하나 (기록 옮기기 코드와 같은 표).
+# 정렬한 뒤 앞 단어와 겹치는 자모 수(숫자 하나)와 나머지 자모만 적어요. 예: 3ABC = 앞 단어 앞 3자모 + ABC
+# 글자로 묶어 적을 때보다 압축 후 크기가 15%쯤 작고, 게임이 글자를 자모로 풀 필요도 없어요.
+XJ = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ'
+XA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg'
+def valid_js():
+    ks = sorted({''.join(XA[XJ.index(j)] for j in keys(w)) for w in valid})
+    out, prev = [], ''
+    for k in ks:
+        n = 0
+        while n < 6 and prev[n:n + 1] == k[n:n + 1]:
+            n += 1
+        out.append(str(n) + k[n:]); prev = k
+    return ('// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리. 자모 하나 = 영문자 하나(A=ㄱ … g=ㅣ),\n'
+            '// 정렬해서 숫자(앞 단어와 겹치는 자모 수) + 나머지 자모로 적어요\n'
+            f'window.JAMO_VALID = {{ k: "{"".join(out)}" }};\n')
 meanings = {}
 for line in (root / 'projects/jamojamo/meanings.tsv').read_text(encoding='utf-8').split('\n'):
     if line.strip():
@@ -79,24 +84,40 @@ for line in (root / 'projects/jamojamo/meanings.tsv').read_text(encoding='utf-8'
 nomean = [w for w in answers if not meanings.get(w)]
 if nomean:
     sys.exit(f'뜻풀이가 없어요 (python3 scripts/make-jamojamo-meanings.py 를 먼저 실행해 주세요): {nomean}')
-# 정답과 뜻풀이는 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집고 글자마다 코드 값을 1 올려요.
-# base64 보다 압축이 잘 돼서 파일이 작아요)
+# 정답·뜻풀이는 30일치씩 나눠 words/0.js, words/1.js … 에 넣어요. 게임은 오늘 문제가 든 파일만 받아서
+# 첫 로딩이 가볍고, 앞날 정답을 한꺼번에 내려받지도 않아요. 지난 날 기록을 볼 때는 그날 파일을 그때 받아요.
+# 소스를 열어 봐도 바로 보이지 않게 살짝 감춰 둬요 (뒤집고 글자마다 코드 값을 1 올려요)
 # 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2
-payload = '\n'.join('\t'.join([w] + meanings[w]) for w in answers)
-enc = ''.join(chr(ord(c) + 1) for c in payload[::-1])
-assert not any(0xD800 <= ord(c) <= 0xDFFF for c in enc), '뜻풀이에 감출 수 없는 글자(U+D7FF 등)가 있어요'
-# 두 파일로 나눠요: 정답·뜻풀이(words.js, 작아요)는 화면을 그리기 전에, 입력 허용 단어(valid.js, 커요)는 뒤에서 받아요
+PER = 30
+def hide(rows):
+    payload = '\n'.join('\t'.join([w] + meanings[w]) for w in rows)
+    enc = ''.join(chr(ord(c) + 1) for c in payload[::-1])
+    assert not any(0xD800 <= ord(c) <= 0xDFFF for c in enc), '뜻풀이에 감출 수 없는 글자(U+D7FF 등)가 있어요'
+    return enc
 head = '// 자동 생성 파일이에요. 고치려면 projects/jamojamo/answers.txt 를 고친 뒤 python3 scripts/make-jamojamo-words.py 를 실행해요.\n'
-files = {
-    'words.js': head + '// 정답과 뜻풀이 (한 줄 = 하루, 살짝 감춰 둠)\n'
-                f'window.JAMO_WORDS = {{ a: {json.dumps(enc, ensure_ascii=False)} }};\n',
-    'valid.js': head + '// 입력 허용 단어: 표준국어대사전 표제어 중 자모 6개짜리. 한 줄에 첫 글자가 같은 단어를 묶어 첫 글자 + 나머지 글자들로 적어요\n'
-                f'window.JAMO_VALID = {{ w2: {json.dumps(w2, ensure_ascii=False)}, w3: {json.dumps(w3, ensure_ascii=False)} }};\n',
-}
-for name, js in files.items():
-    out = root / 'games/jamojamo' / name
-    out.write_text(js, encoding='utf-8')
-    print(f'{out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
+wdir = root / 'games/jamojamo/words'
+wdir.mkdir(exist_ok=True)
+for old in wdir.glob('*.js'):
+    old.unlink()
+(root / 'games/jamojamo/words.js').unlink(missing_ok=True)  # 예전 한 파일짜리
+chunks = [answers[i:i + PER] for i in range(0, len(answers), PER)]
+for i, rows in enumerate(chunks):
+    (wdir / f'{i}.js').write_text(head + f'// {i * PER + 1}~{i * PER + len(rows)}번 문제의 정답과 뜻풀이 (한 줄 = 하루, 살짝 감춰 둠)\n'
+                                  f'JAMO_CHUNK({i}, {json.dumps(hide(rows), ensure_ascii=False)});\n', encoding='utf-8')
+print(f'games/jamojamo/words/ ({len(chunks)}개 파일, 하나에 {PER}일치)')
+# 게임(index.html)이 알아야 하는 정답 수·묶음 크기를 표시 사이에 적어 넣어요
+page = root / 'games/jamojamo/index.html'
+html = page.read_text(encoding='utf-8')
+a, b = '/* words:start */', '/* words:end */'
+i, j = html.index(a) + len(a), html.index(b)
+html = html[:i] + f'const JW = {{ n: {len(answers)}, per: {PER} }};' + html[j:]
+page.write_text(html, encoding='utf-8')
+
+# 입력 허용 단어
+v = valid_js()
+out = root / 'games/jamojamo/valid.js'
+out.write_text(head + v, encoding='utf-8')
+print(f'{out.relative_to(root)} ({out.stat().st_size // 1024} KB)')
 print(f'입력 허용 {len(valid)}개, 정답 {len(answers)}개')
 
 # 정답·뜻풀이가 바뀌었을 수 있으니 자모자모 전용 글꼴도 다시 만들어요 (fonttools 가 없으면 건너뛰어요)

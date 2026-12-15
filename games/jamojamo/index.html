@@ -10,17 +10,44 @@
 <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
 <script>(function(){var t=document.documentElement.dataset.theme;if(t)document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=t==='dark'?'#171614':'#fbf8f1'})})()</script>
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// 정답·뜻풀이는 30일치씩 나눈 words/N.js 에 있어요 (scripts/make-jamojamo-words.py 가 만들어요).
+// 오늘 문제가 든 파일을 화면을 그리기 전부터 받기 시작해요. 다른 날 파일은 필요할 때 jamoChunk(N) 으로 받아요.
+/* words:start */const JW = { n: 478, per: 30 };/* words:end */
+JW.start = '2026-12-09'; // 1번 문제가 나온 날
+(function () {
+  var got = {}, wait = {};
+  window.JAMO_CHUNK = function (i, a) { got[i] = a; };
+  window.jamoChunk = function (i) {
+    return wait[i] || (wait[i] = new Promise(function (res, rej) {
+      if (got[i]) return res(got[i]);
+      var s = document.createElement('script');
+      s.src = 'words/' + i + '.js';
+      s.onload = function () { if (got[i]) res(got[i]); else { delete wait[i]; rej(new Error('words')); } };
+      s.onerror = function () { s.remove(); delete wait[i]; rej(new Error('words')); };
+      document.head.appendChild(s);
+    }));
+  };
+  // 날짜(한국 시간) → 몇 번째 묶음인지
+  JW.idx = function (k) {
+    var d = (Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) - Date.UTC(+JW.start.slice(0, 4), +JW.start.slice(5, 7) - 1, +JW.start.slice(8, 10))) / 864e5;
+    return ((d % JW.n) + JW.n) % JW.n;
+  };
+  JW.chunk = function (k) { return Math.floor(JW.idx(k) / JW.per); };
+  jamoChunk(JW.chunk(new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10))).catch(function () {});
+})();
+</script>
 <style>
 /* 자모자모 전용 글꼴: 이 화면에 나오는 글자만 담은 작은 파일이에요 (scripts/make-jamojamo-fonts.py 가 만들어요).
    빠진 글자는 뒤에 적은 사이트 공용 Jua·Pretendard 조각에서 그 글자가 나올 때만 받아요. */
 /* fonts:start */
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title.woff2) format('woff2');unicode-range:U+20-5F,U+61-7E,U+201C-201D,U+3131-3163,U+AC00-AC01,U+AC04,U+AC10,U+AC12,U+AC14,U+AC19,U+AC1C,U+AC70,U+AC8C,U+ACA0,U+ACA8,U+ACB0,U+ACC4,U+ACE0,U+ACF5,U+ACFC,U+AD00,U+AD6D,U+ADDC,U+ADF8,U+ADFC,U+AE00,U+AE08,U+AE30,U+AE38,U+AE4C,U+AED8,U+AF34,U+AFC0,U+AFD4,U+B00C,U+B05D,U+B098,U+B09C,U+B0A0,U+B0A8,U+B0B4,U+B123,U+B137,U+B144,U+B178,U+B194,U+B204,U+B20C,U+B220,U+B274,U+B294,U+B298,U+B2A6,U+B2E4,U+B2E8,U+B2EB-B2EC,U+B2F4-B2F5,U+B300,U+B354,U+B3C4,U+B3CC,U+B3D9,U+B3FC,U+B418,U+B450,U+B460,U+B4A4,U+B4DC,U+B4E4,U+B514,U+B530,U+B54C,U+B5A0,U+B610,U+B73B,U+B744,U+B77C,U+B791,U+B798,U+B7A8,U+B7EC,U+B7FC,U+B800,U+B807,U+B824-B825,U+B85C-B85D,U+B86C,U+B8E8,U+B960,U+B974,U+B978,U+B97C,U+B984,U+B9AC,U+B9BC-B9BD,U+B9C8,U+B9CC,U+B9D0,U+B9DE,U+BA38,U+BA3C,U+BA4B,U+BA54,U+BA70,U+BA74,U+BA87,U+BAA8-BAA9,U+BABB,U+BB38,U+BBF8,U+BC14,U+BC16,U+BC1B,U+BC1D,U+BC30,U+BC84,U+BC88,U+BC8C,U+BCF4-BCF5,U+BCFC,U+BD80,U+BD99,U+BE0C,U+BE44,U+BE48,U+BE60,U+C0AC,U+C0B0,U+C0B4,U+C0BC,U+C0C1,U+C0C8-C0C9,U+C0DD,U+C11C,U+C124,U+C131,U+C138,U+C158,U+C18C-C18D,U+C1A1,U+C1E0,U+C218,U+C26C,U+C27D,U+C2A4,U+C2B5,U+C2DC-C2DD,U+C2E0,U+C2E4,U+C313,U+C368,U+C4F4,U+C529,U+C544,U+C548,U+C54A,U+C54C,U+C558,U+C571,U+C57C-C57D,U+C591,U+C5B4,U+C5C5-C5C6,U+C5C8,U+C5D0,U+C5E3,U+C5EC,U+C5F0,U+C5F4,U+C601,U+C608,U+C624,U+C628,U+C62C,U+C62E,U+C640,U+C654,U+C694,U+C6A9,U+C6B0,U+C6B4,U+C6C0,U+C6CC,U+C6D0,U+C6D4,U+C704,U+C720,U+C73C,U+C740,U+C744,U+C74C,U+C758,U+C774,U+C778,U+C77C-C77D,U+C784-C785,U+C788,U+C790-C791,U+C794,U+C798,U+C7A5,U+C7AC,U+C800-C801,U+C804,U+C808,U+C815,U+C81C,U+C838,U+C870,U+C88B,U+C8FC,U+C900,U+C904,U+C911,U+C918,U+C9C0-C9C1,U+C9C4,U+C9D1,U+C9DC-C9DD,U+C9E7,U+C9F8,U+CABD,U+CC3D-CC3E,U+CC44,U+CC98,U+CC9C,U+CCAB,U+CCB4,U+CCD0,U+CD08,U+CD5C,U+CD94,U+CD9C,U+CDB0,U+CE58-CE59,U+CE60,U+CE74,U+CE78,U+CEE4,U+CF54,U+CF58,U+D06C,U+D0A4,U+D0DC,U+D130,U+D1A0-D1A1,U+D1B5,U+D280,U+D2B8,U+D2BC,U+D30C,U+D310,U+D31D,U+D328,U+D398,U+D3B8,U+D3EC,U+D3F0,U+D45C,U+D47C,U+D480,U+D504,U+D558,U+D55C,U+D560,U+D568-D569,U+D574,U+D588,U+D5C8,U+D600,U+D604,U+D614,U+D648,U+D654-D655,U+D669,U+D68C,U+D6A8,U+D734,U+D788,U+D78C,U+D798}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-1.woff2) format('woff2');unicode-range:U+AC08,U+AC11,U+AC13,U+AC15-AC17,U+AC1B,U+AC1D,U+AC2F,U+AC40,U+AC71,U+AC74,U+AC77-AC78,U+AC80,U+AC83,U+AC89,U+ACA9-ACAA,U+ACAC,U+ACBC-ACBD,U+ACC1,U+ACE1,U+ACE4,U+ACE7-ACE8,U+ACF1,U+ACF3,U+AD11,U+AD34,U+AD50,U+AD6C,U+AD70,U+AD73-AD75,U+AD7D,U+AD81,U+AD8C,U+ADA4,U+ADC0,U+ADE0,U+ADF9,U+AE09,U+AE0B,U+AE34,U+AE40,U+AE43,U+AE4A,U+AE50,U+AE54,U+AE65,U+AE68,U+AEBC,U+AECD,U+AEF4,U+AF2C,U+AF30,U+AF42-AF43,U+AFB8,U+AFC8,U+B044,U+B04A,U+B04C,U+B053,U+B057,U+B07C,U+B08C,U+B099,U+B0A9,U+B0AE,U+B0B1,U+B0B3,U+B0B8,U+B0BC,U+B0C4-B0C5,U+B0C9}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-2.woff2) format('woff2');unicode-range:U+B0E5,U+B108,U+B10B,U+B110,U+B113,U+B124,U+B140-B141,U+B150,U+B179,U+B17C,U+B180,U+B18D,U+B192-B193,U+B208,U+B214,U+B290,U+B2A5,U+B2C8,U+B2CC,U+B2D0,U+B2D8,U+B2E5-B2E6,U+B2ED,U+B2F7,U+B2F9,U+B2FF,U+B355,U+B358,U+B367,U+B369,U+B36E,U+B370,U+B3C5,U+B3C8,U+B3CE,U+B3D5,U+B41C,U+B420,U+B428,U+B458,U+B465,U+B4B7,U+B4E0,U+B4E3,U+B4E6,U+B4EC,U+B4EF,U+B4F1,U+B529-B52A,U+B531,U+B545,U+B554,U+B5A1,U+B5A4,U+B5A8,U+B5BB-B5BC,U+B69C-B69D,U+B6AB,U+B6F0,U+B728,U+B760,U+B77D,U+B780,U+B78C,U+B797,U+B7AB,U+B7B5,U+B7C9,U+B7F0,U+B7FD,U+B7FF,U+B808,U+B828,U+B82C}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-3.woff2) format('woff2');unicode-range:U+B835,U+B837-B839,U+B840,U+B860,U+B86D,U+B8CC,U+B8E1,U+B8F8,U+B958,U+B968,U+B96D,U+B987,U+B98E,U+B9AD,U+B9B0,U+B9B4,U+B9BF,U+B9C1,U+B9C9,U+B9CE,U+B9D1,U+B9DB,U+B9DD,U+B9E1,U+B9E4,U+B9FA,U+BA39,U+BA40,U+BA48,U+BA67,U+BA85,U+BAB0,U+BAB8,U+BB18,U+BB34-BB36,U+BB3B-BB3C,U+BB47,U+BBFC,U+BBFF-BC00,U+BC08,U+BC15,U+BC18,U+BC1C,U+BC24-BC25,U+BC27,U+BC29,U+BC2D,U+BC31,U+BC43,U+BC94-BC95,U+BC97,U+BC9A,U+BCBC-BCBD,U+BCC0,U+BCC4,U+BCD1,U+BCF6,U+BCF8,U+BD04,U+BD10,U+BD81,U+BD84,U+BD88-BD89,U+BD93,U+BD95,U+BE10,U+BE4C,U+BE4E,U+BE57,U+BE59}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-4.woff2) format('woff2');unicode-range:U+BE5A-BE5B,U+BE68,U+BE73,U+BE75,U+BE7C,U+BE84,U+BF51,U+BF55,U+BFB0,U+BFCC,U+BFD4,U+C05C,U+C068,U+C0AD,U+C0B6,U+C0D8,U+C11D-C11E,U+C120,U+C12D,U+C12F,U+C140,U+C148,U+C154,U+C190,U+C194,U+C19F,U+C1C4,U+C219,U+C21C,U+C220,U+C228,U+C22B,U+C232,U+C2A8,U+C2AC,U+C2B4,U+C2B7,U+C2B9,U+C2EC-C2ED,U+C2F6,U+C2F8,U+C300,U+C36C,U+C370,U+C379,U+C3D8,U+C3DF,U+C468,U+C4F0,U+C4F8,U+C528,U+C53B,U+C545,U+C549,U+C553-C554,U+C559,U+C55E,U+C560-C561,U+C580,U+C587,U+C5B5,U+C5B8,U+C5BB-C5BC,U+C5C4,U+C5C7,U+C5ED-C5EE,U+C5F7,U+C5FC-C5FD,U+C600,U+C606,U+C625,U+C633}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-5.woff2) format('woff2');unicode-range:U+C634,U+C637,U+C644,U+C655,U+C678,U+C695,U+C6B1,U+C6B8,U+C6C3,U+C6C5,U+C717,U+C721,U+C735,U+C737,U+C751,U+C775,U+C783,U+C78E,U+C7A0-C7A1,U+C7C1,U+C80A,U+C810-C811,U+C824,U+C84C,U+C871,U+C874,U+C878,U+C881,U+C885,U+C88C,U+C8FD,U+C90C,U+C950,U+C988,U+C990,U+C99D,U+C9C8,U+C9D0,U+C9D3,U+C9D5-C9D6,U+C9D9,U+C9E0,U+C9EC,U+CA84,U+CABC,U+CC0D,U+CC10,U+CC28-CC29,U+CC2C,U+CC30,U+CC45,U+CC99,U+CCAD,U+CCE4,U+CD09,U+CD0C,U+CD1B,U+CD2C,U+CD95,U+CD98,U+CDA4,U+CDA9,U+CE20-CE21,U+CE35,U+CE5C,U+CE68,U+CE6B,U+CE6D,U+CEA0,U+CEF4-CEF5,U+CF00,U+CF13,U+CF1C,U+CF64}
-@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-6.woff2) format('woff2');unicode-range:U+CF67,U+CF69,U+D034,U+D070,U+D074,U+D0A8,U+D0AC,U+D0B4,U+D0C0-D0C1,U+D0C4,U+D0C8,U+D0D5,U+D0DD,U+D138,U+D14C,U+D150,U+D154,U+D1A8,U+D1B1,U+D1F4,U+D22C,U+D23C,U+D2A4,U+D2B9,U+D2C0,U+D2C8,U+D2F0-D2F1,U+D314,U+D325,U+D32C,U+D33D,U+D39C,U+D3B4,U+D3BC,U+D3C9,U+D3D0,U+D3ED,U+D478,U+D488,U+D48D,U+D4E8,U+D50C,U+D53C,U+D540,U+D544,U+D54F,U+D551,U+D559,U+D56D,U+D575,U+D587,U+D589,U+D5A5,U+D5CC,U+D5D8,U+D5DB,U+D5E4,U+D5EC,U+D601,U+D608,U+D615,U+D638,U+D63C,U+D64D,U+D658,U+D65C,U+D68D,U+D6C4,U+D6C8,U+D6CC,U+D718,U+D749,U+D750,U+D754,U+D758-D759,U+D76C,U+D770}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title.woff2) format('woff2');unicode-range:U+20-5F,U+61-7E,U+201C-201D,U+3131-3163,U+AC00-AC01,U+AC04,U+AC10,U+AC12,U+AC14,U+AC19,U+AC1C,U+AC70,U+AC8C,U+ACA0,U+ACA8,U+ACB0,U+ACB9,U+ACC4,U+ACE0,U+ACF5,U+ACFC,U+AD00,U+AD6D,U+ADDC,U+ADF8,U+ADFC,U+AE00,U+AE08,U+AE30,U+AE38,U+AE4C,U+AE5C,U+AED8,U+AF34,U+AFC0,U+AFD4,U+B00C,U+B05D,U+B098,U+B09C,U+B0A0,U+B0A8,U+B0B4,U+B123,U+B137,U+B144,U+B178,U+B194,U+B204,U+B208,U+B20C,U+B220,U+B274,U+B294,U+B298,U+B2A6,U+B2E4,U+B2E8,U+B2EB-B2EC,U+B2F4-B2F5,U+B300,U+B354,U+B358,U+B3C4,U+B3CC,U+B3D9,U+B3FC,U+B418,U+B450,U+B460,U+B46C,U+B4A4,U+B4DC,U+B4E0,U+B4E4,U+B4F1,U+B514,U+B530,U+B54C,U+B5A0,U+B610,U+B73B,U+B744,U+B77C,U+B791,U+B798,U+B7A8,U+B7EC,U+B7FC,U+B800,U+B807,U+B824-B825,U+B838,U+B85C-B85D,U+B86C,U+B8E8,U+B960,U+B974,U+B978,U+B97C,U+B984,U+B9AC,U+B9BC-B9BD,U+B9C8,U+B9CC,U+B9D0,U+B9DE,U+BA38,U+BA3C,U+BA4B,U+BA54,U+BA70,U+BA74,U+BA87,U+BAA8-BAA9,U+BABB,U+BB36,U+BB38,U+BBF8,U+BC14,U+BC16,U+BC1B,U+BC1D,U+BC30,U+BC84,U+BC88,U+BC8C,U+BCF4-BCF5,U+BCFC,U+BD80,U+BD99,U+BE0C,U+BE44,U+BE48,U+BE60-BE61,U+C0AC,U+C0B0,U+C0B4,U+C0BC,U+C0C1,U+C0C8-C0C9,U+C0DD,U+C11C,U+C124,U+C131,U+C138,U+C158,U+C18C-C18D,U+C1A1,U+C1E0,U+C218,U+C21C,U+C22B,U+C26C,U+C27D,U+C2A4,U+C2B5,U+C2DC-C2DD,U+C2E0,U+C2E4,U+C313,U+C368,U+C4F4,U+C528-C529,U+C544,U+C548,U+C54A,U+C54C,U+C558,U+C55E,U+C571,U+C57C-C57D,U+C591,U+C5B4,U+C5C5-C5C6,U+C5C8,U+C5D0,U+C5E3,U+C5EC,U+C5F0,U+C5F4,U+C601,U+C608,U+C624,U+C628,U+C62C,U+C62E,U+C640,U+C654,U+C694,U+C6A9,U+C6B0,U+C6B4,U+C6C0,U+C6CC,U+C6D0,U+C6D4,U+C704,U+C720,U+C73C,U+C740,U+C744,U+C74C,U+C758,U+C774,U+C778,U+C77C-C77D,U+C784-C785,U+C788,U+C790-C791,U+C794,U+C798,U+C7A0,U+C7A5,U+C7AC,U+C800-C801,U+C804,U+C815,U+C81C,U+C838,U+C870,U+C88B,U+C8FC,U+C900,U+C904,U+C911,U+C918,U+C9C0-C9C1,U+C9C4,U+C9D1,U+C9DC-C9DD,U+C9E7,U+C9F8,U+CABD,U+CC3D-CC3E,U+CC44,U+CC98,U+CC9C,U+CCB4,U+CCD0,U+CD08,U+CD5C,U+CD94,U+CD9C,U+CDB0,U+CE58-CE59,U+CE60,U+CE74,U+CE78,U+CEE4,U+CF54,U+CF58,U+D06C,U+D0A4,U+D0DC,U+D130,U+D1A0-D1A1,U+D1B5,U+D280,U+D2B8,U+D2BC,U+D2C0,U+D30C,U+D310,U+D31D,U+D328,U+D398,U+D3B8,U+D3EC,U+D3F0,U+D45C,U+D47C,U+D480,U+D504,U+D544,U+D558,U+D55C,U+D560,U+D568-D569,U+D574,U+D588,U+D5C8,U+D600,U+D604,U+D614,U+D648,U+D654-D655,U+D669,U+D68C,U+D6A8,U+D734,U+D788,U+D78C,U+D798}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-1.woff2) format('woff2');unicode-range:U+AC08,U+AC11,U+AC13,U+AC15-AC17,U+AC1B,U+AC1D,U+AC2F,U+AC40,U+AC71,U+AC74,U+AC77-AC78,U+AC80,U+AC83,U+AC89,U+ACA9-ACAA,U+ACAC,U+ACBC-ACBD,U+ACC1,U+ACE1,U+ACE4,U+ACE7-ACE8,U+ACF1,U+ACF3,U+AD11,U+AD34,U+AD50,U+AD6C,U+AD70,U+AD73-AD75,U+AD7D,U+AD81,U+AD8C,U+ADA4,U+ADC0,U+ADE0,U+ADF9,U+AE09,U+AE0B,U+AE34,U+AE40,U+AE43,U+AE4A,U+AE50,U+AE54,U+AE65,U+AE68,U+AEBC,U+AECD,U+AEF4,U+AF2C,U+AF30,U+AF42-AF43,U+AFB8,U+AFC8,U+B044,U+B04A,U+B04C,U+B053,U+B057,U+B07C,U+B08C,U+B099,U+B0A9,U+B0AE,U+B0B1,U+B0B3,U+B0B8,U+B0BC,U+B0C4}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-2.woff2) format('woff2');unicode-range:U+B0C5,U+B0C9,U+B0E5,U+B108,U+B10B,U+B110,U+B113,U+B124,U+B140-B141,U+B150,U+B179,U+B17C,U+B180,U+B18D,U+B192-B193,U+B214,U+B290,U+B2A5,U+B2C8,U+B2CC,U+B2D0,U+B2D8,U+B2E5-B2E6,U+B2ED,U+B2F7,U+B2F9,U+B2FF,U+B355,U+B367,U+B369,U+B36E,U+B370,U+B3C5,U+B3C8,U+B3CE,U+B3D5,U+B41C,U+B420,U+B428,U+B458,U+B465,U+B4B7,U+B4E3,U+B4E6,U+B4EC,U+B4EF,U+B529-B52A,U+B531,U+B545,U+B554,U+B5A1,U+B5A4,U+B5A8,U+B5BB-B5BC,U+B69C-B69D,U+B6AB,U+B6F0,U+B728,U+B760,U+B77D,U+B780,U+B78C,U+B797,U+B7AB,U+B7B5,U+B7C9,U+B7F0,U+B7FD,U+B7FF,U+B808,U+B828,U+B82C}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-3.woff2) format('woff2');unicode-range:U+B835,U+B837,U+B839,U+B840,U+B860,U+B86D,U+B8CC,U+B8E1,U+B8F8,U+B958,U+B968,U+B96D,U+B987,U+B98E,U+B9AD,U+B9B0,U+B9B4,U+B9BF,U+B9C1,U+B9C9,U+B9CE,U+B9D1,U+B9DB,U+B9DD,U+B9E1,U+B9E4,U+B9FA,U+BA39,U+BA40,U+BA48,U+BA67,U+BA85,U+BAB0,U+BAB8,U+BB18,U+BB34-BB35,U+BB3B-BB3C,U+BB47,U+BBFC,U+BBFF-BC00,U+BC08,U+BC15,U+BC18,U+BC1C,U+BC24-BC25,U+BC27,U+BC29,U+BC2D,U+BC31,U+BC43,U+BC94-BC95,U+BC97,U+BC9A,U+BCBC-BCBD,U+BCC0,U+BCC4,U+BCD1,U+BCF6,U+BCF8,U+BD04,U+BD10,U+BD81,U+BD84,U+BD88-BD89,U+BD93,U+BD95,U+BE10,U+BE4C,U+BE4E,U+BE57,U+BE59}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-4.woff2) format('woff2');unicode-range:U+BE5A-BE5B,U+BE68,U+BE73,U+BE75,U+BE7C,U+BE84,U+BF51,U+BF55,U+BFB0,U+BFCC,U+BFD4,U+C05C,U+C068,U+C0AD,U+C0B6,U+C0D8,U+C11D-C11E,U+C120,U+C12D,U+C12F,U+C140,U+C148,U+C154,U+C190,U+C194,U+C19F,U+C1C4,U+C219,U+C220,U+C228,U+C232,U+C2A8,U+C2AC,U+C2B4,U+C2B7,U+C2B9,U+C2EC-C2ED,U+C2F6,U+C2F8,U+C300,U+C36C,U+C370,U+C379,U+C3D8,U+C3DF,U+C468,U+C4F0,U+C4F8,U+C53B,U+C545,U+C549,U+C553-C554,U+C559,U+C560-C561,U+C580,U+C587,U+C5B5,U+C5B8,U+C5BB-C5BC,U+C5C4,U+C5C7,U+C5ED-C5EE,U+C5F7,U+C5FC-C5FD,U+C600,U+C606,U+C625,U+C633-C634,U+C637}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-5.woff2) format('woff2');unicode-range:U+C644,U+C655,U+C678,U+C695,U+C6B1,U+C6B8,U+C6C3,U+C6C5,U+C717,U+C721,U+C735,U+C737,U+C751,U+C775,U+C783,U+C78E,U+C7A1,U+C7C1,U+C808,U+C80A,U+C810-C811,U+C824,U+C84C,U+C871,U+C874,U+C878,U+C881,U+C885,U+C88C,U+C8FD,U+C90C,U+C950,U+C988,U+C990,U+C99D,U+C9C8,U+C9D0,U+C9D3,U+C9D5-C9D6,U+C9D9,U+C9E0,U+C9EC,U+CA84,U+CABC,U+CC0D,U+CC10,U+CC28-CC29,U+CC2C,U+CC30,U+CC45,U+CC99,U+CCAB,U+CCAD,U+CCE4,U+CD09,U+CD0C,U+CD1B,U+CD2C,U+CD95,U+CD98,U+CDA4,U+CDA9,U+CE20-CE21,U+CE35,U+CE5C,U+CE68,U+CE6B,U+CE6D,U+CEA0,U+CEF4-CEF5,U+CF00,U+CF13,U+CF1C}
+@font-face{font-family:JamoTitle;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/title-extra-6.woff2) format('woff2');unicode-range:U+CF64,U+CF67,U+CF69,U+D034,U+D070,U+D074,U+D0A8,U+D0AC,U+D0B4,U+D0C0-D0C1,U+D0C4,U+D0C8,U+D0D5,U+D0DD,U+D138,U+D14C,U+D150,U+D154,U+D1A8,U+D1B1,U+D1F4,U+D22C,U+D23C,U+D2A4,U+D2B9,U+D2C8,U+D2F0-D2F1,U+D314,U+D325,U+D32C,U+D33D,U+D39C,U+D3B4,U+D3BC,U+D3C9,U+D3D0,U+D3ED,U+D478,U+D488,U+D48D,U+D4E8,U+D50C,U+D53C,U+D540,U+D54F,U+D551,U+D559,U+D56D,U+D575,U+D587,U+D589,U+D5A5,U+D5CC,U+D5D8,U+D5DB,U+D5E4,U+D5EC,U+D601,U+D608,U+D615,U+D638,U+D63C,U+D64D,U+D658,U+D65C,U+D68D,U+D6C4,U+D6C8,U+D6CC,U+D718,U+D749,U+D750,U+D754,U+D758-D759,U+D76C,U+D770}
 @font-face{font-family:JamoBody;font-style:normal;font-display:swap;font-weight:400 700;src:url(fonts/body.woff2) format('woff2-variations'),url(fonts/body.woff2) format('woff2');unicode-range:U+60,U+B7,U+D7,U+2013-2014,U+2018-2019,U+2026,U+2039-203A,U+2190,U+2192,U+2261,U+22EE,U+2500,U+25CB,U+2630,U+2B1C,U+3008-300F,U+1F525,U+1F7E6-1F7E9}
 /* fonts:end */
 :root{
@@ -86,14 +113,14 @@ header h1 small{font-size:14px;color:var(--sub);font-family:inherit}
 .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 12px;border-radius:10px;font-size:16px;text-align:left;color:var(--ink);cursor:pointer}
 .mi:hover{background:var(--hover)}
 .mi span{flex:1;line-height:1.3}
-.mi small{display:block;font-size:12px;color:var(--sub)}
+.mi small{display:block;font-size:13px;color:var(--sub)}
 #menuBtn[aria-expanded=true]{background:var(--hover)}
 
 /* 입력판 */
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:8px 0}
 #board{display:grid;gap:6px}
 .row{display:grid;grid-template-columns:repeat(6,var(--t));gap:5px;align-items:center;position:relative}
-.tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);font-weight:700;background:var(--card);transition:transform .08s}
+.tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:calc(var(--t) * .5);background:var(--card);transition:transform .08s}
 .tile.on{border-color:var(--on);animation:pop .1s}
 .tile.g,.tile.y,.tile.b{color:#fff;border-color:transparent}
 .tile.g{background:var(--g)}.tile.y{background:var(--y)}.tile.b{background:var(--b)}
@@ -106,16 +133,16 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 /* 키보드 */
 #kb{width:100%;max-width:520px;margin:0 auto;padding:4px 6px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:7px}
 .kr{display:flex;gap:5px;justify-content:center}
-.k{flex:1;max-width:46px;height:50px;border-radius:9px;background:var(--key);font-size:19px;font-weight:600;display:grid;place-items:center;transition:background .2s;touch-action:manipulation}
+.k{flex:1;max-width:46px;height:50px;border-radius:9px;background:var(--key);font-size:19px;display:grid;place-items:center;transition:background .2s;touch-action:manipulation}
 .kr.small .k{height:40px;font-size:16px;max-width:40px}
 /* 누를 때: 살짝 눌려 들어갔다가 튀어나와요 */
-.k,.btn,.ibtn,.move,.ynav button{transition:transform .12s cubic-bezier(.3,1.6,.5,1),filter .12s,background .2s}
+.k,.btn,.ibtn,.ynav button{transition:transform .12s cubic-bezier(.3,1.6,.5,1),filter .12s,background .2s}
 .k:active,.k.press{transform:translateY(2px) scale(.9);filter:brightness(.88);transition-duration:.04s}
-.btn:active,.move:active,.ynav button:active:not(:disabled){transform:scale(.95);filter:brightness(.92);transition-duration:.04s}
+.btn:active,.ynav button:active:not(:disabled){transform:scale(.95);filter:brightness(.92);transition-duration:.04s}
 .ibtn:active{transform:scale(.86);transition-duration:.04s}
 .gcal .c{transition:transform .1s}
 .gcal .c:active{transform:scale(1.35)}
-@media (prefers-reduced-motion:reduce){.k,.btn,.ibtn,.move,.ynav button,.gcal .c{transition:none}.k:active,.k.press,.btn:active,.move:active,.ibtn:active,.gcal .c:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.k,.btn,.ibtn,.ynav button,.gcal .c{transition:none}.k:active,.k.press,.btn:active,.ibtn:active,.gcal .c:active{transform:none}}
 .k.wide{flex:1.7;max-width:76px;font-size:15px}
 .k.g{background:var(--g);color:#fff}.k.y{background:var(--y);color:#fff}.k.b{background:var(--used);color:var(--usedc)}
 .k svg{width:24px;height:24px}
@@ -143,21 +170,21 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .mean{background:var(--soft);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.55;text-align:left}
 .mean ol{margin:0;padding-left:20px}
 .mean ol.one{list-style:none;padding-left:0}
-.mean small{display:block;margin-top:6px;color:var(--sub);font-size:11px;text-align:right}
+.mean small{display:block;margin-top:6px;color:var(--sub);font-size:13px;text-align:right}
 .gdetail .mean{margin:6px auto 10px;max-width:420px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:12px 0}
 .stats b{display:block;font-size:24px}
-.stats span{font-size:12px;color:var(--sub)}
+.stats span{font-size:13px;color:var(--sub)}
 .next{text-align:center;color:var(--sub);font-size:14px}
 .next b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:1px}
 .mini{display:grid;gap:3px;justify-content:center;margin:10px 0}
 .mini .mr{display:flex;gap:3px;align-items:center}
-.mini i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px;font-weight:700}
+.mini i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px}
 .mini i.g{background:var(--g)}.mini i.y{background:var(--y)}.mini i.b{background:var(--b)}
 
 /* 도움말 */
 .help .ex{display:flex;gap:4px;margin:8px 0 2px}
-.help .ex i{width:34px;height:34px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700}
+.help .ex i{width:34px;height:34px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal}
 .help .ex i.g,.help .ex i.y,.help .ex i.b{border-color:transparent;color:#fff}
 .help .ex i.g{background:var(--g)}.help .ex i.y{background:var(--y)}.help .ex i.b{background:var(--b)}
 .help ul{padding-left:20px;margin:8px 0}
@@ -169,7 +196,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 #home ol{padding-left:22px;margin:8px 0;line-height:1.55}
 #home small{color:var(--sub)}
 #home .warn{padding:10px 12px;border-radius:12px;background:var(--soft);margin:8px 0}
-#home .warn a{color:var(--g);font-weight:700}
+#home .warn a{color:var(--g)}
 .opt{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--soft);cursor:pointer}
 .opt span{flex:1;line-height:1.35}
 .opt small{display:block}
@@ -184,7 +211,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .dist{margin:14px 0 14px}
 .dist .dr{display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:center;margin:3px 0;font-size:13px}
 .dist .dr>span{text-align:right;color:var(--sub)}
-.dist .bar{min-width:24px;height:20px;border-radius:6px;background:var(--bar);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;transition:width .35s ease}
+.dist .bar{min-width:24px;height:20px;border-radius:6px;background:var(--bar);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;transition:width .35s ease}
 .dist .bar.zero{background:var(--bar0);color:var(--sub)}
 .dist .dr.x .bar:not(.zero){background:var(--barx)}
 .dist .dr.hl .bar{background:var(--g);color:#fff}
@@ -192,20 +219,20 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gsum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:6px 0 14px}
 .gsum div{background:var(--soft);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .gsum b{display:block;font-size:24px;line-height:1.2}
-.gsum span{font-size:12px;color:var(--sub)}
+.gsum span{font-size:13px;color:var(--sub)}
 .ynav{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
 .ynav b{font-size:20px;min-width:72px;text-align:center}
 .ynav button{width:36px;height:36px;border-radius:12px;background:var(--key)}
 .ynav button:disabled{opacity:.3;cursor:default}
 .gwrap{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
 .gcal{display:grid;grid-template-columns:22px repeat(var(--cols),13px);grid-template-rows:16px repeat(7,13px);gap:3px;width:max-content;margin:0 auto}
-.gcal .ml,.gcal .dl{font-size:11px;color:var(--sub);line-height:13px;white-space:nowrap}
+.gcal .ml,.gcal .dl{font-size:13px;color:var(--sub);line-height:15px;white-space:nowrap}
 .gcal .c{width:13px;height:13px;border-radius:3px;background:var(--l0);padding:0}
 .gcal .c.f{background:transparent;outline:1px dashed var(--dash);outline-offset:-1px}
 .gcal .c.t{box-shadow:0 0 0 2px var(--ink)}
 .gcal .c.sel{box-shadow:0 0 0 2px var(--y)}
 .lv5{background:var(--l5)!important}.lv4{background:var(--l4)!important}.lv3{background:var(--l3)!important}.lv2{background:var(--l2)!important}.lv1{background:var(--l1)!important}.lvx{background:var(--lx)!important}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:13px;color:var(--sub);margin:10px 0 4px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:12px;height:12px;border-radius:3px;background:var(--l0);display:inline-block}
 .gdetail{min-height:96px;margin-top:10px;border-top:1px solid var(--line);padding-top:12px;text-align:center}
@@ -213,7 +240,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .gdetail .w{font-size:26px;letter-spacing:2px}
 .gdetail p{color:var(--sub);font-size:14px}
 
-.move{display:block;margin:12px auto 0;height:40px;padding:0 18px;border-radius:12px;background:var(--key);font-size:16px}
 #xfer textarea{width:100%;height:84px;border:2px solid var(--line);border-radius:12px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace;resize:none;background:var(--field);color:var(--ink);user-select:text;-webkit-user-select:text;word-break:break-all}
 #xfer h3{margin:14px 0 4px;font-size:16px}
 #xfer .btns{margin-top:8px}
@@ -321,9 +347,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 
 <div id="toast" role="status"></div>
 
-<script src="words.js"></script>
 <script>
-(() => {
+(async () => {
 'use strict';
 // ── 자모 ─────────────────────────────────────────────
 const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
@@ -372,7 +397,6 @@ function compose(keys) { // 자모 배열 → 화면에 보일 글자 (두벌식
 }
 
 // ── 단어 ─────────────────────────────────────────────
-const W = window.JAMO_WORDS;
 // 입력 허용 단어(valid.js, 커요)는 화면을 띄운 뒤 뒤에서 받아요. 다 받기 전에 입력하면 받을 때까지 기다려요
 let VALID = null, validWait = null;
 function loadValid() {
@@ -384,18 +408,28 @@ function loadValid() {
     sc.onerror = () => { sc.remove(); validWait = null; rej(new Error('valid.js')); };
     document.head.append(sc);
   }).then(() => {
-    const V = window.JAMO_VALID, set = new Set();
-    // 한 줄 = 첫 글자 + 나머지 글자들 (2음절은 1글자씩, 3음절은 2글자씩)
-    for (const [list, n] of [[V.w2, 1], [V.w3, 2]]) for (const line of list.split('\n'))
-      for (let i = 1; i < line.length; i += n) set.add(split(line[0] + line.slice(i, i + n)).join(''));
+    // 숫자(앞 단어와 겹치는 자모 수) + 나머지 자모(영문자 하나 = 자모 하나, 기록 옮기기 코드와 같은 표)
+    const set = new Set(), J = {};
+    XA.forEach((c, i) => { J[c] = XJ[i]; });
+    let prev = '';
+    for (const [, n, rest] of window.JAMO_VALID.k.matchAll(/(\d)([A-Za-g]*)/g)) {
+      prev = prev.slice(0, +n) + [...rest].map(c => J[c]).join('');
+      set.add(prev);
+    }
     VALID = set;
   });
   return validWait;
 }
-// 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2 (뒤집고 글자마다 코드 값을 1 올려 감춰 둠)
-const ROWS = [...W.a].map(c => String.fromCodePoint(c.codePointAt(0) - 1)).reverse().join('').split('\n').map(l => l.split('\t'));
-const ANSWERS = ROWS.map(r => r[0]);
-const MEANING = Object.fromEntries(ROWS.map(r => [r[0], r.slice(1)]));
+// 정답·뜻풀이 묶음(words/N.js): 한 줄 = 하루: 단어<TAB>뜻1<TAB>뜻2 (뒤집고 글자마다 코드 값을 1 올려 감춰 둠)
+const ANS = {}, MEANING = {}, loaded = new Set(); // ANS: 문제 순번 → 정답
+function useChunk(i, a) {
+  if (loaded.has(i)) return;
+  const rows = [...a].map(c => String.fromCodePoint(c.codePointAt(0) - 1)).reverse().join('').split('\n').map(l => l.split('\t'));
+  rows.forEach((r, j) => { ANS[i * JW.per + j] = r[0]; MEANING[r[0]] = r.slice(1); });
+  loaded.add(i);
+}
+// 이 날짜들의 정답이 든 묶음을 받아 둬요
+const needWords = keys => Promise.all([...new Set(keys.map(JW.chunk))].map(i => jamoChunk(i).then(a => useChunk(i, a))));
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function meanHtml(w) { // 뜻풀이 출처: 국립국어원 한국어기초사전 (CC BY-SA 2.0 KR)
   const m = MEANING[w];
@@ -405,12 +439,12 @@ function meanHtml(w) { // 뜻풀이 출처: 국립국어원 한국어기초사�
 
 // ── 날짜 (한국 시간) ──────────────────────────────────
 const DAY = 864e5, KST = 9 * 36e5;
-const START = '2026-12-09'; // 1번 문제가 나온 날
+const START = JW.start; // 1번 문제가 나온 날
 const kstKey = (t = Date.now()) => new Date(t + KST).toISOString().slice(0, 10);
 const keyToNum = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / DAY;
 const numToKey = n => new Date(n * DAY).toISOString().slice(0, 10);
 const puzzleIndex = k => keyToNum(k) - keyToNum(START);
-const answerFor = k => ANSWERS[((puzzleIndex(k) % ANSWERS.length) + ANSWERS.length) % ANSWERS.length];
+const answerFor = k => ANS[JW.idx(k)]; // 먼저 needWords([k]) 로 받아 둬야 해요
 const msToMidnight = () => DAY - ((Date.now() + KST) % DAY);
 const WEEK = '일월화수목금토';
 const prettyDate = k => { const d = new Date(keyToNum(k) * DAY); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]})`; };
@@ -508,8 +542,20 @@ function toast(msg, ms = 1600) {
 }
 
 // ── 하루 시작 ────────────────────────────────────────
+// 오늘 정답이 든 묶음을 받은 뒤 시작해요. 못 받으면(인터넷 없음 등) 잠시 뒤 tick 이 다시 시도해요
+let starting = null, retryAt = 0;
 function startDay() {
-  today = kstKey();
+  return starting ||= (async () => {
+    const k = kstKey();
+    if (!board.children.length) buildBoard(); // 받는 동안 빈 칸이라도 먼저 보여요
+    try { await needWords([k]); }
+    catch { retryAt = Date.now() + 15000; toast('오늘 문제를 받지 못했어요. 인터넷 연결을 확인해 주세요', 4000); return false; }
+    begin(k);
+    return true;
+  })().finally(() => { starting = null; });
+}
+function begin(k) {
+  today = k;
   answer = answerFor(today);
   ansKeys = split(answer);
   rec = store.days[today];
@@ -531,7 +577,7 @@ function flash(k) { // 실제 키보드로 쳐도 화면 키가 눌리는 모습
   clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('press'), 110);
 }
 function press(k) {
-  if (busy || rec.done || document.querySelector('.modal.open')) return;
+  if (busy || !rec || rec.done || document.querySelector('.modal.open')) return;
   if (k === 'back') { cur.pop(); paintCurrent(); return; }
   if (k === 'enter') return submit();
   if (cur.length < 6) { cur.push(k); paintCurrent(); }
@@ -671,7 +717,7 @@ function distHtml(s, hl) { // hl: 오늘 결과 칸 (1~6 또는 'x')를 진하�
   }).join('');
 }
 function openResult() {
-  if (!rec.done) return;
+  if (!rec?.done) return;
   $('rTitle').textContent = rec.win ? `${rec.g.length}번 만에 맞혔어요!` : '아쉽게 못 맞혔어요';
   $('rWord').textContent = answer;
   $('rMean').innerHTML = meanHtml(answer);
@@ -764,7 +810,7 @@ function openGrass() {
   gSel = null;
   const st = stats();
   $('gSum').innerHTML = statHtml(st);
-  $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
+  $('gDist').innerHTML = distHtml(st, rec?.done ? (rec.win ? rec.g.length : 'x') : '');
   drawGrass();
   $('gDetail').innerHTML = '<p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p>';
   openModal('grass');
@@ -815,6 +861,8 @@ function showDay(k) {
     d.innerHTML = head + (k === tk ? '<p>오늘 문제를 아직 풀고 있어요.</p>' : '<p>이 날은 풀지 않았어요.</p>');
     return;
   }
+  // 그날 뜻풀이가 든 묶음을 아직 안 받았으면 받아서 다시 그려요
+  if (!loaded.has(JW.chunk(k))) needWords([k]).then(() => { if (gSel === k) showDay(k); }, () => {});
   const ak = split(r.w);
   const mini = r.g.map(g => {
     const keys = [...g], res = judge(keys, ak);
@@ -834,16 +882,21 @@ function exportCode() {
     .map(k => puzzleIndex(k).toString(36) + ':' + store.days[k].g.join('').split('').map(j => XA[XJ.indexOf(j)]).join(''));
   return 'JM1.' + parts.join('.');
 }
-function importCode(code) {
+// 코드가 틀렸으면 'bad', 정답 묶음을 못 받았으면 'net' 을 던져요
+async function importCode(code) {
   code = code.replace(/\s+/g, '');
-  if (!code.startsWith('JM1.')) throw 0;
-  const tk = kstKey(), got = {};
+  if (!code.startsWith('JM1.')) throw 'bad';
+  const tk = kstKey(), got = {}, parts = [];
   for (const part of code.slice(4).split('.').filter(Boolean)) {
     const [d, g] = part.split(':');
-    if (!/^[0-9a-z]+$/.test(d) || !g || g.length % 6 || g.length > 36) throw 0;
+    if (!/^[0-9a-z]+$/.test(d) || !g || g.length % 6 || g.length > 36) throw 'bad';
     const k = numToKey(keyToNum(START) + parseInt(d, 36));
     if (k > tk) continue;
-    const keys = [...g].map(c => { const i = XA.indexOf(c); if (i < 0) throw 0; return XJ[i]; }).join('');
+    const keys = [...g].map(c => { const i = XA.indexOf(c); if (i < 0) throw 'bad'; return XJ[i]; }).join('');
+    parts.push([k, keys]);
+  }
+  try { await needWords(parts.map(p => p[0])); } catch { throw 'net'; }
+  for (const [k, keys] of parts) {
     const w = answerFor(k), ak = split(w).join('');
     const guesses = keys.match(/.{6}/g);
     const wi = guesses.indexOf(ak);
@@ -863,16 +916,17 @@ function importCode(code) {
 }
 function openMove() { $('xOut').value = exportCode(); $('xIn').value = ''; openModal('xfer'); } // 메뉴 → 기록 옮기기
 $('xCopy').onclick = async () => toast(await copy($('xOut').value) ? '코드를 복사했어요' : '복사하지 못했어요. 코드를 길게 눌러 복사해 주세요', 2200);
-$('xLoad').onclick = () => {
+$('xLoad').onclick = async () => {
   let n;
-  try { n = importCode($('xIn').value); } catch { toast('코드가 올바르지 않아요', 2200); return; }
+  try { n = await importCode($('xIn').value); }
+  catch (e) { toast(e === 'net' ? '문제 목록을 받지 못했어요. 인터넷 연결을 확인해 주세요' : '코드가 올바르지 않아요', 2200); return; }
   $('xOut').value = exportCode();
   toast(n ? `${n}일치 기록을 가져왔어요` : '새로 가져올 기록이 없어요', 2200);
   if (n) {
-    startDay();
+    await startDay();
     const st = stats();
     $('gSum').innerHTML = statHtml(st);
-    $('gDist').innerHTML = distHtml(st, rec.done ? (rec.win ? rec.g.length : 'x') : '');
+    $('gDist').innerHTML = distHtml(st, rec?.done ? (rec.win ? rec.g.length : 'x') : '');
     drawGrass();
   }
 };
@@ -881,7 +935,10 @@ $('xLoad').onclick = () => {
 function tick() {
   const s = Math.floor(msToMidnight() / 1000);
   $('rNext').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
-  if (kstKey() !== today) { startDay(); toast('새 문제가 나왔어요!', 2400); }
+  if (kstKey() !== today && !starting && Date.now() >= retryAt) {
+    const was = today;
+    startDay().then(ok => { if (ok && was) toast('새 문제가 나왔어요!', 2400); });
+  }
 }
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
@@ -952,12 +1009,20 @@ if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', ()
 // ── 시작 ─────────────────────────────────────────────
 buildKb();
 document.addEventListener('touchstart', () => {}, { passive: true }); // iOS 사파리에서 :active 눌림 효과가 보이게
-startDay();
 // 입력 허용 단어는 페이지를 다 띄운 뒤(load) 받아요. 먼저 받으면 load 가 늦어져 오프라인 준비(서비스 워커)도 늦어져요
-if (document.readyState === 'complete') loadValid().catch(() => {});
-else addEventListener('load', () => loadValid().catch(() => {}), { once: true });
+// 결과 창 글꼴 미리 받기: 오늘 정답·뜻풀이에 나오는 글자가 든 글꼴 조각만 (결과 창이 다른 글씨체로 깜빡이지 않게)
+const warmFonts = () => document.fonts?.load('16px JamoTitle', answer + (MEANING[answer] || []).join('')).catch(() => {});
+// 오프라인 대비: 오늘 묶음과 다음 묶음을 서비스 워커에 저장해 달라고 해요 (인터넷 없이 날이 바뀌어도 열려요)
+const keepWords = () => navigator.serviceWorker?.ready.then(r => {
+  const t = kstKey(), list = [t, numToKey(keyToNum(t) + JW.per)].map(k => new URL(`words/${JW.chunk(k)}.js`, location.href).href);
+  r.active?.postMessage({ keep: list });
+}).catch(() => {});
+const afterLoad = () => { loadValid().catch(() => {}); keepWords(); (window.requestIdleCallback || setTimeout)(warmFonts); };
 if (!store.help) { store.help = 1; save(); openModal('help'); }
-else if (rec.done) setTimeout(openResult, 400);
+const ok = await startDay();
+if (document.readyState === 'complete') afterLoad();
+else addEventListener('load', afterLoad, { once: true });
+if (ok && store.help && rec.done && !document.querySelector('.modal.open')) setTimeout(openResult, 400);
 })();
 </script>
 </body>
