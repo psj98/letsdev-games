@@ -268,7 +268,6 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
       <span><i class="lv5"></i>1~2번</span><span><i class="lv4"></i>3번</span><span><i class="lv3"></i>4번</span><span><i class="lv2"></i>5번</span><span><i class="lv1"></i>6번</span><span><i class="lvx"></i>실패</span><span><i></i>안 푼 날</span>
     </div>
     <div class="gdetail" id="gDetail"><p>칸을 누르면 그날의 단어와 풀이를 볼 수 있어요.</p></div>
-    <button class="move jua" id="moveBtn">기록 옮기기</button>
   </div>
 </div>
 
@@ -483,7 +482,7 @@ function buildKb() {
       b.className = 'k' + (k === 'enter' || k === 'back' ? ' wide' : '');
       b.dataset.k = k;
       if (k === 'enter') { b.textContent = '입력'; b.classList.add('jua'); }
-      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 5.5h11.5v13H9L3.5 12z"/><path d="m13 10.2 3.6 3.6m0-3.6-3.6 3.6"/></svg>'; }
+      else if (k === 'back') { b.setAttribute('aria-label', '지우기'); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 5.5H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.5L3.5 12z"/><path d="m13.25 10 4 4m0-4-4 4"/></svg>'; }
       else { b.textContent = k; keyEls[k] = b; }
       row.append(b);
     }
@@ -637,7 +636,7 @@ menu.addEventListener('focusout', e => { if (!menu.hidden && e.relatedTarget && 
 $('menuBtn').onclick = e => { e.stopPropagation(); setMenu(menu.hidden); };
 document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) setMenu(false); });
 $('mHelp').onclick = () => { setMenu(false); openModal('help'); };
-$('mMove').onclick = () => { setMenu(false); $('moveBtn').click(); };
+$('mMove').onclick = () => { setMenu(false); openMove(); };
 $('mHome').onclick = () => { setMenu(false); homeGuide(); };
 $('grassBtn').onclick = () => openGrass();
 $('rGrass').onclick = () => { $('result').classList.remove('open'); openGrass(); };
@@ -862,7 +861,7 @@ function importCode(code) {
   save();
   return n;
 }
-$('moveBtn').onclick = () => { $('xOut').value = exportCode(); $('xIn').value = ''; openModal('xfer'); };
+function openMove() { $('xOut').value = exportCode(); $('xIn').value = ''; openModal('xfer'); } // 메뉴 → 기록 옮기기
 $('xCopy').onclick = async () => toast(await copy($('xOut').value) ? '코드를 복사했어요' : '복사하지 못했어요. 코드를 길게 눌러 복사해 주세요', 2200);
 $('xLoad').onclick = () => {
   let n;
