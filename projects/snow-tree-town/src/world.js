@@ -446,7 +446,7 @@ export class World {
     lampify(mat);
     mat.customProgramCacheKey = () => 'terrain-snowglow'; // its own shader, not a shared lamp-lit one
     this.terrainGeo = geo;
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(geo, mat); mesh.userData.ground = true;
     mesh.receiveShadow = true;
     this.scene.add(mesh);
     this.terrain = mesh;

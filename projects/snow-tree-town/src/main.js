@@ -14,6 +14,7 @@ import { Fireworks } from './fireworks.js';
 import { SnowField } from './snowfield.js';
 import { boxDist } from './collide.js';
 import { buildFish, buildBauble } from './fishart.js';
+import { seeThroughScene, updateSeeThrough } from './seethrough.js';
 import { MATERIALS, emptyInventory, canBuild, HIDDEN_DECOS, FISH } from './data.js';
 import { buildTree, disposeTree } from './treebuilder.js';
 import { UI } from './ui.js';
@@ -103,6 +104,7 @@ class Game {
     await step('땅을 고르고 눈을 뿌리는 중…', () => { this.world = new World(this.scene, this.q); });
     // the world, a piece at a time: the bar fills as each piece is done (5% → 70%)
     for (const f of this.world.buildSteps()) { progress('땅을 고르고 눈을 뿌리는 중…', Math.round(5 + f * 65)); await breathe(); }
+    seeThroughScene(this.scene); // trees, houses and props in front of the player let it show through
     await step('하늘과 가로등을 켜는 중…', () => { this.sky = new Sky(this.scene, this.renderer, this.q); });
     await step('재료 버블을 숨기는 중…', () => { this.items = new Items(this.scene, this.world, this.saved.items); this.snow = new SnowField(this.scene, this.world); this.snow.loadState(this.saved.snow); });
     await step('탈것을 주차하는 중…', () => {
@@ -1244,6 +1246,8 @@ class Game {
       if (fcm > 0 && pl.bench?.fish) { const h = pl.bench.fish; look.x += (h.x - look.x) * 0.5 * fcm; look.z += (h.z - look.z) * 0.5 * fcm; look.y -= 0.6 * fcm; }
       this.camera.lookAt(look); }
     this.camera.updateMatrixWorld();
+    if (v) updateSeeThrough(this.renderer, this.camera, v.center.x, v.center.y + 1, v.center.z, 2.4, !this.photo && this.seeOn !== false);
+    else updateSeeThrough(this.renderer, this.camera, pl.pos.x, pl.pos.y + 0.9, pl.pos.z, 1.3, !this.photo && this.seeOn !== false);
     updateLamps(W.lamps, focus, this.camera, env.night, v ? null : (iceAt(pl.pos.x, pl.pos.z, 0.5) || (inField(pl.pos.x, pl.pos.z) ? FIELD : null)), [W.fire?.light, this.treeLight].filter(Boolean));
 
     // minimap turns with the way you are heading
