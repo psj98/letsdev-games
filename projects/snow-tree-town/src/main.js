@@ -1491,7 +1491,7 @@ const goBtn = $('#go');
 const loadPct = (pct) => { goBtn.style.setProperty('--p', pct / 100); };
 loadPct(2);
 game.init((m, pct) => { $('#load').textContent = m; loadPct(pct); }).then(() => {
-  $('#load').textContent = `재료 ${game.items.mats.length}개 · 코인 ${game.items.coins.length}개가 마을 곳곳에 숨어 있어요`;
+  $('#load').textContent = '';
   const go = goBtn; go.classList.remove('slow'); go.style.removeProperty('--p'); go.disabled = false; go.textContent = '게임 시작';
   // pressed: the button sinks in for a moment, then the game starts
   go.onclick = () => {
