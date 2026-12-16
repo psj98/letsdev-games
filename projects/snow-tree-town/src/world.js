@@ -511,7 +511,7 @@ export class World {
       g.setAttribute('position', new THREE.Float32BufferAttribute(posA, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
       g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = road.path ? 0.9 : 1; this.scene.add(m); // a path tucks under the road it leaves
+      const m = new THREE.Mesh(g, mat); m.userData.ground = true; m.receiveShadow = true; m.renderOrder = road.path ? 0.9 : 1; this.scene.add(m); // a path tucks under the road it leaves
       // round ends, so a road that stops at another one meets it without square notches
       if (!closed && !road.path) for (const e of [pts[0], pts[n - 1]]) {
         const cg = new THREE.CircleGeometry(ROAD_W / 2, 20); cg.rotateX(-Math.PI / 2);
@@ -519,7 +519,7 @@ export class World {
         for (let v = 0; v < pa.count; v++) { const x = pa.getX(v) + e.x, z = pa.getZ(v) + e.z; pa.setXYZ(v, x, this.sampleGrid(x, z, this.roadB) + ROAD_LIFT, z); }
         const ua = cg.attributes.uv; for (let v = 0; v < ua.count; v++) ua.setXY(v, ua.getX(v), ua.getY(v) * 0.7);
         cg.computeVertexNormals();
-        const c = new THREE.Mesh(cg, rmat); c.receiveShadow = true; c.renderOrder = 1; this.scene.add(c);
+        const c = new THREE.Mesh(cg, rmat); c.userData.ground = true; c.receiveShadow = true; c.renderOrder = 1; this.scene.add(c);
       }
     });
   }
@@ -1722,7 +1722,7 @@ export class World {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, this.pathMat); m.receiveShadow = true; m.renderOrder = 1; this.scene.add(m);
+    const m = new THREE.Mesh(geo, this.pathMat); m.userData.ground = true; m.receiveShadow = true; m.renderOrder = 1; this.scene.add(m);
   }
   // about three cottages in ten (of those with no path) get something Christmassy out front: never
   // the same pair either side of the door, but one or two things off to one side, each placed a bit differently
