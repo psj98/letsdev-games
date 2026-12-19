@@ -186,7 +186,7 @@ const CAR = {
   store: { name: '창고 칸', slots: 1, cost: 6, desc: '자원을 더 많이 쌓아 둘 수 있어요 (상한 +40). 지키는 사람이 있으면 도둑이 줄어요.' },
   shop:  { name: '작업장', slots: 2, cost: 10, desc: '일하는 사람마다 매일 고철 +1, 다른 칸 수리도 해요.' },
   med:   { name: '의무실', slots: 2, cost: 10, desc: '아픈 승객을 치료해요. 의사가 있으면 훨씬 빨라요.' },
-  tower: { name: '망루 칸', slots: 1, cost: 8, desc: '사람이 있으면 다음 구간 이벤트를 미리 보고, 위험을 줄여요.' },
+  tower: { name: '망루 칸', slots: 1, cost: 8, desc: '사람이 있으면 다음 구간 이벤트를 미리 보고, 위험을 줄여요. 3일 뒤까지 날씨 예보도 봐요.' },
 };
 const BUILD_ALL = ['cabin', 'stove', 'green', 'store', 'shop', 'med', 'tower'];
 const buildList = () => BUILD_ALL.filter((t) => t !== 'tower' || (S.perks && S.perks.tower));
@@ -270,6 +270,9 @@ const outside = (day = S.day) => {
 const coldSnap = (day = S.day) => day >= 10 && day % 10 <= 2;
 const daysToSnap = () => { for (let d = S.day; d < S.day + 12; d++) if (coldSnap(d)) return d - S.day; return 99; };
 const workers = (i) => S.people.filter((p) => p.car === i);
+// 망루 칸에 산 사람이 있으면 3일 뒤까지 바깥 기온을 미리 봐요 (날씨 예보판)
+const lookout = () => S.cars.some((c, i) => c.t === 'tower' && c.hp > 0 && workers(i).some((p) => p.hp > 0));
+const forecast = () => [1, 2, 3].map((d) => `<span class="${coldSnap(S.day + d) ? 'bad' : 'cold'}">${outside(S.day + d)}°</span>`).join(' ');
 const eff = (p) => (p.hp <= 0 ? 0 : (p.sick ? 0.5 : 1) * (p.trait === 'quick' ? 1.3 : 1) * (p.job === 'kid' ? 0.5 : 1) * (S.hope < 20 ? 0.5 : 1));
 function carTemp(i) {
   const c = S.cars[i];
@@ -524,7 +527,7 @@ function drawTop() {
   $('top').innerHTML =
     res('fuel', '연료', f, f < fuelCost() * 2) + res('food', '식량', fo, fo < S.people.length * 2) +
     res('heat', '온기', h, h < 25) + res('scrap', '고철', sc) + res('hope', '희망', hp + '%', hp < 25) +
-    `<div class="res" data-k="temp" role="button" tabindex="0" aria-label="바깥 기온 설명" style="margin-left:auto">${icon('temp')}<span class="k">바깥</span><span class="v num cold">${outside()}°</span></div>` +
+    `<div class="res" data-k="temp" role="button" tabindex="0" aria-label="바깥 기온 설명" style="margin-left:auto">${icon('temp')}<span class="k">바깥</span><span class="v num cold">${outside()}°</span>${lookout() ? `<span class="d num muted">→ ${forecast()}</span>` : ''}</div>` +
     `<button class="pill" id="btnMenu" aria-label="메뉴" style="width:44px;padding:0">≡</button>`;
   $('btnMenu').onclick = openMenu;
   $('top').querySelectorAll('.res[data-k]').forEach((el) => {
@@ -539,7 +542,7 @@ const RES_INFO = {
   heat: () => ['온기', '열차 안의 따뜻함이에요. 난로 칸이 올리고, 바깥 추위가 깎아요. 칸마다 온도가 달라요.', '25 아래로 떨어지면 감기·동상에 걸리기 쉬워요.', '올리는 법: 난로 칸 늘리기 · 난로 칸에 사람 두기'],
   scrap: () => ['고철', '칸을 새로 짓고 부서진 칸을 고치는 재료예요.', '칸이 부서져도 고칠 수 없으면 일을 못 해요.', '얻는 곳: 작업장 칸 · 탐색 · 칸 해체'],
   hope: () => ['희망', '승객들의 마음이에요. 높을수록 일을 잘해요.', '25% 아래면 모두 일을 덜 하고 지쳐요.', '올리는 법: 노래·잔치 이벤트 · 승객 태우기 · 목적지 도착'],
-  temp: () => ['바깥 기온', `지금 바깥은 <span class="num cold">${outside()}°</span>예요. 날이 갈수록 추워지고, 10일마다 대혹한이 3일 와요.`, '바깥이 추울수록 온기가 빨리 떨어져요.', '터널 길에서는 덜 추워요.'],
+  temp: () => ['바깥 기온', `지금 바깥은 <span class="num cold">${outside()}°</span>예요. 날이 갈수록 추워지고, 10일마다 대혹한이 3일 와요.`, '바깥이 추울수록 온기가 빨리 떨어져요.', lookout() ? `망루 예보 (내일부터 3일): ${forecast()}` : '터널 길에서는 덜 추워요. 망루 칸에 사람을 두면 3일 예보를 볼 수 있어요.'],
 };
 function resInfo(k, el) {
   let tip = $('resTip');
