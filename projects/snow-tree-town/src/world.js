@@ -1572,7 +1572,7 @@ export class World {
       // more sacks scattered round the front and sides of the roof, all different sizes
       [-5.7, 0.2, 1.5, 0xd9b07a], [5.3, 1.5, 1.25, 0x7a4fd0], [0.7, 4.9, 1.3, 0xf2c14e],
       [-3.9, 4.6, 1.45, 0x2f8f5a], [4.3, 5.9, 0.85, 0x3f7fb0], [-8.3, 3.1, 0.9, 0xf2c14e],
-      [2.9, -6.1, 0.8, 0xd9b07a], [-6.8, 5.7, 0.95, 0xc8262b]];
+      [2.9, -5.9, 0.8, 0xd9b07a], [-6.8, 5.7, 0.95, 0xc8262b]];
     for (const [sx, sz, ss] of SACKS) console.assert(Math.abs(sx) + 0.5 * ss < 9 && Math.abs(sz) + 0.5 * ss < 6.5, 'roof sack off the roof');
     this.roofSacks = SACKS.map(([sx, sz, ss]) => ({ x: sx, z: sz, r: 0.5 * ss }));
     SACKS.forEach(([sx, sz, ss, sc], i) => {
