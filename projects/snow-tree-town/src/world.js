@@ -766,7 +766,7 @@ export class World {
     // out, facing the field, with lamps, benches and gift sacks between them (dice of its own)
     { const keep = this.rand, rf = mulberry32(8642); this.rand = rf; const made = [];
       for (let k = 0; k < 5000 && made.length < 6; k++) {
-        const x = -121 + rf() * 24, z = -52 + rf() * 106;
+        const x = -121 + rf() * 30, z = -64 + rf() * 130;
         if (inField(x, z, 5) || made.some(o => Math.hypot(o.x - x, o.z - z) < 15)) continue;
         const rot = Math.atan2(FIELD.x - x, (FIELD.z - z) * 0.35) + (rf() - 0.5) * 0.3;
         const cabin = rf() < 0.4, w = cabin ? 7 : 7 + rf() * 2.5, d = cabin ? 6.5 : 6.5 + rf() * 2;
@@ -1567,8 +1567,8 @@ export class World {
     }
     // big gift sacks heaped on the roof round the tree, the smaller ones tucked under its branches
     // (each sack is placed by hand so that all of it stays on the roof: |x| + r < 9, |z| + r < 6.5)
-    const SACKS = [[-6.6, -2.4, 4.0, 0xc8262b], [6.6, -2.6, 4.0, 0x2f8f5a], [-3.7, -5.0, 2.7, 0xd9b07a], [3.8, -5.0, 2.7, 0x8a5a36],
-      [-7.6, -5.3, 2.3, 0x3f7fb0], [7.6, -5.3, 2.3, 0xc8262b], [0, -5.5, 1.9, 0x2f8f5a],
+    const SACKS = [[-6.4, -2.1, 4.0, 0xc8262b], [6.9, -3.3, 3.6, 0x2f8f5a], [-3.3, -5.0, 2.6, 0xd9b07a], [4.4, -4.6, 2.9, 0x8a5a36],
+      [-7.7, -5.0, 2.1, 0x3f7fb0], [7.8, -5.5, 1.6, 0xc8262b], [0.6, -5.6, 1.7, 0x2f8f5a],
       // more sacks scattered round the front and sides of the roof, all different sizes
       [-5.7, 0.2, 1.5, 0xd9b07a], [5.3, 1.5, 1.25, 0x7a4fd0], [0.7, 4.9, 1.3, 0xf2c14e],
       [-3.9, 4.6, 1.45, 0x2f8f5a], [4.3, 5.9, 0.85, 0x3f7fb0], [-8.3, 3.1, 0.9, 0xf2c14e],
